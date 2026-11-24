@@ -1,0 +1,684 @@
+"""Structured sources, the component tree, the threat register and the diagrams.
+
+Paths come from profile artifacts.dashboard. A missing or unparsable source is
+recorded in source_status ({status: missing|error, path, detail}); the page
+then shows "source missing" instead of rendering as if there were no data.
+Levels are never read from a source: they are copied from the status data.
+"""
+import hashlib
+import os
+import re
+import tomllib
+
+import yaml
+
+from dash_oracle import LEVELS, expand_ids
+
+MOD_RE = re.compile(r"^\s*(pub(\([a-z]+\))?\s+)?mod\s+(\w+)\s*([;{])")
+WHERE_FILE_RE = re.compile(r"[\w./-]+\.(?:rs|toml)\b")
+GATE_COMMENT_RE = re.compile(r"^\s*%%\s*gate:\s*(\w+)\s+(\S+)(?:\s+(\S+))?")
+SKIP_KEYWORDS = {"flowchart", "graph", "direction", "end", "classDef", "class", "style",
+                 "linkStyle", "click", "accTitle", "accDescr"}
+ARROW_SPLIT_RE = re.compile(r"\s*(?:<?(?:-{2,}|={2,}|-\.+-)(?:>|o(?=\s)|x(?=\s))?|&|~~~)\s*")
+
+
+# ---------------------------------------------------------------- file reading
+
+class Reader:
+    """Reads repo files and records each one in sources[] with its sha256."""
+
+    def __init__(self, repo):
+        self.repo = repo
+        self.sources = []
+        self._seen = {}
+
+    def abspath(self, rel):
+        return os.path.join(self.repo, rel)
+
+    def exists(self, rel):
+        return os.path.exists(self.abspath(rel))
+
+    def read_text(self, rel, role):
+        with open(self.abspath(rel), "rb") as f:
+            data = f.read()
+        if rel not in self._seen:
+            entry = {"path": rel, "role": role, "sha256": hashlib.sha256(data).hexdigest()}
+            self._seen[rel] = entry
+            self.sources.append(entry)
+        return data.decode("utf-8")
+
+    def entry(self, rel):
+        return self._seen.get(rel)
+
+
+def load_yaml_source(reader, rel, role):
+    """(data, status) for one YAML source; never raises for a missing file."""
+    if not rel:
+        return None, {"status": "missing", "path": rel, "detail": "no path in profile artifacts.dashboard"}
+    if not reader.exists(rel):
+        return None, {"status": "missing", "path": rel, "detail": "file not found"}
+    try:
+        data = yaml.safe_load(reader.read_text(rel, role))
+    except (yaml.YAMLError, UnicodeDecodeError) as e:
+        return None, {"status": "error", "path": rel, "detail": str(e).splitlines()[0]}
+    if not isinstance(data, dict):
+        return None, {"status": "error", "path": rel, "detail": "top level is not a mapping"}
+    return data, {"status": "ok", "path": rel, "detail": ""}
+
+
+def load_diagrams(reader, rel_dir):
+    """(texts{key: (path, text)}, status) for every *.mmd in the diagrams dir."""
+    if not rel_dir or not os.path.isdir(reader.abspath(rel_dir)):
+        return {}, {"status": "missing", "path": rel_dir, "detail": "directory not found"}
+    out = {}
+    for name in sorted(os.listdir(reader.abspath(rel_dir))):
+        if not name.endswith(".mmd"):
+            continue
+        rel = os.path.join(rel_dir, name)
+        try:
+            out[diagram_key(name)] = (rel, reader.read_text(rel, "diagram"))
+        except UnicodeDecodeError as e:
+            return out, {"status": "error", "path": rel, "detail": str(e)}
+    if not out:
+        return {}, {"status": "missing", "path": rel_dir, "detail": "no .mmd files"}
+    return out, {"status": "ok", "path": rel_dir, "detail": ""}
+
+
+def diagram_key(file_name):
+    return os.path.splitext(os.path.basename(file_name))[0].replace("-", "_")
+
+
+# ---------------------------------------------------------------- ids and paths
+
+def node_id(any_id):
+    """Mermaid node id rule: '::' -> '__', '-' -> '_'."""
+    return str(any_id).replace("::", "__").replace("-", "_")
+
+
+def as_list(value):
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    return [value]
+
+
+def entries_with_ids(value, key="id"):
+    """Accept a list of dicts with `id`, a list of ids, or a mapping id -> dict."""
+    out = []
+    if isinstance(value, dict):
+        for k, v in value.items():
+            d = dict(v) if isinstance(v, dict) else {"value": v}
+            d.setdefault(key, k)
+            out.append(d)
+    elif isinstance(value, list):
+        for v in value:
+            if isinstance(v, dict) and v.get(key) is not None:
+                out.append(dict(v))
+            elif isinstance(v, str):
+                out.append({key: v})
+    return out
+
+
+def norm_path(p):
+    p = (p or "").strip()
+    while p.startswith("./"):
+        p = p[2:]
+    return p
+
+
+def path_to_component(path, roots, existing=None):
+    """Map a repo path to a component id.
+
+    roots: list of (root_path ending in '/', crate id, external flag).
+    `<root>src/lib.rs` (or main.rs, or anything outside src/) -> the crate node;
+    `<root>src/a/b.rs` or `<root>src/a/b/mod.rs` or `<root>src/a/b/` -> crate::a::b.
+    An external crate is never expanded. With `existing`, walk up to the
+    nearest known id. Returns None for a path outside every root.
+    """
+    p = norm_path(path)
+    best = None
+    for root, cid, external in roots:
+        if p.startswith(root) or p + "/" == root:
+            if best is None or len(root) > len(best[0]):
+                best = (root, cid, external)
+    if best is None:
+        return None
+    root, cid, external = best
+    if external:
+        return cid
+    rel = p[len(root):]
+    if not rel.startswith("src/"):
+        return cid
+    r = rel[4:].rstrip("/")
+    if r in ("", "lib.rs", "main.rs"):
+        return cid
+    if r.endswith("/mod.rs"):
+        r = r[:-len("/mod.rs")]
+    elif r == "mod.rs":
+        return cid
+    elif r.endswith(".rs"):
+        r = r[:-3]
+    mid = cid + "::" + "::".join(s for s in r.split("/") if s)
+    if existing is not None:
+        while mid not in existing and "::" in mid:
+            mid = mid.rsplit("::", 1)[0]
+    return mid
+
+
+def first_path_token(text):
+    for tok in re.findall(r"[\w.-]+(?:/[\w.*-]*)+", text or ""):
+        return tok
+    return None
+
+
+# ---------------------------------------------------------------- components
+
+def new_node(cid, kind, parent, name, path, verus_enabled, in_profile, source):
+    return {
+        "id": cid, "kind": kind, "parent": parent, "name": name, "path": path,
+        "verus_enabled": verus_enabled, "in_profile": in_profile,
+        "spec": {"purpose": None, "inputs": [], "outputs": [], "trusts": [],
+                 "spec_refs": [], "source": source},
+        "gates": [], "unsafe": None, "tcb_rows": [], "targets": [], "threats": [],
+        "assets": [], "no_spec": None, "inline": False,
+    }
+
+
+def read_cargo_package(reader, dir_rel):
+    rel = os.path.join(dir_rel, "Cargo.toml")
+    if not reader.exists(rel):
+        return None
+    try:
+        data = tomllib.loads(reader.read_text(rel, "code"))
+    except tomllib.TOMLDecodeError:
+        return None
+    pkg = data.get("package") or {}
+    verus = ((pkg.get("metadata") or {}).get("verus") or {}).get("verify")
+    return {"name": pkg.get("name"), "verus": bool(verus)}
+
+
+def build_components(profile, cy, reader, module_files, tcb_rows, problems):
+    """Return (nodes{id: node}, roots, mod_decls[], aliases[], direct_uses[])."""
+    nodes, roots, mod_decls = {}, [], []
+    cy = cy or {}
+
+    # Crate nodes from profile crates[]; a crate not Verus-enabled is external.
+    for c in profile.get("crates") or []:
+        cid, path = c.get("name"), norm_path(c.get("path"))
+        external = c.get("verus_enabled") is False
+        if not path.endswith("/"):
+            path += "/"
+        roots.append((path, cid, external))
+        node = new_node(cid, "external" if external else "crate", None, cid,
+                        None if external else path, c.get("verus_enabled"), True,
+                        f"profile crates[] {cid}")
+        node["spec"]["purpose"] = c.get("role")
+        node["unsafe"] = c.get("unsafe")
+        nodes[cid] = node
+
+    # Nested crates: profile components[] or components.yaml entries whose path
+    # is a directory holding a Cargo.toml.
+    crate_candidates = [(norm_path(c.get("path")), True, c) for c in profile.get("components") or []]
+    crate_candidates += [(norm_path(c.get("path")), False, c)
+                         for c in entries_with_ids(cy.get("components")) if c.get("path")]
+    for path, in_prof, c in crate_candidates:
+        if not path or not os.path.isdir(reader.abspath(path)):
+            continue
+        pkg = read_cargo_package(reader, path)
+        if not pkg or not pkg["name"]:
+            continue
+        root = path if path.endswith("/") else path + "/"
+        if any(r == root for r, _, _ in roots):
+            continue
+        cid = pkg["name"]
+        roots.append((root, cid, False))
+        node = new_node(cid, "crate", None, c.get("name") or cid, root, pkg["verus"], in_prof,
+                        "profile components[]" if in_prof else "components.yaml")
+        nodes[cid] = node
+
+    # Modules from the `mod` lines of artifacts.dashboard.module_files.
+    for f in module_files or []:
+        f = norm_path(f)
+        if not reader.exists(f):
+            problems.append(f"module file {f} not found")
+            continue
+        text = reader.read_text(f, "code")
+        parent = path_to_component(f, roots)
+        if parent is None:
+            problems.append(f"module file {f} is outside every crate path")
+            continue
+        base = os.path.dirname(f) if os.path.basename(f) in ("lib.rs", "main.rs", "mod.rs") else f[:-3]
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            m = MOD_RE.match(line)
+            if not m:
+                continue
+            name, inline = m.group(3), m.group(4) == "{"
+            if inline:
+                path = f
+            elif reader.exists(os.path.join(base, name + ".rs")):
+                path = os.path.join(base, name + ".rs")
+            elif reader.exists(os.path.join(base, name, "mod.rs")):
+                path = os.path.join(base, name) + "/"
+            else:
+                path = os.path.join(base, name + ".rs")
+                problems.append(f"{f}:{lineno}: mod {name} has no file")
+            cid = f"{parent}::{name}"
+            crate = cid.split("::", 1)[0]
+            node = new_node(cid, "module", parent, name, path,
+                            nodes.get(crate, {}).get("verus_enabled"), False,
+                            f"code (mod line {f}:{lineno})")
+            node["inline"] = inline
+            nodes.setdefault(cid, node)
+            mod_decls.append({"file": f, "line": lineno, "id": cid})
+
+    # Profile components[] entries: purpose from role, in_profile.
+    for c in profile.get("components") or []:
+        path = norm_path(c.get("path"))
+        cid = path_to_component(path, roots)
+        if cid is None:
+            problems.append(f"profile component {c.get('name')!r} path {path} is outside every crate")
+            continue
+        if cid not in nodes:
+            parent = cid.rsplit("::", 1)[0] if "::" in cid else None
+            crate = cid.split("::", 1)[0]
+            nodes[cid] = new_node(cid, "module", parent, cid.rsplit("::", 1)[-1], path,
+                                  nodes.get(crate, {}).get("verus_enabled"), True,
+                                  "profile components[]")
+        node = nodes[cid]
+        node["in_profile"] = True
+        node["profile_name"] = c.get("name")
+        if c.get("role"):
+            node["spec"]["purpose"] = c.get("role")
+        node["spec"]["source"] = "profile components[]"
+
+    # components.yaml: specs, externals, no_spec.
+    for c in entries_with_ids(cy.get("components")):
+        cid = c["id"]
+        if cid not in nodes:
+            parent = c.get("parent") or (cid.rsplit("::", 1)[0] if "::" in cid else None)
+            nodes[cid] = new_node(cid, c.get("kind") or "module", parent,
+                                  c.get("name") or cid.rsplit("::", 1)[-1],
+                                  c.get("path"), nodes.get(cid.split("::", 1)[0], {}).get("verus_enabled"),
+                                  False, "components.yaml")
+        apply_spec(nodes[cid], c)
+    for c in entries_with_ids(cy.get("externals")):
+        cid = c["id"]
+        if cid not in nodes:
+            nodes[cid] = new_node(cid, "external", None, c.get("name") or cid, None, None,
+                                  False, "components.yaml externals")
+        node = nodes[cid]
+        node["kind"] = "external"
+        node["path"] = None
+        if c.get("name"):
+            node["name"] = c["name"]
+        apply_spec(node, c)
+        if c.get("note"):
+            node["note"] = c["note"]
+    for c in entries_with_ids(cy.get("no_spec")):
+        cid = c["id"]
+        if cid in nodes:
+            nodes[cid]["no_spec"] = c.get("reason") or c.get("value") or "no spec"
+        else:
+            problems.append(f"components.yaml no_spec id {cid} is not a component")
+
+    # Gates, unsafe, TCB rows.
+    for g in profile.get("typestate_gates") or []:
+        cid = path_to_component(g.get("module"), roots, nodes)
+        if cid in nodes:
+            nodes[cid]["gates"].extend(as_list(g.get("tokens")))
+    us = profile.get("unsafe_surface") or {}
+    for e in us.get("elsewhere") or []:
+        cid = path_to_component(e.get("path"), roots, nodes)
+        if cid in nodes:
+            text = "; ".join(x for x in (e.get("what"), e.get("status")) if x)
+            nodes[cid]["unsafe"] = text
+    tcb_ids = [r["id"] for r in tcb_rows]
+    for entry in (profile.get("tcb") or {}).get("modules") or []:
+        f = first_path_token(entry)
+        cid = path_to_component(f, roots, nodes) if f else None
+        if cid in nodes:
+            for rid in expand_ids(entry, tcb_ids):
+                if rid not in nodes[cid]["tcb_rows"]:
+                    nodes[cid]["tcb_rows"].append(rid)
+
+    aliases = []
+    wa = cy.get("where_aliases")
+    if isinstance(wa, dict):
+        for k, v in wa.items():
+            aliases.append((str(k), as_list(v)))
+    elif isinstance(wa, list):
+        for a in wa:
+            if isinstance(a, dict):
+                key = a.get("match") or a.get("alias") or a.get("from") or a.get("where")
+                val = a.get("component") or a.get("components") or a.get("to")
+                if key:
+                    aliases.append((str(key), as_list(val)))
+    direct_uses = [d for d in as_list(cy.get("direct_uses")) if isinstance(d, dict)]
+    return nodes, roots, mod_decls, aliases, direct_uses
+
+
+def apply_spec(node, c):
+    spec = node["spec"]
+    if c.get("purpose") and not spec["purpose"]:
+        spec["purpose"] = c["purpose"]
+    elif c.get("interface") and not spec["purpose"]:
+        spec["purpose"] = c["interface"]
+    for k in ("inputs", "outputs", "spec_refs"):
+        if c.get(k):
+            spec[k] = [str(x) for x in as_list(c[k])]
+    explicit = [str(x) for x in as_list(c.get("trusts"))]
+    for tb in explicit:
+        if tb not in spec["trusts"]:
+            spec["trusts"].append(tb)
+    node["explicit_trusts"] = explicit
+    if c.get("unsafe") and not node["unsafe"]:
+        node["unsafe"] = c["unsafe"]
+    if "components.yaml" not in (spec["source"] or ""):
+        spec["source"] = (spec["source"] + " + " if spec["source"] else "") + "components.yaml"
+    if c.get("source"):
+        node["spec_source_detail"] = c["source"]
+
+
+def related(a, b):
+    """a and b are the same node, or one is an ancestor of the other."""
+    return a == b or a.startswith(b + "::") or b.startswith(a + "::")
+
+
+def attach_boundaries(profile, nodes, roots):
+    """Computed trusts: a profile boundary trusts-relates a node when the
+    boundary's `where` path maps to the node, an ancestor or a descendant."""
+    tb_comp = {}
+    for tb in profile.get("trust_boundaries") or []:
+        w = first_path_token(tb.get("where"))
+        cid = path_to_component(w, roots, nodes) if w else None
+        tb_comp[tb.get("id")] = cid
+        if cid is None:
+            continue
+        for n in nodes.values():
+            if related(n["id"], cid) and tb["id"] not in n["spec"]["trusts"]:
+                n["spec"]["trusts"].append(tb["id"])
+    return tb_comp
+
+
+def where_components(where, roots, nodes, aliases):
+    """Components a part's `where` names: aliases first, then file/crate tokens."""
+    where = (where or "").strip()
+    out = []
+
+    def add(x):
+        if x and x not in out:
+            out.append(x)
+
+    for key, comps in aliases:
+        if where == key or where.startswith(key):
+            for c in comps:
+                add(c)
+    root_alt = "|".join(re.escape(r) for r, _, _ in sorted(roots, key=lambda x: -len(x[0])))
+    tokens = WHERE_FILE_RE.findall(where)
+    if root_alt:
+        tokens += re.findall(rf"(?<![\w/.-])(?:{root_alt})[\w./-]*", where)
+    for tok in tokens:
+        alias = [c for k, c in aliases if tok == k]
+        if alias:
+            for c in alias[0]:
+                add(c)
+            continue
+        add(path_to_component(tok, roots, nodes))
+    return [c for c in out if c]
+
+
+# ---------------------------------------------------------------- register
+
+def level_summary(links, scope, scope_reason):
+    levels = []
+    for link in links:
+        if link.get("relation") != "mitigates":
+            continue
+        for p in link.get("parts") or []:
+            if p.get("level") not in levels:
+                levels.append(p.get("level"))
+    order = list(LEVELS)
+    levels.sort(key=lambda x: order.index(x) if x in order else len(order))
+    if scope == "out_of_scope":
+        return {"levels": levels, "text": "out of scope", "scope_reason": scope_reason}
+    if not levels:
+        return {"levels": [], "text": "no verification target"}
+    return {"levels": levels,
+            "text": " · ".join(LEVELS[x][0].split(" ", 1)[1] if x in LEVELS else str(x) for x in levels)}
+
+
+def link_parts(target):
+    return [{"label": p["label"], "level": p["level"]} for p in (target or {}).get("parts") or []]
+
+
+def process_register(reg, profile, targets_by_id, recs, threat_doc):
+    """assets, adversary_models, threat_actors, attack_trees, threats,
+    residual_risks and the register side of the trust boundaries."""
+    reg = reg or {}
+    rec_sets = {tid: set(t["threats"]) for tid, t in targets_by_id.items() if recs.get(tid) is not None}
+    reg_links = [dict(l) for l in as_list(reg.get("target_links")) if isinstance(l, dict)]
+    reg_sets = {}
+    for l in reg_links:
+        reg_sets.setdefault(l.get("target"), set()).add(str(l.get("threat")))
+    tb_levels = {tb.get("id"): tb.get("ladder_level") for tb in profile.get("trust_boundaries") or []}
+
+    def target_drift(tid):
+        if tid not in rec_sets:
+            return False
+        return reg_sets.get(tid, set()) != rec_sets[tid]
+
+    def links_for(item_id):
+        out, seen = [], set()
+        for l in reg_links:
+            if str(l.get("threat")) != item_id:
+                continue
+            tid = l.get("target")
+            seen.add(tid)
+            out.append({"target": tid, "relation": l.get("relation") or "mitigates",
+                        "parts": link_parts(targets_by_id.get(tid)), "in_register": True,
+                        "in_recommendations": item_id in rec_sets.get(tid, set()),
+                        "drift": target_drift(tid), "note": l.get("note"),
+                        "relies_on_text": l.get("relies_on_text"), "source": l.get("source")})
+        for tid, ids in rec_sets.items():
+            if item_id in ids and tid not in seen:
+                out.append({"target": tid, "relation": None,
+                            "parts": link_parts(targets_by_id.get(tid)), "in_register": False,
+                            "in_recommendations": True, "drift": True, "note": None,
+                            "relies_on_text": None,
+                            "source": "recommendations YAML threat_references"})
+        return out
+
+    rr = [r for r in as_list(reg.get("residual_risks")) if isinstance(r, dict)]
+
+    def src(x, default):
+        return x.get("source") or default
+
+    assets = [{"id": a.get("id"), "name": a.get("name"),
+               "confidentiality": a.get("confidentiality"), "integrity": a.get("integrity"),
+               "availability": a.get("availability"), "components": as_list(a.get("components")),
+               "scope": a.get("scope") or "in_scope", "scope_reason": a.get("scope_reason"),
+               "source": src(a, threat_doc)} for a in as_list(reg.get("assets")) if isinstance(a, dict)]
+    adversaries = [{"id": a.get("id"), "name": a.get("name"), "capabilities": a.get("capabilities"),
+                    "relevant_attacks": a.get("relevant_attacks"),
+                    "components": as_list(a.get("components")), "source": src(a, threat_doc)}
+                   for a in as_list(reg.get("adversary_models")) if isinstance(a, dict)]
+    actors = [{"id": a.get("id"), "name": a.get("name"), "kind": a.get("kind") or "threat",
+               "adversary_model": a.get("adversary_model"), "capabilities": a.get("capabilities"),
+               "components": as_list(a.get("components")), "source": src(a, threat_doc)}
+              for a in as_list(reg.get("threat_actors")) if isinstance(a, dict)]
+    trees = []
+    for a in as_list(reg.get("attack_trees")):
+        if not isinstance(a, dict):
+            continue
+        links = links_for(str(a.get("id")))
+        trees.append({"id": a.get("id"), "name": a.get("name"), "stride_goal": a.get("stride_goal"),
+                      "threats": [str(x) for x in as_list(a.get("threats"))],
+                      "components": as_list(a.get("components")), "links": links,
+                      "link_drift": any(l["drift"] for l in links), "source": src(a, threat_doc)})
+    threats = []
+    for t in as_list(reg.get("threats")):
+        if not isinstance(t, dict):
+            continue
+        tid = str(t.get("id"))
+        links = links_for(tid)
+        rrs = [str(x) for x in as_list(t.get("residual_risks"))]
+        for r in rr:
+            if tid in [str(x) for x in as_list(r.get("threats"))] and r.get("id") not in rrs:
+                rrs.append(r.get("id"))
+        relies = []
+        for r in as_list(t.get("relies_on")):
+            if isinstance(r, dict):
+                relies.append({"check": r.get("check"), "where": r.get("where"),
+                               "boundary": r.get("boundary"),
+                               "level": tb_levels.get(r.get("boundary"))})
+        scope = t.get("scope") or "in_scope"
+        threats.append({
+            "id": tid, "stride": t.get("stride") or (tid[:1] if tid[:1] in "STRIDE" else None),
+            "title": t.get("title"), "assets": [str(x) for x in as_list(t.get("assets"))],
+            "impact_text": t.get("impact_text"),
+            "boundaries": [str(x) for x in as_list(t.get("boundaries"))],
+            "entry_point": t.get("entry_point"), "actors": t.get("actors"),
+            "components": as_list(t.get("components")), "scope": scope,
+            "scope_reason": t.get("scope_reason"), "severity": t.get("severity"),
+            "likelihood": t.get("likelihood"), "residual_risks": rrs,
+            "spec_mitigation": t.get("spec_mitigation"), "relies_on": relies,
+            "links": links, "link_drift": any(l["drift"] for l in links),
+            "level_summary": level_summary(links, scope, t.get("scope_reason")),
+            "notes": t.get("notes"), "source": src(t, threat_doc),
+        })
+    residual = [{"id": r.get("id"), "risk": r.get("risk"), "severity": r.get("severity"),
+                 "threats": [str(x) for x in as_list(r.get("threats"))], "source": src(r, threat_doc)}
+                for r in rr]
+    return {"assets": assets, "adversary_models": adversaries, "threat_actors": actors,
+            "attack_trees": trees, "threats": threats, "residual_risks": residual,
+            "reg_links": reg_links, "reg_sets": reg_sets}
+
+
+def build_trust_boundaries(profile, reg, tb_comp, nodes):
+    reg_tbs = {str(x.get("id")): x for x in as_list((reg or {}).get("trust_boundaries"))
+               if isinstance(x, dict)}
+    maps = {}
+    for tid, x in reg_tbs.items():
+        for m in as_list(x.get("maps_to")):
+            maps.setdefault(tid, []).append(str(m))
+            maps.setdefault(str(m), [])
+            if tid not in maps[str(m)]:
+                maps[str(m)].append(tid)
+    out, profile_ids = [], []
+    for tb in profile.get("trust_boundaries") or []:
+        tid = tb.get("id")
+        profile_ids.append(tid)
+        comps = [tb_comp[tid]] if tb_comp.get(tid) else []
+        for n in nodes.values():
+            if tid in (n.get("explicit_trusts") or []) and n["id"] not in comps:
+                comps.append(n["id"])
+        out.append({"id": tid, "set": "profile", "what": tb.get("what"), "where": tb.get("where"),
+                    "trusted_for": tb.get("trusted_for"), "ladder_level": tb.get("ladder_level"),
+                    "maps_to": sorted(set(maps.get(tid, []))), "components": comps,
+                    "note": (reg_tbs.get(tid) or {}).get("note"), "source": "profile trust_boundaries"})
+    by_id = {b["id"]: b for b in out}
+    for tid, x in reg_tbs.items():
+        if tid in profile_ids:
+            continue
+        comps = as_list(x.get("components"))
+        if not comps:
+            for m in maps.get(tid, []):
+                for c in (by_id.get(m) or {}).get("components") or []:
+                    if c not in comps:
+                        comps.append(c)
+        out.append({"id": tid, "set": x.get("set") or "threat_model", "what": x.get("what"),
+                    "where": x.get("where"), "trusted_for": x.get("trusted_for"),
+                    "ladder_level": None, "from": x.get("from"), "to": x.get("to"),
+                    "data_crossing": x.get("data_crossing"),
+                    "maps_to": sorted(set(maps.get(tid, []))), "components": comps,
+                    "note": x.get("note"), "source": x.get("source")})
+    return out
+
+
+# ---------------------------------------------------------------- diagrams
+
+def strip_mermaid_labels(line):
+    s = re.sub(r'"[^"]*"', '""', line)
+    s = re.sub(r"(\w)>[^\]]*\]", r"\1", s)
+    s = re.sub(r"(?:--|==|-\.)\s+[^-=.>|][^>|]*?\s+(-->|==>|\.->|---)", r" \1", s)
+    prev = None
+    while prev != s:
+        prev = s
+        s = re.sub(r"\[[^\[\]]*\]|\([^()]*\)|\{[^{}]*\}|\|[^|]*\|", "", s)
+    return s
+
+
+def mermaid_nodes(text):
+    """Ordered unique node ids (and subgraph ids) of a Mermaid flowchart."""
+    ids = []
+
+    def add(x):
+        if x and x not in ids:
+            ids.append(x)
+
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("%%"):
+            continue
+        first = re.match(r"^(\w+)", line)
+        kw = first.group(1) if first else None
+        if kw in SKIP_KEYWORDS:
+            continue
+        if kw == "subgraph":
+            m = re.match(r"^subgraph\s+([A-Za-z_]\w*)", line)
+            if m:
+                add(m.group(1))
+            continue
+        s = strip_mermaid_labels(line)
+        for piece in ARROW_SPLIT_RE.split(s):
+            m = re.match(r"^([A-Za-z_]\w*)", piece.strip())
+            if m:
+                add(m.group(1))
+    return ids
+
+
+def mermaid_gates(text):
+    out = []
+    for line in text.splitlines():
+        m = GATE_COMMENT_RE.match(line)
+        if m:
+            label = (m.group(3) or "").strip("'\"")
+            out.append({"token": m.group(1), "target": m.group(2), "part": label,
+                        "node": "g_" + m.group(1)})
+    return out
+
+
+def classify_nodes(ids, nodes, boundary_ids, target_ids, gate_tokens):
+    """Return (nodes_out[], unknown[]). A node 'names an id' when it starts with
+    a top-level component node id, `ext__`, `g_`, or the letter prefix of a
+    boundary or target id followed by '_' or a digit; such a node that
+    resolves to nothing is unknown. Other nodes are free dataflow steps."""
+    comp_map = {node_id(c): c for c in nodes}
+    tb_map = {node_id(b): b for b in boundary_ids}
+    tg_map = {node_id(t): t for t in target_ids}
+    top_prefixes = sorted({node_id(c) for c, n in nodes.items() if n["parent"] is None}, key=len,
+                          reverse=True)
+    id_prefixes = set()
+    for x in list(tb_map) + list(tg_map):
+        m = re.match(r"^[A-Za-z]+", x)
+        if m:
+            id_prefixes.add(m.group(0))
+    id_prefix_re = (re.compile(r"^(?:" + "|".join(sorted(map(re.escape, id_prefixes))) + r")[_\d]")
+                    if id_prefixes else None)
+    out, unknown = [], []
+    for nid in ids:
+        if nid in comp_map:
+            out.append({"node": nid, "component": comp_map[nid]})
+        elif nid in tb_map:
+            out.append({"node": nid, "boundary": tb_map[nid]})
+        elif nid in tg_map:
+            out.append({"node": nid, "target": tg_map[nid]})
+        elif nid.startswith("g_") and nid[2:] in gate_tokens:
+            out.append({"node": nid, "gate": nid[2:]})
+        elif (nid.startswith(("g_", "ext__")) or (id_prefix_re and id_prefix_re.match(nid))
+              or any(nid == p or nid.startswith(p + "__") for p in top_prefixes)):
+            unknown.append(nid)
+        else:
+            out.append({"node": nid, "step": True})
+    return out, unknown

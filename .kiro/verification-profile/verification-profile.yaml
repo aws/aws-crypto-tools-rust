@@ -9,7 +9,8 @@
 # verus-unsafe-ffi-safety, SKILL = the verus skill, steering = the steering pointer.
 # R1 = recipe R1 (.kiro/verification-toolkit/recipes/R1-prove-target.md and
 # .kiro/workflows/verus-prove-target.workflow.json), proof-reviewer =
-# verus-proof-reviewer. A reader list of "all" covers R1 and proof-reviewer.
+# verus-proof-reviewer, dashboard = the dashboard generator. A reader list of "all"
+# covers R1 and proof-reviewer.
 # In a list, the comments on the first entry apply to every entry.
 #
 # This instance: the native-Rust AWS Encryption SDK (ESDK) in aws-crypto-tools-rust.
@@ -680,6 +681,28 @@ artifacts:
       pattern: "current at `<sha>` (line 4, Code baseline)"
   # Command that regenerates a .docx twin; read by: update, R1, proof-reviewer
   docx_cmd: "/opt/homebrew/bin/pandoc {md} -o {docx}"
+  # Paths of the verification dashboard generator, its outputs and its structured sources; read by: dashboard, update
+  dashboard:
+    # Generator script; read by: dashboard, update
+    generator: ".kiro/verification-toolkit/dashboard/gen_dashboard.py"
+    # Generated status JSON; read by: dashboard, update
+    output_json: "docs/verification-status.json"
+    # Generated self-contained HTML page; read by: dashboard, update
+    output_html: "docs/verification-dashboard.html"
+    # Structured threat register (mirrors the threat model doc); read by: dashboard, update
+    threat_register: ".kiro/verification-profile/threat-register.yaml"
+    # Structured component specs; read by: dashboard, update
+    components: ".kiro/verification-profile/components.yaml"
+    # Plain-language target descriptions for the Targets tab; read by: dashboard, update
+    target_descriptions: ".kiro/verification-profile/target-descriptions.yaml"
+    # Directory of the Mermaid diagram sources; read by: dashboard, update
+    diagrams_dir: ".kiro/verification-profile/diagrams/"
+    # Files whose `mod` lines define the component tree; read by: dashboard, update
+    module_files:
+      - "esdk/src/lib.rs"
+      - "esdk/src/message/mod.rs"
+      - "esdk/src/message/body/mod.rs"
+      - "prim/src/lib.rs"
   # Directory for task notes and logs; read by: update, proof agents
   task_notes_dir: ".agents/tasks/<task>/"
 
