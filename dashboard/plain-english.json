@@ -79,7 +79,10 @@
     {"term": "Provider info and IV", "text": "Provider info is a field of an encrypted data key (EDK). It tells a keyring how the key was wrapped. For the raw AES keyring it holds the IV, the one-time value that AES-GCM needs for each wrap."},
     {"term": "Rotating a branch key", "text": "Rotation creates a new version of a branch key. The old version stays in the table as a decrypt-only record, and a new active record is written. The function is version_key."},
     {"term": "ARN, Region and multi-Region key", "text": "An ARN (Amazon Resource Name) is the identifier of an AWS resource such as a KMS key. A Region is an AWS location such as us-east-1. A multi-Region key (MRK) has copies in several Regions. Its key id starts with mrk-."},
-    {"term": "Discovery and MRDiscovery", "text": "Two settings of the key store that decrypt with the key named in the record instead of one configured key. MRDiscovery also replaces the Region in that key's ARN with the configured Region."}
+    {"term": "Discovery and MRDiscovery", "text": "Two settings of the key store that decrypt with the key named in the record instead of one configured key. MRDiscovery also replaces the Region in that key's ARN with the configured Region."},
+    {"term": "AES-GCM and wrapping", "text": "Wrapping a key means encrypting it with another key. AES-GCM is a standard way to encrypt and check data in one step. It adds a 16-byte check value, the tag, and needs a 12-byte IV that is new for each use of one key."},
+    {"term": "Algorithm suite", "text": "A named set of choices for encrypting a message: the cipher, the key derivation, the signature and whether the suite commits to its key. Each suite has a two-byte id such as 05 78."},
+    {"term": "Cache entry and partition id", "text": "A cache entry holds branch key materials, a creation time and an expiry time. A partition id keeps the entries of one keyring apart from another's in a shared cache. The default is 16 random bytes in the version 4 UUID format."}
   ],
   "hypotheses": {
     "A_STR": {"kind": "assumed", "text": "Strings behave as sequences of characters in the model. Byte and character splits agree because the relevant text is ASCII."},
@@ -227,7 +230,32 @@
     "H_OLD_BUILT": {"kind": "assumed", "text": "The old active context was made by the builder functions. Only the builder-agreement checks need this. It holds for records written by create_key (T01). For records from another writer it is not shown."},
     "A_MRK_SPEC": {"kind": "assumed", "text": "The proof's test for a multi-Region key ARN (service kms, resource type key, id starts with mrk-) is the proof author's reading of the spec file aws-kms-key-arn.md. It is not code."},
     "A_FIX_MODEL": {"kind": "assumed", "text": "The model of the fix follows the first option written in the BUG-04 report. It is not code in the repository."},
-    "H_REGION_CFG": {"kind": "code_reading", "text": "The configured Region has no colon. The MRDiscovery builder only checks that a Region was set. The Region-rewrite checks need this. A person read it."}
+    "H_REGION_CFG": {"kind": "code_reading", "text": "The configured Region has no colon. The MRDiscovery builder only checks that a Region was set. The Region-rewrite checks need this. A person read it."},
+    "A_AESD": {"kind": "assumed", "text": "A successful AES-GCM decryption fills the plaintext buffer with a fixed function of the key, IV, extra data, ciphertext and tag. The call needs the right key length, a 12-byte IV, a 16-byte tag and equal buffer lengths."},
+    "A_RNG_DIFFERS": {"kind": "assumed", "text": "The random draws of two wrap calls differ. It is the premise of one conditional claim. It is never proved."},
+    "H_NO_DRAW_PRIM": {"kind": "code_reading", "text": "Nothing else draws from the random generator during a wrap. The AES calls, the provider info writer and the EDK builder call no generator. A person searched for this."},
+    "H_EDK_BUILD": {"kind": "code_reading", "text": "The EDK builder fails only when a field is unset. All three fields are set, so its error arm cannot be reached and the model omits it."},
+    "H_KEY_IMMUTABLE": {"kind": "code_reading", "text": "After build, the wrapping key and algorithm never change. A person read this."},
+    "H_BUILD_ONLY": {"kind": "code_reading", "text": "The keyring struct is created in one place only, in build, after the key length check. So every keyring passed the check. A person searched for this."},
+    "A_ELAPSED_FITS": {"kind": "assumed", "text": "The difference of two representable times fits in a Duration. This holds exactly for the 64-bit Unix range."},
+    "A_ONE_READING": {"kind": "assumed", "text": "Each model function takes the clock reading as an argument. The shipped age check and each cache write read the clock themselves. The results hold for every reading."},
+    "A_RNG_FILL": {"kind": "assumed", "text": "The random call either returns an error or writes all 16 bytes. Which bytes is not modeled."},
+    "A_FOREIGN_RESOURCE_ID": {"kind": "assumed", "text": "Any other writer to the same cache builds its identifier from a value that does not start with byte 0x02. The spec reserves 0x02 for the hierarchical keyring."},
+    "H_STD_SUB": {"kind": "code_reading", "text": "duration_since returns the difference when the later time is not earlier, and an error otherwise. Read in the standard library documentation."},
+    "H_UNWRAP_OR": {"kind": "code_reading", "text": "unwrap_or(Duration::ZERO) turns an error into zero and leaves a value unchanged."},
+    "H_DUR_ORD": {"kind": "code_reading", "text": "Durations compare by seconds first and then nanoseconds. A person read this in the standard library."},
+    "H_UUID_BUILDER": {"kind": "code_reading", "text": "In uuid 1.27.0, building an id from random bytes changes only the version bits (byte 6) and the variant bits (byte 8). Other bytes are kept."},
+    "H_CACHE_GET": {"kind": "code_reading", "text": "Putting an entry replaces the entry at that identifier, and getting returns the last entry put or nothing. It may return nothing early. A user-supplied cache is not constrained."},
+    "H_SAME_FN": {"kind": "code_reading", "text": "Encrypt and decrypt call the same two gate functions in the same order. So the results for one hold for the other."},
+    "H_WRITERS": {"kind": "code_reading", "text": "In mpl/src and esdk/src, the only code that writes a cached entry writes a branch key, in two places. A person searched for this."},
+    "A_ID_LISTS": {"kind": "assumed", "text": "The list of the nine non-committing ids and the list of the two committing ids were typed by hand from the Key Commitment column of the spec."},
+    "A_SPEC_DEFAULTS": {"kind": "assumed", "text": "The spec default suite of each policy was typed by hand from commitment-policy.md."},
+    "A_ABSTRACT_STEPS": {"kind": "assumed", "text": "The steps the model does not look into, such as the keyring call and the merge of the context, are free inputs. The results hold for whatever they do."},
+    "H_INPUT_POLICY": {"kind": "code_reading", "text": "The default CMM takes the policy from the request, and the request builders fail when it is unset. The CMM has no policy of its own."},
+    "H_KEYRING_FRAME": {"kind": "code_reading", "text": "The keyring call goes through the keyring's send(), which rejects a returned suite that differs from the one given. C07 proves this for its model of the check."},
+    "H_NO_POLICY_IN_MATERIALS": {"kind": "code_reading", "text": "The materials have no policy field, and the completeness checks take the materials only. So SharedCmm::send() cannot check a policy."},
+    "H_ESDK_REGATE": {"kind": "code_reading", "text": "The ESDK applies the same two policy checks after the CMM returns, in esdk/src/materials.rs. A person read this."},
+    "H_ONLY_DEFAULT_CMM": {"kind": "code_reading", "text": "The only CMM in mpl/src is the default one. Other CMMs exist in tests and one example, and a user crate can add more."}
   },
   "proofs": {
     "T02": {
@@ -379,6 +407,38 @@
       "failure_explanation": "The failing check states the intended rule. A record that parses, is not an alias and is not a multi-Region key ARN should come back from MRDiscovery unchanged. That claim is false for the shipped arm. A single-Region key ARN in us-east-1 comes back with us-west-2. Verus rejects the claim and the proof gives this counterexample. A second check shows the claim is false and not only unproved. The check was left failing and was not weakened. It is the evidence of BUG-04. It is not a broken proof.",
       "result_clause": "the one failing check is the intentional one for BUG-04, not a broken proof",
       "sources": [{"doc": "verus-proofs/README.md", "locator": "## T17: Discovery and MrDiscovery ARN construction"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T17, F1: MrDiscovery rewrites the region of every accepted ARN"}]
+    },
+    "T07": {
+      "hypotheses": ["A_RNG", "A_RNG_FRESH", "A_RNG_DIFFERS", "A_AES", "A_AESD", "A_BYTES", "A_STD", "A_VSTD", "A_ALLOC", "H_MODEL_MATCH", "H_NO_OVERFLOW", "H_ALG_CONSTANTS", "H_NO_STATE", "H_NO_DRAW_PRIM", "H_EDK_BUILD", "H_KEY_IMMUTABLE", "H_BUILD_ONLY"],
+      "hypothesis_overrides": {
+        "A_RNG": {"text": "A call to the random generator keeps the buffer length. A successful call is recorded once in a list that exists only in the proof, and the entry equals the buffer. Nothing is assumed about the values."},
+        "A_AES": {"text": "A successful AES-GCM encryption grows the output by the message length plus 16 bytes. The call needs a key of the right length and a 12-byte IV. Nothing else about AES-GCM is assumed."},
+        "A_BYTES": {"text": "Key names, provider ids and provider info are any sequences of bytes in the model. Every Rust string is one, so the results cover all strings."},
+        "A_STD": {"text": "The Rust functions split_at, try_into, to_be_bytes, from_be_bytes and slice comparison behave as documented. Verus has no specs for them."}
+      },
+      "expected_failures": [],
+      "result_clause": "no gap was found, and IV freshness is assumed, not proved",
+      "sources": [{"doc": "verus-proofs/README.md", "locator": "## T07: raw AES keyring wrap and unwrap"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T07: no gap found at model level.**"}]
+    },
+    "T14": {
+      "hypotheses": ["A_TIME_RANGE", "A_ELAPSED_FITS", "A_NOW", "A_ONE_READING", "A_RNG_FILL", "A_FOREIGN_RESOURCE_ID", "A_DIGEST_CR", "H_STD_UNIX", "H_STD_SUB", "H_UNWRAP_OR", "H_DUR_ORD", "H_UUID_BUILDER", "H_CACHE_GET", "H_SAME_FN", "H_WRITERS", "H_MODEL_MATCH"],
+      "expected_failures": ["lemma_future_creation_rejected_EXPECTED_FAIL"],
+      "failure_explanation": "The failing check states a rule: an entry is accepted only if its creation time is not later than the clock reading. That claim is false for the age check. duration_since returns an error when the creation time is later than now. The code turns that error into a zero age, and a zero age is within every TTL. The proof has a concrete case: clock reading 1,700,000,000 s, creation one hour later, TTL 1 s. The entry is accepted. Verus rejects the claim. The check was left failing and was not weakened. It does not contradict a spec sentence, because the spec formula is also true for a negative difference. Whether to reject such an entry is an owner decision. It is not a broken proof.",
+      "result_clause": "the one failing check is intentional (F1, a future creation time counts as fresh)",
+      "sources": [{"doc": "verus-proofs/README.md", "locator": "## T14: hierarchical keyring cache gates"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T14, F1: a creation time in the future counts as fresh"}]
+    },
+    "T09": {
+      "hypotheses": ["A_CODE_COPY", "A_SPEC_COPY", "A_ID_LISTS", "A_SPEC_DEFAULTS", "A_ABSTRACT_STEPS", "A_VSTD", "H_MODEL_MATCH", "H_INPUT_POLICY", "H_KEYRING_FRAME", "H_SEND_BODY", "H_NO_POLICY_IN_MATERIALS", "H_ESDK_REGATE", "H_ONLY_DEFAULT_CMM"],
+      "hypothesis_overrides": {
+        "A_CODE_COPY": {"text": "The 11 code table rows are copied from the proof of C05, which copied them from algorithm_suite.rs. This proof reads two columns, the key commitment flag and the id. A script compares them with the code. Verus does not see the Rust file."},
+        "A_SPEC_COPY": {"text": "The spec table rows are copied from the proof of C05, which copied them from algorithm-suites.md. This proof reads the id and the Key Commitment column. A script compares that column with the spec file. Verus does not."},
+        "A_VSTD": {"text": "Verus, Z3 (the solver that Verus uses) and the Verus library rules for Option are correct."},
+        "H_SEND_BODY": {"text": "The two CMM send() bodies call the CMM, run the completeness check on the output and return it. Neither reads a policy. A person read them."}
+      },
+      "expected_failures": ["lemma_default_suite_equals_spec_default_EXPECTED_FAIL"],
+      "failure_explanation": "The failing check states that for every commitment policy, the code's default suite is the default the spec text names. That is false for the Forbid policy (ESDK.FORBID_ENCRYPT_ALLOW_DECRYPT). The code returns suite 03 78. The spec text names suite 00 78. A code comment says the spec text is out of date, and a test checks that the code returns 03 78. Both suites are non-committing and both pass the Forbid encrypt gate, so the allow tables are not affected. Verus rejects the claim. A second check shows the claim is false and not only unproved. The check was left failing and was not weakened. It records a known difference between code and spec text. It is not a broken proof. Whether to change the spec text or the code is an owner decision.",
+      "result_clause": "intentional failure F1 (Forbid default differs from spec text); partly a consistency check",
+      "sources": [{"doc": "verus-proofs/README.md", "locator": "## T09: commitment policy and"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T09, F1: the Forbid default suite differs from the spec text"}]
     }
   },
   "c03_other_branch": {
@@ -429,8 +489,8 @@
     },
     "BUG-09": {
       "plain": "A cached key could be used up to one second after its lifetime. Informational. Fixed on main.",
-      "relation": {"kind": "none", "target": "", "text": "Fixed. Target T14 would check the exact comparison. No proof yet."},
-      "sources": [{"doc": "docs/mpl-bug-reports/BUG-09-cache-ttl-check-whole-second-truncation.md", "locator": "# BUG-09"}]
+      "relation": {"kind": "none", "target": "", "text": "Fixed. The T14 model proof shows that the current check accepts an entry exactly when its age is at most the TTL. It also models the old check and shows it differed for ages between the TTL and the TTL plus 1 s. Model level only."},
+      "sources": [{"doc": "docs/mpl-bug-reports/BUG-09-cache-ttl-check-whole-second-truncation.md", "locator": "# BUG-09"}, {"doc": "docs/mpl-bug-reports/BUG-09-cache-ttl-check-whole-second-truncation.md", "locator": "## Formal check (T14)"}]
     },
     "BUG-10": {
       "plain": "The raw AES keyring drops a decrypted data key without wiping it when the key has the wrong length.",
@@ -503,22 +563,33 @@
       "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T06"}, {"doc": "verus-proofs/README.md", "locator": "## T06: `SystemTime + Duration` additions"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**BUG-01 confirmed formally (T06).**"}]
     },
     "T07": {
-      "title": "The raw AES keyring draws its IV with one random call and passes valid AES arguments",
-      "area": "The raw AES keyring, where the user supplies the AES wrapping key, and the AES functions in the primitives crate (prim).",
-      "risk": "Reusing an IV with the same AES-GCM key breaks the encryption. This is threat TM-MPL-011. Wrong lengths passed to the AES calls would cause errors.",
-      "checks": "That every built keyring has a wrapping key of the right length for its algorithm. That each wrap draws a new 12-byte IV with one random call and stores it nowhere else, and uses the same bytes as the AES nonce and in the key's provider info. That every AES call meets the length rules, so the only decrypt error is a failed authentication. On success the ciphertext is the data key length plus 16 bytes.",
-      "not_shown": "A proof of this structure would not show that the IV is random or unique. That rests on the random generator in aws-lc-rs and would be assumed. The docs note that plaintext left in a buffer when aes_encrypt fails (BUG-07a) is tracked under T26, not here.",
-      "notes": [],
-      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T07"}]
+      "title": "In the model, a raw AES wrap draws one IV and uses it for both encryption and stored info",
+      "area": "The raw AES keyring, where the caller supplies an AES key that wraps (encrypts) the data key, the key that protects the message. Wrapping uses AES-GCM, a standard way to encrypt and check data in one step. AES-GCM needs an IV, a 12-byte one-time value that must be new for each wrap under one key. It also produces a 16-byte tag, a check value that detects changes. The keyring draws the IV from the random generator. It stores the IV in the provider info of the encrypted data key (EDK). Provider info tells the keyring how the key was wrapped. The code is wrap_data_key in raw_aes_keyring.rs. It calls aes_encrypt and aes_decrypt in the primitives crate (prim).",
+      "risk": "Reusing an IV with the same AES-GCM key breaks the protection of the data. The threat model lists this as TM-MPL-011 (AES-GCM IV reuse in the raw AES keyring). An AES call given a key or IV of the wrong length would return an error.",
+      "checks": "The model covers the key length check in build, wrap_data_key and the EDK step of on_decrypt. On a successful wrap, the model makes exactly one random call, for 12 bytes. Those bytes are the IV given to AES-GCM and the IV written into the provider info. The same keyring's parser reads back exactly those bytes. The encrypt call gets a key of the right length (16, 24 or 32 bytes) and a 12-byte IV. The decrypt call gets the same, a 16-byte tag, and a plaintext buffer of the ciphertext's length. On decrypt, the keyring reads the layout that the wrap wrote. It calls AES with the wrap's IV, key, ciphertext and tag. One claim is conditional: if the IVs of two wraps differ, their provider infos differ. The condition is not proved.",
+      "not_shown": "It does not show that the IV is random or unique. The model takes freshness from the random generator in aws-lc-rs (the cryptographic library under the primitives crate) and does not prove it. It assumes only that a call keeps the buffer length. It also assumes the model records each successful call once, in a list that exists only in the proof. It assumes nothing about the values. A generator that returns zeros every time meets this. It does not show that TM-MPL-011 is handled. The chance of a repeated IV, the limit on wraps per key and the advice to rotate keys are not touched. It does not show that AES-GCM works as intended. It does not show that the shipped code has these properties. A person compared the model with the code by reading. It does not cover the decrypt loop, the encryption context (extra data that AES-GCM checks along with the key), or wiping of key bytes.",
+      "notes": [
+        "Observation, not a gap: a plaintext data key can stay un-wiped in a buffer after an AES error. These are BUG-07(a) and BUG-10. The model has no memory contents, so it cannot state them. T26 owns them.",
+        "Observation, not a gap: prim does not check the tag length or the plaintext buffer length of aes_decrypt. The keyring meets both by how it splits and sizes its buffers. A second caller would have to do the same.",
+        "The key length is checked once, in build, and relied on at both AES calls. This holds in the model if the key never changes after build and every keyring comes from build. Both are code reading.",
+        "The model leaves out two branches that cannot fire on its path. One is the debug_assert! on the IV length, a check that runs in debug builds only. The other is the error arm of EncryptedDataKey::build."
+      ],
+      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T07"}, {"doc": "verus-proofs/README.md", "locator": "## T07: raw AES keyring wrap and unwrap"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T07: no gap found at model level.**"}]
     },
     "T09": {
-      "title": "Commitment-policy rules allow only the permitted algorithm suites",
-      "area": "The commitment policy tables and the default materials manager (CMM) gates that decide which algorithm suite may be used to encrypt or decrypt.",
-      "risk": "A suite that does not commit to its key could be accepted where commitment is required, or a policy could be bypassed. These are threats TM-MPL-006 (suite downgrade) and TM-MPL-008 (non-committing suite).",
-      "checks": "That commitment is reported for exactly two suites (0x0478 and 0x0578). That the allow tables match the spec for 3 policies and 11 suites, and that each policy's default suite is allowed for encryption. That encryption succeeds only with an allowed suite, and that decryption fails before any keyring is called when the suite is not allowed.",
-      "not_shown": "A custom CMM behind SharedCmm is not policy-checked inside the MPL: its send() checks only completeness. The proof would cover the default CMM gates. The default suite for the FORBID policy is a documented deviation from the spec and is still non-committing.",
-      "notes": [],
-      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T09"}]
+      "title": "In the model, the policy tables match the typed spec and the default CMM applies them, except one default suite",
+      "area": "The commitment policy is a setting that says whether messages must use an algorithm suite that commits to its key. A committing suite binds the ciphertext to one key. An algorithm suite is a named set of cipher, key derivation and signing choices. Each has a two-byte id such as 05 78. allows_for_encrypt and allows_for_decrypt in commitment_policy.rs say which suites a policy accepts. The default cryptographic materials manager (CMM) applies them in get_encryption_materials and decrypt_materials in default_cmm.rs. A CMM chooses the suite and keys for a message. The fluent builders call a CMM through SharedCmm::send(). There are three policies. Forbid encrypts only with a non-committing suite and decrypts with any suite. Require-Allow encrypts only with a committing suite and decrypts with any suite. Require-Require needs a committing suite for both.",
+      "risk": "A non-committing suite could be accepted where commitment is required, or a policy could be bypassed. The threat model lists TM-MPL-006 (algorithm-suite downgrade, commitment-policy bypass) and TM-MPL-008 (a non-committing suite reused where commitment is expected).",
+      "checks": "Part of this is a consistency check of two hand-typed tables. The code's allow rules and the spec's sentences are each typed into the proof. Verus checks that the two typings agree for all 33 pairs of 3 policies and 11 suites. A mistake typed into both would not be seen. In the default CMM model, the encrypt gate fails exactly when the requested suite is not allowed. The decrypt gate fails exactly when the suite is not allowed for decryption. A rejected decrypt never reaches the keyring. An Ok result carries an allowed suite. The proof also states that the code's default suite equals the spec's default for every policy. That check fails on purpose. The failing check is the evidence of a difference between code and spec text, not a broken proof.",
+      "not_shown": "It does not show that the shipped code has these properties. People typed both tables and compared the model with the code by reading. A script compared the typed text with the files once, and Verus did not. It does not show that TM-MPL-006 or TM-MPL-008 is handled. Equal tables do not show that a message is genuine, that the configured policy is the right one, or that key commitment works. It does not show that every call path reaches the default CMM gates. A custom CMM does not run them, and SharedCmm::send() has no policy input. The AWS Encryption SDK (ESDK) re-checks the policy after the CMM returns. That is code reading.",
+      "notes": [
+        "The boundary: SharedCmm::send() checks only that the result is complete. A custom CMM can return a complete result with a disallowed suite, and send() passes it. A caller of the MPL alone gets no policy check from send(). This is an observation, not a failing check.",
+        "C07 proves, for its model, the completeness checks that SharedCmm::send() runs and the rule that a keyring may not change the suite. T09 uses that rule as one line of its model and does not prove it.",
+        "Finding F1: under the Forbid policy the code default is suite 03 78. The spec text names suite 00 78. A code comment says the spec text is out of date. Both suites are non-committing, so the allow tables are not affected. No severity is assigned and no exploit is claimed.",
+        "The repository tests check the same tables on four suites per policy. A reading of the tests found that seven of the nine non-committing suites are not tested. This proof covers all 33 pairs, as far as the typing is right.",
+        "Observation, not a gap: a request with no suite takes the policy default and skips the encrypt gate. Each default passes its own gate in the model, so the result is the same."
+      ],
+      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T09"}, {"doc": "verus-proofs/README.md", "locator": "## T09: commitment policy and"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T09, F1: the Forbid default suite differs from the spec text"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T09, the `SharedCmm::send()` and C07 boundary.**"}]
     },
     "T10": {
       "title": "In the model, the data that a wrapped branch key is bound to (the AAD) can be the same for key ids of different length (finding F1)",
@@ -566,13 +637,19 @@
       "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T13"}, {"doc": "verus-proofs/README.md", "locator": "## T13: cache identifier"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**BUG-06 confirmed formally (T13).**"}]
     },
     "T14": {
-      "title": "The keyring cache holds only branch keys and honors the exact lifetime",
-      "area": "The hierarchical keyring's use of its cache: which entries it stores, when it considers an entry too old, and how it generates its default partition id.",
-      "risk": "A shared cache could hand back the wrong kind of entry, or an entry could be used past its lifetime. This is threat TM-MPL-010, rated High.",
-      "checks": "That only branch-key entries are stored and that any other kind read back is an error. That an entry is used only if its age is at most the TTL, compared as exact durations. That the default partition id is 16 bytes with the version 4 UUID bits. That cached entries carry no suite or commitment state.",
-      "not_shown": "The docs state one consequence a proof would record: an entry whose creation time is in the future counts as fresh. Whether to reject that is an owner decision. The older one-second overshoot (BUG-09) is fixed.",
-      "notes": [],
-      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T14"}]
+      "title": "In the model, cache lifetime is checked exactly, but a creation time in the future counts as fresh",
+      "area": "The hierarchical keyring, which keeps branch keys (keys that protect other keys) in a cache so it need not fetch them on every call. Each cache entry has a creation time and a kind, such as branch key materials or other cached materials. The TTL (time to live) is how long an entry may be used. The function cache_entry_within_limits compares an entry's age with the TTL. The function as_branch_key_materials accepts only an entry of the branch-key kind. The function generate_partition_id makes the default partition id, a random 16-byte identifier. It uses the UUID format, a standard identifier layout. In version 4, 6 fixed bits mark the version and variant and 122 bits are random. All three are in hierarchical_keyring.rs.",
+      "risk": "A cache shared between keyrings could return the wrong kind of entry, or an entry could be used after its lifetime. The threat model lists TM-MPL-010 (shared-cache confusion serves branch-key materials to a keyring that should not access them), rated High. An older bug, BUG-09, let an entry live up to one second past its TTL. It is fixed.",
+      "checks": "The model covers the three functions and the code around them at the two cache reads. The age check accepts an entry exactly when its age is at most the TTL, compared in nanoseconds. An entry exactly at the TTL is accepted. One nanosecond older is rejected. The kind check accepts only a branch-key entry. For every value of the random source, the default partition id has 16 bytes and the version 4 UUID bits. This assumes the uuid library sets only the version and variant bits (as read) and the random call fills all 16 bytes. The proof also states that the age check accepts an entry only if its creation time is not later than the clock reading. That check fails on purpose. The failing check is the evidence that a creation time in the future counts as fresh, not a broken proof.",
+      "not_shown": "It does not show that the shipped code has these properties. A person compared the model with the code by reading. It does not show that TM-MPL-010 is handled or open. A user-supplied cache can return anything. It does not show that the age check and the cache write use the same clock reading. It does not show that the uuid library behaves as read (code reading). It does not cover errors at the two call sites, the cache's own expiry or the quality of the random source. It does not show which entry a keyring gets (BUG-06, T13) or that the clock never goes backward. That cached entries carry no suite or commitment state is code reading, not proved.",
+      "notes": [
+        "Finding F1: the code turns a failed duration_since into a zero age. So a creation time in the future is accepted for every TTL. Example: clock reading 1,700,000,000 s, creation one hour later, TTL 1 s. Whether to reject such an entry is an owner decision. The spec is silent on it.",
+        "The keyring never writes a future creation time against its own clock. One arises after the wall clock is set back, or from an entry that other code puts into a shared cache. If the clock is set back by N seconds, an older entry is accepted for the TTL plus N seconds (proved in the model). F1 is not shown to be exploitable.",
+        "The BUG-09 regression test runs the shipped code at two ages on the encrypt path. The proof covers every age and TTL at model level and compares a model of the old check with the current one. Only the test detects a later edit to the code. BUG-09 stays fixed.",
+        "Observation, not a gap: a wrong-kind entry inside the TTL window makes the call fail until the window ends. The kind check fails closed and does not repair. It needs another writer at a keyring's identifier.",
+        "Observation, not a gap: the kind check looks at the kind only. Two keyrings that share an identifier because of BUG-06 both write branch keys, so the check passes. The default partition id can contain a zero byte. The T13 result on identifiers (BUG-06) needs fields without zero bytes. It does not apply to this id in general."
+      ],
+      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T14"}, {"doc": "verus-proofs/README.md", "locator": "## T14: hierarchical keyring cache gates"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T14, F1: a creation time in the future counts as fresh"}]
     },
     "T15": {
       "title": "An encryption context has exactly one valid byte form",
