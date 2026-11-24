@@ -682,3 +682,63 @@ def classify_nodes(ids, nodes, boundary_ids, target_ids, gate_tokens):
         else:
             out.append({"node": nid, "step": True})
     return out, unknown
+
+
+def module_diagram_crate(text, nodes):
+    """The crate a per-crate module diagram draws: the component whose node id
+    is the first subgraph id (or, failing that, the first node) and has no
+    parent. None when the diagram is not about one crate."""
+    crates = {node_id(c): c for c, n in nodes.items() if n["parent"] is None and n["kind"] == "crate"}
+    for line in text.splitlines():
+        m = re.match(r"^\s*subgraph\s+([A-Za-z_]\w*)", line)
+        if m and m.group(1) in crates:
+            return crates[m.group(1)]
+    return None
+
+
+def rekey_module_diagrams(diagrams, nodes):
+    """Per-crate module diagrams (file stem containing 'modules') are keyed
+    `modules_<crate id>`; other keys are kept."""
+    out = {}
+    for key, d in diagrams.items():
+        crate = module_diagram_crate(d["mermaid"], nodes) if "modules" in key else None
+        if crate:
+            d["crate"] = crate
+            out[f"modules_{crate}"] = d
+        else:
+            out[key] = d
+    return out
+
+
+def add_level_classes(diagrams, targets_by_id):
+    """Append Mermaid classDef/class lines that colour each gate node by the
+    level of its target part, from the status data (never from the source).
+    Diagrams without gates get a comment only: selection highlight is applied
+    by the page in the browser."""
+    used = set()
+    for d in diagrams.values():
+        lines = []
+        for g in d.get("gates") or []:
+            t = targets_by_id.get(g["target"])
+            part = None
+            if t:
+                part = next((p for p in t["parts"] if p["label"] == g["part"]), None)
+                if part is None and len(t["parts"]) == 1:
+                    part = t["parts"][0]
+            g["level"] = part["level"] if part else None
+            if part and part["level"] in LEVELS:
+                lines.append(f"  class {g['node']} lvl_{part['level']}")
+                used.add(part["level"])
+        d["_class_lines"] = lines
+    for d in diagrams.values():
+        lines = d.pop("_class_lines")
+        text = d["mermaid"].rstrip("\n")
+        if lines:
+            defs = [f"  classDef lvl_{lv} fill:{LEVELS[lv][1]},stroke:#222,color:#fff"
+                    for lv in LEVELS if lv in used]
+            text += "\n  %% level classes added by the generator from the status data\n"
+            text += "\n".join(defs + lines) + "\n"
+        else:
+            text += "\n  %% no level classes; the page highlights the selected node\n"
+        d["mermaid"] = text
+    return diagrams

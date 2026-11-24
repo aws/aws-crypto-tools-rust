@@ -1,41 +1,1043 @@
-"""Placeholder renderer: a minimal self-contained HTML page with the counts
-and the drift checks. The three-tab renderer replaces this module.
-It reads only the status dict and escapes every value.
+"""Renderer: the self-contained three-tab verification dashboard HTML.
+
+Reads only the status dict (never prose). Every value written into the page
+goes through esc(). The tables are rendered here in Python; the page's own JS
+only filters, expands, keeps the view in location.hash and renders the
+Mermaid diagrams from the vendored, pinned copy inlined into the page.
+
+Honesty rules (design §8): a part is shown at its own level, a target shows
+every part, level 2 is labelled "Verus gate + compiler order", only
+`mitigates` links count toward a threat's level summary, a spec mitigation is
+text and never a level, and a missing source shows "source missing".
 """
+import hashlib
 import html
+import json
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+VENDOR_DIR = os.path.join(HERE, "vendor", "mermaid")
+MERMAID_MARK = "<!-- mermaid"
+
+VERUS_LEVELS = ("verus_in_crate", "verus_gate_compiler_order")
+LEVEL_MEANING = {
+    "verus_in_crate": "Verus proves it in shipped code (0 errors).",
+    "verus_gate_compiler_order": "Verus proves the gate that mints a token; the compiler enforces the order. "
+                                 "Applies to the gate part only.",
+    "compiler_lint": "Enforced by Rust privacy or a lint, not by Verus.",
+    "model_only": "Proven on a standalone model, not on the shipped code path.",
+    "tested": "Tests exercise it; tests sample, they do not prove.",
+    "code_reading": "Someone read the code; no tool checks it.",
+    "trusted": "A trusted assumption with a written-down TCB row.",
+    "assumed_labeled": "A trusted assumption about third-party behaviour its docs do not fully state.",
+    "deferred": "No current evidence (deferred).",
+    "not_started": "No current evidence (not started).",
+}
+STRIDE = [("S", "Spoofing"), ("T", "Tampering"), ("R", "Repudiation"),
+          ("I", "Information disclosure"), ("D", "Denial of service"), ("E", "Elevation of privilege")]
+OFFLINE_PATTERNS = [
+    ("http://", re.compile(r"http://", re.I)),
+    ("https://", re.compile(r"https://", re.I)),
+    ("<script src", re.compile(r"<script\s[^>]*\bsrc\s*=|<script\s+src", re.I)),
+    ("<link", re.compile(r"<link\b", re.I)),
+    ("@import", re.compile(r"@import", re.I)),
+    ("fetch(", re.compile(r"\bfetch\s*\(")),
+    ("XMLHttpRequest", re.compile(r"XMLHttpRequest")),
+    ("import(", re.compile(r"\bimport\s*\(")),
+]
+
+
+class RenderError(Exception):
+    pass
 
 
 def esc(value):
     return html.escape("" if value is None else str(value))
 
 
-def render_html(status):
+def dash(value):
+    return "—" if value is None or value == "" else esc(value)
+
+
+# ---------------------------------------------------------------- data embedding
+
+def embed_json(status):
+    """The status dict as text safe inside <script type="application/json">:
+    '<', '>' and '&' are written as JSON unicode escapes (they only occur
+    inside JSON strings, so the result is still valid JSON)."""
+    text = json.dumps(status, ensure_ascii=False, sort_keys=False)
+    return text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+
+# ---------------------------------------------------------------- Mermaid
+
+def load_mermaid(vendor_dir=VENDOR_DIR):
+    """(script text, licence text) of the vendored Mermaid, after checking its
+    sha256 against VENDOR.md and that it cannot close the inline <script>."""
+    js_path = os.path.join(vendor_dir, "mermaid.min.js")
+    try:
+        with open(os.path.join(vendor_dir, "VENDOR.md"), encoding="utf-8") as f:
+            vendor_md = f.read()
+        with open(js_path, "rb") as f:
+            raw = f.read()
+        with open(os.path.join(vendor_dir, "LICENSE"), encoding="utf-8") as f:
+            licence = f.read()
+    except OSError as e:
+        raise RenderError(f"vendored Mermaid not readable: {e}") from e
+    m = re.search(r"File sha256\s*\|\s*`([0-9a-f]{64})`", vendor_md)
+    if not m:
+        raise RenderError("VENDOR.md has no 'File sha256' row")
+    actual = hashlib.sha256(raw).hexdigest()
+    if actual != m.group(1):
+        raise RenderError(f"{js_path}: sha256 {actual} differs from VENDOR.md {m.group(1)}")
+    js = raw.decode("utf-8")
+    if "</script" in js.lower():
+        raise RenderError(f"{js_path} contains '</script' and cannot be inlined")
+    version = re.search(r"\|\s*Version\s*\|\s*([^|\s]+)", vendor_md)
+    return js, licence, (version.group(1) if version else "unknown"), actual
+
+
+def strip_mermaid_block(page):
+    """The page without the licence comment and the Mermaid <script> after it."""
+    i = page.find(MERMAID_MARK)
+    if i < 0:
+        return page
+    j = page.find("</script>", i)
+    return page[:i] + (page[j + len("</script>"):] if j >= 0 else "")
+
+
+def offline_violations(page):
+    """Patterns that would make the page reach the network, found outside the
+    vendored Mermaid block and its licence comment."""
+    rest = strip_mermaid_block(page)
+    return [name for name, rx in OFFLINE_PATTERNS if rx.search(rest)]
+
+
+# ---------------------------------------------------------------- levels
+
+def level_label(status, level):
+    label = (status.get("levels") or {}).get(level, level or "unknown")
+    return re.sub(r"^\d+\s+", "", str(label))
+
+
+def level_number(status, level):
+    m = re.match(r"^(\d+)\s", str((status.get("levels") or {}).get(level, "")))
+    return m.group(1) if m else "?"
+
+
+def level_color(status, level):
+    return (status.get("level_colors") or {}).get(level, "#777")
+
+
+def chip(status, level, label=None, title=None):
+    """One colour-coded chip for one part. Only levels 1-2 use the Verus
+    (green) colours, because the colours come from the ladder table."""
+    text = level_label(status, level)
+    prefix = f"({esc(label)}) " if label else ""
+    tip = title or f"level {level_number(status, level)}: {level}"
+    cls = "chip verus" if level in VERUS_LEVELS else "chip"
+    return (f'<span class="{cls}" style="background:{esc(level_color(status, level))}" '
+            f'title="{esc(tip)}">{prefix}{esc(text)}</span>')
+
+
+def part_chips(status, parts):
+    return " ".join(chip(status, p.get("level"), p.get("label")) for p in parts or []) or "—"
+
+
+def ladder_order(status):
+    return list((status.get("levels") or {}).keys())
+
+
+def summary_levels(status, threat):
+    """Ordered set of levels over the parts of 'mitigates' links only."""
+    seen = set()
+    for ln in threat.get("links") or []:
+        if ln.get("relation") != "mitigates":
+            continue
+        for p in ln.get("parts") or []:
+            seen.add(p.get("level"))
+    order = ladder_order(status)
+    return sorted(seen, key=lambda lv: order.index(lv) if lv in order else len(order))
+
+
+def level_summary_text(status, threat):
+    if threat.get("scope") == "out_of_scope":
+        return "out of scope: " + (threat.get("scope_reason") or "no reason given")
+    levels = summary_levels(status, threat)
+    if not levels:
+        return "no verification target"
+    return " · ".join(level_label(status, lv) for lv in levels)
+
+
+def level_summary_html(status, threat):
+    if threat.get("scope") == "out_of_scope":
+        return f'<span class="oos">{esc(level_summary_text(status, threat))}</span>'
+    levels = summary_levels(status, threat)
+    if not levels:
+        return '<span class="nogap">no verification target</span>'
+    return " · ".join(chip(status, lv) for lv in levels)
+
+
+# ---------------------------------------------------------------- small pieces
+
+def tag(cid):
+    return f'<a class="tag" href="#c-{esc(cid)}" data-sel="{esc(cid)}">{esc(cid)}</a>'
+
+
+def tags(ids):
+    return " ".join(tag(c) for c in ids or []) or "—"
+
+
+def target_link(tid, in_tab3=False):
+    href = f"tt-{tid}" if in_tab3 else f"t-{tid}"
+    return f'<a class="xl" href="#{esc(href)}">{esc(tid)}</a>'
+
+
+def threat_link(tid):
+    prefix = "at" if str(tid).startswith("AT") else "th"
+    return f'<a class="xl" href="#{prefix}-{esc(tid)}">{esc(tid)}</a>'
+
+
+def attrs_comps(ids):
+    return esc(" ".join(ids or []))
+
+
+def source_missing(status, key):
+    st = (status.get("source_status") or {}).get(key) or {}
+    if st.get("status") in (None, "ok"):
+        return ""
+    detail = f" ({esc(st.get('detail'))})" if st.get("detail") else ""
+    return f'<p class="missing">source missing: {esc(st.get("path"))}{detail}</p>'
+
+
+def ul(items):
+    items = [i for i in items or [] if i not in (None, "")]
+    if not items:
+        return "—"
+    return "<ul>" + "".join(f"<li>{esc(i)}</li>" for i in items) + "</ul>"
+
+
+def kv(rows):
+    return ('<table class="kv">' + "".join(f"<tr><th>{esc(k)}</th><td>{v}</td></tr>" for k, v in rows)
+            + "</table>")
+
+
+def filter_section(sec_id, head, rows, table=True):
+    """A filterable block: items (class fi) live in .home; the page's JS moves
+    items tagged only at an ancestor of the selected module into .cratehome."""
+    if table:
+        home = f'<table class="grid"><thead>{head}</thead><tbody class="home">{rows}</tbody></table>'
+        crate = (f'<table class="grid"><thead>{head}</thead><tbody class="cratehome"></tbody></table>')
+    else:
+        home = f'<div class="home">{rows}</div>'
+        crate = '<div class="cratehome"></div>'
+    return (f'<div class="fsec" id="{esc(sec_id)}">{home}'
+            f'<div class="crategrp"><h4>tagged at crate level (or a parent module of the selection)</h4>'
+            f'{crate}</div><p class="empty">Nothing here is tagged with the selected component.</p></div>')
+
+
+# ---------------------------------------------------------------- indexes
+
+class Index:
+    def __init__(self, status):
+        self.status = status
+        self.comps = {c["id"]: c for c in status.get("components") or []}
+        self.tbs = {b["id"]: b for b in status.get("trust_boundaries") or []}
+        self.targets = {t["id"]: t for t in status.get("targets") or []}
+        self.assets = {a["id"]: a for a in status.get("assets") or []}
+        self.rrs = {r["id"]: r for r in status.get("residual_risks") or []}
+        self.threats = {t["id"]: t for t in status.get("threats") or []}
+        self.children = {}
+        for c in status.get("components") or []:
+            self.children.setdefault(c.get("parent"), []).append(c)
+        # target id -> [(threat or attack-tree id, link)]
+        self.links_by_target = {}
+        for item in (status.get("threats") or []) + (status.get("attack_trees") or []):
+            for ln in item.get("links") or []:
+                self.links_by_target.setdefault(ln.get("target"), []).append((item["id"], ln))
+
+    def register_threats(self, tid):
+        return [i for i, ln in self.links_by_target.get(tid, []) if ln.get("in_register")]
+
+    def yaml_threats(self, tid):
+        return list((self.targets.get(tid) or {}).get("threats") or [])
+
+    def threat_boundaries(self, th):
+        out = []
+        for b in list(th.get("boundaries") or []) + [r.get("boundary") for r in th.get("relies_on") or []]:
+            if b and b not in out:
+                out.append(b)
+            for m in (self.tbs.get(b) or {}).get("maps_to") or []:
+                if m not in out:
+                    out.append(m)
+        return out
+
+    def crate_of(self, cid):
+        c = self.comps.get(cid)
+        while c and c.get("parent"):
+            c = self.comps.get(c["parent"])
+        return c
+
+
+def link_lists_differ(ix, tid):
+    return sorted(set(ix.register_threats(tid))) != sorted(set(ix.yaml_threats(tid)))
+
+
+def both_lists(ix, tid):
+    reg = ", ".join(sorted(set(ix.register_threats(tid)))) or "none"
+    yml = ", ".join(sorted(set(ix.yaml_threats(tid)))) or "none"
+    return f"{tid}: register {reg} · recommendations YAML {yml}"
+
+
+# ---------------------------------------------------------------- header
+
+def render_counts(status):
     tiles = []
     for c in status.get("counts") or []:
+        feat = c.get("feature_args") or "(default features)"
         if c.get("available") is False:
-            num = "unavailable"
-            sub = c.get("reason")
+            num, sub = "unavailable", c.get("reason")
         else:
-            num = f"{c['verified']} verified, {c['errors']} errors"
-            sub = f"{c['cmd']} · log line {c['line_index']}"
-        tiles.append(f"<li><b>{esc(c.get('crate'))}</b> [{esc(c.get('feature_args') or 'default')}]: "
-                     f"{esc(num)} <small>({esc(sub)})</small></li>")
+            num = f"{c.get('verified')} verified, {c.get('errors')} errors"
+            sub = f"{c.get('cmd')} · log line {c.get('line_index')}"
+        tiles.append(f'<div class="tile"><div class="num">{esc(num)}</div>'
+                     f'<div class="lbl">{esc(c.get("crate"))} {esc(feat)}</div>'
+                     f'<div class="cmd">{esc(sub)}</div></div>')
     m = status.get("models") or {}
     if m.get("available") is False:
-        tiles.append(f"<li><b>models</b>: unavailable <small>({esc(m.get('reason'))})</small></li>")
+        num, sub, lbl = "unavailable", m.get("reason"), "models"
     else:
-        tiles.append(f"<li><b>models</b> ({esc(m.get('files'))} files): {esc(m.get('verified'))} verified, "
-                     f"{esc(m.get('errors'))} errors <small>({esc(m.get('cmd'))})</small></li>")
-    checks = []
-    for ch in status.get("checks") or []:
-        lines = "".join(f"<li>{esc(d)}</li>" for d in ch.get("detail") or [])
-        checks.append(f"<li><b>{esc(ch['id'])}</b>: {esc(ch['status'])}<ul>{lines}</ul></li>")
+        num = f"{m.get('verified')} verified, {m.get('errors')} errors"
+        sub, lbl = m.get("cmd"), f"models ({m.get('files')} files)"
+    tiles.append(f'<div class="tile"><div class="num">{esc(num)}</div><div class="lbl">{esc(lbl)}</div>'
+                 f'<div class="cmd">{esc(sub)}</div></div>')
+    return '<div class="tiles">' + "".join(tiles) + "</div>"
+
+
+def render_warnbar(status):
+    bad = [c for c in status.get("checks") or [] if c.get("status") != "ok"]
+    missing = [v for v in (status.get("source_status") or {}).values() if v.get("status") != "ok"]
+    if not bad and not missing:
+        return ""
+    items = []
+    for c in bad:
+        lines = "".join(f"<li>{esc(d)}</li>" for d in c.get("detail") or [])
+        items.append(f'<li class="ck-{esc(c.get("status"))}"><b>{esc(c.get("id"))}</b>: '
+                     f'{esc(c.get("status"))}<ul>{lines}</ul></li>')
+    for v in missing:
+        items.append(f'<li class="ck-warn"><b>source missing</b>: {esc(v.get("path"))} '
+                     f'({esc(v.get("status"))}{": " + esc(v.get("detail")) if v.get("detail") else ""})</li>')
+    return (f'<details class="warnbar" open><summary>{len(bad)} drift check(s) not ok'
+            f'{", " + str(len(missing)) + " source(s) missing" if missing else ""}'
+            f' (the generator compares the sources; nothing here was fixed by hand)</summary>'
+            f'<ul>{"".join(items)}</ul></details>')
+
+
+def render_header(status):
     return (
-        "<!doctype html><html lang=en><meta charset=utf-8>"
-        f"<title>{esc(status.get('profile'))} verification dashboard (placeholder)</title>"
-        f"<h1>{esc(status.get('profile'))} verification dashboard (placeholder)</h1>"
-        f"<p>Generated {esc(status.get('generated'))} at {esc(status.get('repo_sha'))}. "
-        f"{esc(status.get('snapshot_note'))}</p>"
-        f"<h2>Counts</h2><ul>{''.join(tiles)}</ul>"
-        f"<h2>Checks</h2><ul>{''.join(checks)}</ul></html>\n"
+        f'<header><h1>{esc(status.get("profile"))} verification dashboard</h1>'
+        f'<div class="sub">Generated {esc(status.get("generated"))} at commit '
+        f'<code>{esc(status.get("repo_sha"))}</code> · status schema v{esc(status.get("schema_version"))}'
+        f' · toolkit {esc(status.get("toolkit_version"))}</div>'
+        f'<div class="snap">{esc(status.get("snapshot_note"))}</div></header>'
+        f'<div class="wrap">{render_warnbar(status)}{render_counts(status)}'
+        '<nav class="tabbar"><button type="button" data-tab="targets">1 Targets</button>'
+        '<button type="button" data-tab="components">2 Components</button>'
+        '<button type="button" data-tab="threats">3 Threat model</button>'
+        '<span id="selchip">Selected component: <b id="selname"></b> '
+        '<button type="button" id="selclear">clear</button></span></nav>'
     )
+
+
+# ---------------------------------------------------------------- tab 1
+
+def render_targets(status, ix):
+    by_level = {}
+    for t in status.get("targets") or []:
+        for p in t.get("parts") or []:
+            by_level[p.get("level")] = by_level.get(p.get("level"), 0) + 1
+    level_tiles = "".join(
+        f'<div class="tile"><div class="num">{n}</div><div class="lbl">{chip(status, lv)}</div>'
+        f'<div class="cmd">target parts at level {esc(level_number(status, lv))}</div></div>'
+        for lv in ladder_order(status) for n in [by_level.get(lv)] if n)
+    head = ("<tr><th>Target</th><th>Origin</th><th>What it protects and what is proven</th>"
+            "<th>Threats</th><th>Property</th><th>Parts and levels</th><th>Components</th>"
+            "<th>Score</th><th>YAML status</th></tr>")
+    rows = []
+    for t in status.get("targets") or []:
+        tid = t["id"]
+        origin = t.get("origin") or "threat"
+        badge = (f'<span class="origin {"cap" if origin == "capability" else "thr"}">{esc(origin)}</span>')
+        d = t.get("description") or {}
+        if d.get("protects") or d.get("proven"):
+            desc = (f'<div><b>Protects:</b> {dash(d.get("protects"))}</div>'
+                    f'<div><b>Proven:</b> {dash(d.get("proven"))}</div>')
+        else:
+            desc = '<span class="muted">no description</span>'
+        thr = []
+        for i, ln in ix.links_by_target.get(tid, []):
+            if not ln.get("in_register"):
+                continue
+            rel = ln.get("relation") or "mitigates"
+            extra = "" if rel == "mitigates" else f' <span class="rel">({esc(rel)})</span>'
+            if not ln.get("in_recommendations"):
+                extra += ' <span class="muted">register only</span>'
+            thr.append(threat_link(i) + extra)
+        reg = set(ix.register_threats(tid))
+        for i in ix.yaml_threats(tid):
+            if i not in reg:
+                thr.append(threat_link(i) + ' <span class="muted">YAML only</span>')
+        if link_lists_differ(ix, tid):
+            thr.append(f'<span class="drift" title="register and recommendations YAML threat lists differ">'
+                       f'link drift</span><div class="mono">{esc(both_lists(ix, tid))}</div>')
+        parts = []
+        for p in t.get("parts") or []:
+            ev = "; ".join(p.get("evidence") or [])
+            tcb = f" · TCB {esc(', '.join(p.get('trusted')))}" if p.get("trusted") else ""
+            parts.append(f'<div class="part">{chip(status, p.get("level"), p.get("label"))} '
+                         f'<span>{esc(p.get("text"))}</span><div class="mono">{esc(ev)}{tcb}</div></div>')
+        drift = ""
+        if t.get("drift"):
+            drift = ' <span class="drift" title="the YAML status disagrees with the oracle parts">drift</span>'
+        elif t.get("drift") is None:
+            drift = ' <span class="muted">(no YAML block)</span>'
+        score = "—" if t.get("score") is None else esc(t.get("score"))
+        rows.append(
+            f'<tr class="trow" id="t-{esc(tid)}" data-comps="{attrs_comps(t.get("components"))}" '
+            f'data-origin="{esc(origin)}"><td class="id">{esc(tid)}<div class="muted">{esc(t.get("title"))}</div></td>'
+            f'<td>{badge}</td><td class="desc">{desc}</td><td>{"<br>".join(thr) or "—"}</td>'
+            f'<td>{esc(t.get("property"))}</td><td>{"".join(parts) or "—"}</td>'
+            f'<td>{tags(t.get("components"))}</td><td class="score">{score}</td>'
+            f'<td class="mono">{dash(t.get("yaml_status"))}{drift}</td></tr>')
+        rows.append(f'<tr class="det" data-for="{esc(tid)}"><td colspan="9"><details id="td-{esc(tid)}">'
+                    f'<summary>Details for {esc(tid)}</summary>{target_details(t)}</details></td></tr>')
+    legend = " ".join(chip(status, lv) for lv in ladder_order(status))
+    return (
+        '<section class="panel" id="p-targets" data-tab="targets"><h2>1 Targets</h2>'
+        + source_missing(status, "target_descriptions")
+        + f'<div class="tiles">{level_tiles}</div>'
+        '<div class="bar"><strong>Origin:</strong>'
+        '<button type="button" data-origin="all">All</button>'
+        '<button type="button" data-origin="threat">Threat-driven</button>'
+        '<button type="button" data-origin="capability">Capability-driven</button>'
+        '<span class="filtnote"></span></div>'
+        f'<div class="legend">{legend}</div>'
+        '<p class="muted">One chip per part, each at its own level. Only levels 1 and 2 are Verus results; '
+        'level 2 covers the gate part only. Descriptions are plain-language summaries, not proofs.</p>'
+        f'<table class="grid targets"><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></section>'
+    )
+
+
+def target_details(t):
+    oracle = t.get("oracle") or {}
+    findings = [f"{f.get('id')}: {f.get('summary')}"
+                + (f" (behaviour change: {f.get('behavior_change')})" if f.get("behavior_change") else "")
+                for f in t.get("findings") or []]
+    mut = t.get("mutations") or {}
+    cb = mut.get("caught_by") or {}
+    mut_text = (f"count {dash(mut.get('count'))}; caught by Verus {dash(cb.get('verus'))}, "
+                f"compiler {dash(cb.get('compiler'))}, review {dash(cb.get('review'))}")
+    return kv([
+        ("Agent", dash(t.get("agent"))),
+        ("Recommendations YAML id", dash(t.get("yaml_id"))),
+        ("Origin source", dash(t.get("origin_source"))),
+        ("Spec references", ul(t.get("spec_refs"))),
+        ("Status source", dash(t.get("status_source"))),
+        ("Oracle status (text)", dash(oracle.get("status_text"))),
+        ("Oracle residual (text)", dash(oracle.get("residual_text"))),
+        ("Oracle mismatch", ul(t.get("oracle_mismatch")) if t.get("oracle_mismatch") else "none"),
+        ("Findings", ul(findings) if findings else "none recorded"),
+        ("Mutations", mut_text),
+    ])
+
+
+# ---------------------------------------------------------------- tab 2
+
+def render_tree_node(ix, c):
+    kids = ix.children.get(c["id"]) or []
+    marks = []
+    if c.get("no_spec"):
+        marks.append('<span class="muted">no spec</span>')
+    if c.get("gates"):
+        marks.append(f'<span class="muted">{len(c["gates"])} gate(s)</span>')
+    label = (f'<a class="tn" href="#c-{esc(c["id"])}" data-sel="{esc(c["id"])}">{esc(c.get("name"))}</a> '
+             + " ".join(marks))
+    if kids and c.get("kind") != "external":
+        inner = "".join(render_tree_node(ix, k) for k in kids)
+        return f'<li><details data-node="{esc(c["id"])}"><summary>{label}</summary><ul>{inner}</ul></details></li>'
+    return f"<li>{label}</li>"
+
+
+def verus_reminder(ix, c):
+    crate = ix.crate_of(c["id"])
+    text = ((crate or {}).get("spec") or {}).get("purpose") or ""
+    hits = [s.strip() for s in re.split(r"(?<=\.)\s+", text) if "verus!" in s]
+    return " ".join(hits)
+
+
+def render_spec(status, ix, c):
+    spec = c.get("spec") or {}
+    no_spec = c.get("no_spec")
+    if c.get("verus_enabled") is True:
+        vc = "yes (crate value)"
+    elif c.get("verus_enabled") is False:
+        vc = "no"
+    else:
+        vc = "unknown"
+    reminder = verus_reminder(ix, c) if c.get("kind") != "external" else ""
+    vc_html = esc(vc) + (f'<div class="muted">{esc(reminder)}</div>' if reminder else "")
+    trusts = []
+    for b in spec.get("trusts") or []:
+        tb = ix.tbs.get(b) or {}
+        trusts.append(f"<li><b>{esc(b)}</b> {esc(tb.get('what'))}"
+                      f'<div class="muted">ladder level: {dash(tb.get("ladder_level"))}</div></li>')
+    tgt = [f'<li>{target_link(x.get("target"))} {chip(status, x.get("level"), x.get("part"))}</li>'
+           for x in c.get("targets") or []]
+    thr = [f"{threat_link(t)} {esc((ix.threats.get(t) or {}).get('title'))}" for t in c.get("threats") or []]
+    ast = [f'<a class="xl" href="#as-{esc(a)}">{esc(a)}</a> {esc((ix.assets.get(a) or {}).get("name"))}'
+           for a in c.get("assets") or []]
+    if no_spec:
+        purpose = inputs = outputs = f'<span class="nospec">no spec</span> <span class="muted">({esc(no_spec)})</span>'
+    else:
+        purpose = dash(spec.get("purpose"))
+        inputs, outputs = ul(spec.get("inputs")), ul(spec.get("outputs"))
+    rows = [
+        ("Purpose", purpose), ("Inputs", inputs), ("Outputs", outputs),
+        ("What it trusts", "<ul>" + "".join(trusts) + "</ul>" if trusts else "—"),
+        ("Verus-checked", vc_html),
+        ("Gates", esc(", ".join(c.get("gates") or [])) or "—"),
+        ("Unsafe", dash(c.get("unsafe"))),
+        ("TCB rows", esc(", ".join(c.get("tcb_rows") or [])) or "—"),
+        ("Targets and levels", "<ul>" + "".join(tgt) + "</ul>" if tgt else "—"),
+        ("Threats", "<br>".join(thr) or "—"),
+        ("Assets", "<br>".join(ast) or "—"),
+        ("Spec references", ul(spec.get("spec_refs"))),
+        ("Source", dash(spec.get("source")) + (f'<div class="muted">{esc(c.get("spec_source_detail"))}</div>'
+                                              if c.get("spec_source_detail") else "")),
+    ]
+    if c.get("note"):
+        rows.insert(4, ("Note", esc(c.get("note"))))
+    where = esc(c.get("path")) if c.get("path") else "external"
+    return (f'<div class="spec" id="c-{esc(c["id"])}" data-comp="{esc(c["id"])}">'
+            f'<h3>{esc(c.get("name"))} <small class="mono">{esc(c["id"])} · {esc(c.get("kind"))} · {where}</small></h3>'
+            '<p class="agentnote">Description written by an agent (spec extraction), not a proof.</p>'
+            f'{kv(rows)}</div>')
+
+
+def render_diagram(status, key, d, extra_cls="", attrs=""):
+    title = {"architecture": "Architecture (crates, externals, trust boundaries)",
+             "dataflow_decrypt": "Dataflow: decrypt", "dataflow_encrypt": "Dataflow: encrypt"}.get(key)
+    if title is None and d.get("crate"):
+        title = f"Modules of {d['crate']}"
+    title = title or key
+    text = d.get("mermaid") or ""
+    gates = d.get("gates") or []
+    legend = ""
+    if gates:
+        legend = "<div class=\"muted\">Gate colours come from the status data: " + "; ".join(
+            f"{esc(g.get('token'))} {esc(g.get('target'))}{'(' + esc(g.get('part')) + ')' if g.get('part') else ''} "
+            f"{chip(status, g.get('level')) if g.get('level') else '(no level)'}" for g in gates) + "</div>"
+    chk = d.get("check") or {}
+    warn = ""
+    if chk.get("missing") or chk.get("unknown"):
+        warn = (f'<p class="missing">diagram check {esc(chk.get("status"))}: missing '
+                f'{esc(", ".join(chk.get("missing") or [])) or "none"}; unknown '
+                f'{esc(", ".join(chk.get("unknown") or [])) or "none"}</p>')
+    return (f'<div class="diag {extra_cls}" data-key="{esc(key)}" {attrs}><h4>{esc(title)} '
+            f'<small class="mono">{esc(d.get("source"))}</small></h4>{warn}{legend}'
+            f'<pre class="mermaid" data-key="{esc(key)}">{esc(text)}</pre>'
+            f'<pre class="mmd-src">{esc(text)}</pre></div>')
+
+
+def render_components(status, ix):
+    roots = [c for c in ix.children.get(None, []) if c.get("kind") != "external"]
+    externals = [c for c in ix.children.get(None, []) if c.get("kind") == "external"]
+    tree = ('<ul class="tree">' + "".join(render_tree_node(ix, c) for c in roots) + "</ul>"
+            '<h4>External (not expanded)</h4><ul class="tree">'
+            + "".join(render_tree_node(ix, c) for c in externals) + "</ul>")
+    specs = "".join(render_spec(status, ix, c) for c in status.get("components") or [])
+    diagrams = status.get("diagrams") or {}
+    blocks = []
+    order = ["architecture"] + sorted(k for k in diagrams if k.startswith("modules_")) + \
+            ["dataflow_decrypt", "dataflow_encrypt"]
+    order += [k for k in sorted(diagrams) if k not in order]
+    for key in order:
+        d = diagrams.get(key)
+        if not d:
+            continue
+        if d.get("crate"):
+            blocks.append(render_diagram(status, key, d, "moddiag", f'data-crate="{esc(d["crate"])}"'))
+        else:
+            blocks.append(render_diagram(status, key, d))
+    return (
+        '<section class="panel" id="p-components" data-tab="components"><h2>2 Components</h2>'
+        + source_missing(status, "components") + source_missing(status, "diagrams")
+        + '<div class="c2"><nav class="treebox"><h4>Crates and modules</h4>' + tree + "</nav>"
+        '<div class="specs"><p class="hint">Select a component in the tree, a diagram, or any component tag. '
+        'Selecting a crate includes its modules. The per-crate module diagram appears when a crate or one '
+        'of its modules is selected.</p>' + specs + "</div></div>"
+        '<h3>Diagrams</h3><p class="muted">Rendered in the browser from the Mermaid text below each diagram; '
+        'click a node to select its component or open its target.</p>' + "".join(blocks) + "</section>"
+    )
+
+
+# ---------------------------------------------------------------- tab 3
+
+def render_assets(status, ix):
+    head = ("<tr><th>Id</th><th>Asset</th><th>C</th><th>I</th><th>A</th><th>Components</th>"
+            "<th>Scope</th><th>Source</th></tr>")
+    rows = []
+    for n, a in enumerate(status.get("assets") or []):
+        scope = (f'<span class="oos">out of scope: {esc(a.get("scope_reason"))}</span>'
+                 if a.get("scope") == "out_of_scope" else "in scope")
+        rows.append(f'<tr class="fi" id="as-{esc(a["id"])}" data-ord="{n}" data-comps="{attrs_comps(a.get("components"))}">'
+                    f'<td class="id">{esc(a["id"])}</td><td>{esc(a.get("name"))}'
+                    f'{"<div class=muted>" + esc(a.get("notes")) + "</div>" if a.get("notes") else ""}</td>'
+                    f'<td>{dash(a.get("confidentiality"))}</td><td>{dash(a.get("integrity"))}</td>'
+                    f'<td>{dash(a.get("availability"))}</td><td>{tags(a.get("components"))}</td>'
+                    f'<td>{scope}</td><td class="muted">{esc(a.get("source"))}</td></tr>')
+    return filter_section("sec-assets", head, "".join(rows))
+
+
+def render_adversaries(status):
+    head = ("<tr><th>Id</th><th>Adversary model</th><th>Capabilities</th><th>Relevant attacks</th>"
+            "<th>Components</th><th>Source</th></tr>")
+    rows = []
+    for n, m in enumerate(status.get("adversary_models") or []):
+        rows.append(f'<tr class="fi" id="am-{esc(m["id"])}" data-ord="{n}" data-comps="{attrs_comps(m.get("components"))}">'
+                    f'<td class="id">{esc(m["id"])}</td><td>{esc(m.get("name"))}</td>'
+                    f'<td>{dash(m.get("capabilities"))}</td><td>{dash(m.get("relevant_attacks"))}</td>'
+                    f'<td>{tags(m.get("components"))}</td><td class="muted">{esc(m.get("source"))}</td></tr>')
+    return filter_section("sec-adversaries", head, "".join(rows))
+
+
+def render_actors(status):
+    head = ("<tr><th>Id</th><th>Actor</th><th>Adversary model</th><th>Capabilities</th>"
+            "<th>Components</th><th>Source</th></tr>")
+
+    def rows_for(kind_pred, offset):
+        out = []
+        for n, a in enumerate(status.get("threat_actors") or []):
+            if not kind_pred(a.get("kind")):
+                continue
+            am = (f'<a class="xl" href="#am-{esc(a["adversary_model"])}">{esc(a["adversary_model"])}</a>'
+                  if a.get("adversary_model") else "—")
+            note = " ".join(x for x in (a.get("description"), a.get("note")) if x)
+            out.append(f'<tr class="fi" id="ta-{esc(a["id"])}" data-ord="{n + offset}" '
+                       f'data-comps="{attrs_comps(a.get("components"))}"><td class="id">{esc(a["id"])}</td>'
+                       f'<td>{esc(a.get("name"))}{"<div class=muted>" + esc(note) + "</div>" if note else ""}</td>'
+                       f'<td>{am}</td><td>{dash(a.get("capabilities"))}</td><td>{tags(a.get("components"))}</td>'
+                       f'<td class="muted">{esc(a.get("source"))}</td></tr>')
+        return "".join(out)
+    threat = filter_section("sec-actors", head, rows_for(lambda k: k != "legitimate", 0))
+    legit = filter_section("sec-actors-legit", head, rows_for(lambda k: k == "legitimate", 1000))
+    return threat + f'<details class="legit"><summary>Legitimate actors</summary>{legit}</details>'
+
+
+def link_line(status, ix, ln, in_tab3=True):
+    rel = ln.get("relation") or "YAML only"
+    note = f'<div class="muted">{esc(ln.get("note"))}</div>' if ln.get("note") else ""
+    relies = (f'<div class="muted">relies on: {esc(ln.get("relies_on_text"))}</div>'
+              if ln.get("relies_on_text") else "")
+    drift = ""
+    if ln.get("drift"):
+        drift = (f' <span class="drift" title="register and recommendations YAML disagree">drift</span>'
+                 f'<div class="mono">{esc(both_lists(ix, ln.get("target")))}</div>')
+    return (f'<div class="link">{target_link(ln.get("target"), in_tab3)} <span class="rel">{esc(rel)}</span> '
+            f'{part_chips(status, ln.get("parts"))}{drift}{relies}{note}</div>')
+
+
+def links_block(status, ix, links):
+    groups = {"mitigates": [], "limits": [], "related": [], None: []}
+    for ln in links or []:
+        groups.setdefault(ln.get("relation"), []).append(ln)
+    rows = [("Targets (mitigates)", "".join(link_line(status, ix, ln) for ln in groups["mitigates"])
+             or '<span class="nogap">no verification target</span>')]
+    for rel, title in (("limits", "Limits (shown, not counted)"), ("related", "Related (shown, not counted)"),
+                       (None, "Only in the recommendations YAML (not counted)")):
+        if groups.get(rel):
+            rows.append((title, "".join(link_line(status, ix, ln) for ln in groups[rel])))
+    for rel, lns in groups.items():
+        if rel not in ("mitigates", "limits", "related", None) and lns:
+            rows.append((f"{rel} (not counted)", "".join(link_line(status, ix, ln) for ln in lns)))
+    return rows
+
+
+def render_attack_trees(status, ix):
+    cards = []
+    for n, at in enumerate(status.get("attack_trees") or []):
+        rows = [("STRIDE goal", dash(at.get("stride_goal"))),
+                ("Threats", " ".join(threat_link(t) for t in at.get("threats") or []) or "—"),
+                ("Components", tags(at.get("components")))]
+        rows += links_block(status, ix, at.get("links"))
+        if at.get("note"):
+            rows.append(("Note", esc(at.get("note"))))
+        rows.append(("Source", esc(at.get("source"))))
+        cards.append(f'<div class="card fi" id="at-{esc(at["id"])}" data-ord="{n}" '
+                     f'data-comps="{attrs_comps(at.get("components"))}"><h4>{esc(at["id"])} {esc(at.get("name"))}</h4>'
+                     f'{kv(rows)}</div>')
+    return filter_section("sec-trees", "", "".join(cards), table=False)
+
+
+def render_threat_card(status, ix, th, n):
+    bnds = []
+    for b in th.get("boundaries") or []:
+        tb = ix.tbs.get(b) or {}
+        maps = tb.get("maps_to") or []
+        bnds.append(f'<span title="{esc(tb.get("what"))}"><b>{esc(b)}</b>'
+                    f'{" → " + esc(", ".join(maps)) if maps else ""}</span>')
+    assets = [f'<a class="xl" href="#as-{esc(a)}">{esc(a)}</a> {esc((ix.assets.get(a) or {}).get("name"))}'
+              for a in th.get("assets") or []]
+    rrs = [f"<b>{esc(r)}</b> {esc((ix.rrs.get(r) or {}).get('risk'))}" for r in th.get("residual_risks") or []]
+    relies = [f"<li>{esc(r.get('check'))} <span class=\"mono\">{esc(r.get('where'))}</span> behind "
+              f"<b>{esc(r.get('boundary'))}</b> <span class=\"muted\">(boundary ladder level: "
+              f"{dash(r.get('level'))})</span></li>" for r in th.get("relies_on") or []]
+    rows = [
+        ("Level summary", level_summary_html(status, th)
+         + '<div class="muted">levels of the parts of its mitigates links only, from the status data</div>'),
+        ("Assets", "<br>".join(assets) or "—"),
+    ]
+    if th.get("impact_text"):
+        rows.append(("Impact", esc(th.get("impact_text"))))
+    rows += [
+        ("Trust boundaries", "<br>".join(bnds) or "—"),
+        ("Entry point", dash(th.get("entry_point"))),
+        ("Actors", esc(", ".join(th.get("actors"))) if th.get("actors") else "—"),
+        ("Components", tags(th.get("components"))),
+        ("Severity / likelihood", f"{dash(th.get('severity'))} / {dash(th.get('likelihood'))}"),
+        ("Residual risks", "<br>".join(rrs) or "—"),
+        ("spec mitigation (text, not a level)", dash(th.get("spec_mitigation"))),
+        ("Relies on", "<ul>" + "".join(relies) + "</ul>" if relies else "—"),
+    ]
+    rows += links_block(status, ix, th.get("links"))
+    if th.get("link_drift"):
+        tids = sorted({ln.get("target") for ln in th.get("links") or [] if ln.get("drift")})
+        rows.append(("Link drift", '<span class="drift">drift</span> the register and the recommendations '
+                     'YAML list different threats for: ' + "".join(
+                         f'<div class="mono">{esc(both_lists(ix, t))}</div>' for t in tids)))
+    if th.get("notes"):
+        rows.append(("Notes", esc(th.get("notes"))))
+    rows.append(("Source", esc(th.get("source"))))
+    oos = ' <span class="oos">out of scope</span>' if th.get("scope") == "out_of_scope" else ""
+    return (f'<div class="card fi" id="th-{esc(th["id"])}" data-ord="{n}" '
+            f'data-comps="{attrs_comps(th.get("components"))}" data-tbs="{attrs_comps(ix.threat_boundaries(th))}">'
+            f'<h4>{esc(th["id"])} {esc(th.get("title"))}{oos}</h4>{kv(rows)}</div>')
+
+
+def render_stride(status, ix):
+    out = []
+    threats = status.get("threats") or []
+    for letter, name in STRIDE:
+        group = [t for t in threats if t.get("stride") == letter]
+        cards = "".join(render_threat_card(status, ix, t, n) for n, t in enumerate(group))
+        out.append(f'<h4 class="stride">{esc(letter)}: {esc(name)} ({len(group)})</h4>'
+                   + filter_section(f"sec-stride-{letter}", "", cards, table=False))
+    other = [t for t in threats if t.get("stride") not in dict(STRIDE)]
+    if other:
+        cards = "".join(render_threat_card(status, ix, t, n) for n, t in enumerate(other))
+        out.append('<h4 class="stride">Other</h4>' + filter_section("sec-stride-other", "", cards, table=False))
+    return "".join(out)
+
+
+def render_target_subview(status, ix):
+    head = "<tr><th>Target</th><th>Traces to (register)</th><th>Recommendations YAML</th><th>Parts and levels</th><th>Components</th></tr>"
+    rows = []
+    for n, t in enumerate(status.get("targets") or []):
+        tid = t["id"]
+        reg = []
+        for i, ln in ix.links_by_target.get(tid, []):
+            if ln.get("in_register"):
+                reg.append(f'{threat_link(i)} <span class="rel">{esc(ln.get("relation") or "mitigates")}</span>')
+        yml = " ".join(threat_link(i) for i in ix.yaml_threats(tid)) or "none"
+        drift = (f' <span class="drift">drift</span>' if link_lists_differ(ix, tid) else "")
+        rows.append(f'<tr class="fi" id="tt-{esc(tid)}" data-ord="{n}" data-comps="{attrs_comps(t.get("components"))}">'
+                    f'<td class="id">{target_link(tid)}<div class="muted">{esc(t.get("title"))}</div></td>'
+                    f'<td>{"<br>".join(reg) or "none"}{drift}</td><td>{yml}</td>'
+                    f'<td>{part_chips(status, t.get("parts"))}</td><td>{tags(t.get("components"))}</td></tr>')
+    return filter_section("sec-targets3", head, "".join(rows))
+
+
+def render_threats(status, ix):
+    missing = source_missing(status, "threat_register")
+    nav = ('<p class="subnav"><a href="#h3-assets">Assets</a> · <a href="#h3-adv">Adversary models</a> · '
+           '<a href="#h3-actors">Threat actors</a> · <a href="#h3-trees">Attack trees</a> · '
+           '<a href="#h3-stride">STRIDE register</a> · <a href="#h3-targets">Targets</a></p>')
+    return (
+        '<section class="panel" id="p-threats" data-tab="threats"><h2>3 Threat model</h2>' + missing + nav
+        + '<p class="muted">From the structured threat register. Levels on links are copied from the status '
+        'data at this run, never from the register. Only mitigates links count toward a level summary. '
+        'Selecting an external node shows the threats whose trust boundaries or relies-on checks name its '
+        'boundary.</p><p class="filtnote"></p>'
+        + '<h3 id="h3-assets">Assets</h3>' + render_assets(status, ix)
+        + '<h3 id="h3-adv">Adversary models</h3>' + render_adversaries(status)
+        + '<h3 id="h3-actors">Threat actors</h3>' + render_actors(status)
+        + '<h3 id="h3-trees">Attack trees</h3>' + render_attack_trees(status, ix)
+        + '<h3 id="h3-stride">STRIDE register</h3>' + render_stride(status, ix)
+        + '<h3 id="h3-targets">Targets and the threats they trace to</h3>' + render_target_subview(status, ix)
+        + "</section>"
+    )
+
+
+# ---------------------------------------------------------------- footer
+
+def render_footer(status):
+    rows = "".join(f"<tr><td>{esc(level_number(status, lv))}</td><td>{chip(status, lv)}</td>"
+                   f"<td class=\"mono\">{esc(lv)}</td><td>{esc(LEVEL_MEANING.get(lv, ''))}</td></tr>"
+                   for lv in ladder_order(status))
+    pk = ", ".join(f"{p.get('id')} ({p.get('status')})" for p in status.get("packaging_decisions") or [])
+    srcs = "".join(f"<li><span class=\"mono\">{esc(s.get('path'))}</span> {esc(s.get('role'))} "
+                   f"<span class=\"mono muted\">{esc((s.get('sha256') or '')[:12])}</span>"
+                   f"{' baseline ' + esc(s.get('baseline')) if s.get('baseline') else ''}</li>"
+                   for s in status.get("sources") or [])
+    return (
+        '<footer><h3>The honesty ladder</h3><table class="grid"><thead><tr><th>#</th><th>Level</th>'
+        f'<th>Key</th><th>Meaning</th></tr></thead><tbody>{rows}</tbody></table>'
+        '<p>A level is never shown as an upgrade of the one below it. Only levels 1 and 2 are coloured as '
+        'Verus results, and level 2 only for its gate part. A target that splits shows every part.</p>'
+        f'<p><b>Snapshot:</b> {esc(status.get("snapshot_note"))} Generated {esc(status.get("generated"))} '
+        f'at <code>{esc(status.get("repo_sha"))}</code>.</p>'
+        f'<p class="muted">Packaging decisions: {esc(pk) or "none"}</p>'
+        f'<details><summary>Sources read by this run</summary><ul>{srcs}</ul></details></footer>'
+    )
+
+
+# ---------------------------------------------------------------- page
+
+CSS = """
+*{box-sizing:border-box}
+body{font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;margin:0;color:#1a1a1a;background:#f6f7f9}
+header{background:#0f1b2d;color:#fff;padding:16px 24px}
+header h1{margin:0;font-size:18px} header .sub,header .snap{opacity:.8;font-size:12px;margin-top:4px}
+.wrap{padding:16px 24px;max-width:1400px;margin:auto}
+h2{margin:18px 0 8px} h3{margin:22px 0 8px} h4{margin:14px 0 6px}
+.tiles{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+.tile{background:#fff;border:1px solid #e2e5ea;border-radius:8px;padding:10px 14px;min-width:150px}
+.tile .num{font-size:18px;font-weight:700} .tile .lbl{font-size:12px;color:#555}
+.tile .cmd{font:11px monospace;color:#888;margin-top:3px}
+.chip{color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;white-space:nowrap;display:inline-block;margin:1px 0}
+.origin{font-size:11px;border-radius:4px;padding:1px 6px;font-weight:600}
+.origin.thr{background:#e7edf5;color:#2f6fb0} .origin.cap{background:#eef3e7;color:#4d7a1a}
+.drift{background:#fde8e8;color:#9a3b3b;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px}
+.oos{background:#eee;color:#555;border-radius:4px;padding:1px 6px;font-size:12px}
+.nogap{color:#9a3b3b;font-weight:600} .nospec{color:#9a3b3b;font-weight:600}
+.missing{background:#fff4e5;border:1px solid #f0c36d;padding:6px 10px;border-radius:6px}
+.muted{color:#777;font-size:12px} .mono{font:11px monospace;color:#555;word-break:break-word}
+.rel{font-size:11px;background:#eef0f3;border-radius:4px;padding:0 5px}
+table.grid{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2e5ea;margin:6px 0}
+table.grid th,table.grid td{text-align:left;padding:7px 9px;border-bottom:1px solid #eef0f3;vertical-align:top}
+table.grid th{background:#f0f2f5;font-size:12px;color:#555}
+td.id{font-weight:700;white-space:nowrap} td.score{text-align:right} td.desc{min-width:220px}
+.part{margin-bottom:6px} tr.det td{background:#fafbfc;padding:2px 9px}
+table.kv{border-collapse:collapse;width:100%} table.kv th{text-align:left;width:190px;font-size:12px;color:#555;vertical-align:top;padding:3px 6px}
+table.kv td{padding:3px 6px;vertical-align:top} table.kv ul{margin:0;padding-left:18px}
+.bar{margin:10px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{border:1px solid #cdd3db;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}
+button.active{background:#0f1b2d;color:#fff;border-color:#0f1b2d}
+.tabbar{display:flex;gap:6px;align-items:center;margin:10px 0;flex-wrap:wrap}
+.tabbar button{font-size:14px;padding:6px 14px}
+#selchip{display:none;margin-left:12px;background:#fff3e0;border:1px solid #e8590c;border-radius:12px;padding:2px 10px}
+.legend{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+a.tag{display:inline-block;font:11px monospace;background:#eef2f7;border:1px solid #d5dde8;border-radius:4px;padding:0 5px;margin:1px 0;color:#24466b;text-decoration:none}
+a.tag.cur,a.tn.cur{background:#fff3e0;border-color:#e8590c;color:#a33c00;font-weight:700}
+a.xl{color:#1c5fa8}
+.warnbar{background:#fff4e5;border:1px solid #f0c36d;border-radius:8px;padding:8px 12px;margin:6px 0}
+.warnbar summary{font-weight:700;cursor:pointer} .warnbar li.ck-fail{color:#9a3b3b}
+.card{background:#fff;border:1px solid #e2e5ea;border-radius:8px;padding:8px 12px;margin:8px 0}
+.card h4{margin:2px 0 6px} .link{margin:2px 0 6px}
+.c2{display:flex;gap:16px;align-items:flex-start} .treebox{background:#fff;border:1px solid #e2e5ea;border-radius:8px;padding:8px 12px;min-width:280px}
+.specs{flex:1;min-width:0} .spec{background:#fff;border:1px solid #e2e5ea;border-radius:8px;padding:8px 12px;margin-bottom:10px}
+.agentnote{font-size:12px;color:#8a6d1f;background:#fbf6e6;border-radius:4px;padding:2px 6px;display:inline-block}
+ul.tree{list-style:none;padding-left:14px;margin:2px 0} ul.tree ul{list-style:none;padding-left:16px}
+a.tn{text-decoration:none;color:#1a1a1a;border:1px solid transparent;border-radius:4px;padding:0 4px}
+.diag{background:#fff;border:1px solid #e2e5ea;border-radius:8px;padding:8px 12px;margin:10px 0;overflow-x:auto}
+pre.mermaid{display:none;background:#fff;margin:0}
+pre.mmd-src{white-space:pre-wrap;font:11px monospace;background:#f6f7f9;padding:8px;border-radius:6px}
+.mmd-err{color:#9a3b3b;white-space:pre-wrap}
+.crategrp{display:none;border-left:3px solid #e8590c;padding-left:8px} .crategrp h4{color:#a33c00}
+.empty{display:none} .hint{display:none} .filtnote{font-size:12px;color:#a33c00}
+footer{padding:16px 24px;max-width:1400px;margin:auto;color:#333}
+.flash{outline:3px solid #e8590c}
+.selnode rect,.selnode polygon,.selnode path,.selnode circle{stroke:#e8590c!important;stroke-width:4px!important}
+.js .panel{display:none} .js .panel.active{display:block}
+.js pre.mermaid{display:block} .js pre.mmd-src{display:none} .js pre.mmd-src.show{display:block}
+.js .spec{display:none} .js .spec.cur{display:block} .js .hint.on{display:block}
+.js .hid{display:none} .js .moddiag{display:none} .js .moddiag.on{display:block}
+.js .crategrp.on{display:block} .js .empty.on{display:block}
+html:not(.js) .tabbar{display:none}
+"""
+
+JS = r"""
+(function(){
+'use strict';
+var S=JSON.parse(document.getElementById('status').textContent);
+var root=document.documentElement; root.classList.add('js');
+var comps={}; (S.components||[]).forEach(function(c){comps[c.id]=c;});
+var tbs={}; (S.trust_boundaries||[]).forEach(function(b){tbs[b.id]=b;});
+var TABS=['targets','components','threats'], ORIGINS=['all','threat','capability'];
+var cur={tab:'targets',component:'',origin:'all'}, pendingReveal=null;
+function $$(q,el){return Array.prototype.slice.call((el||document).querySelectorAll(q));}
+function nodeId(id){return id.split('::').join('__').split('-').join('_');}
+function enc(x){return encodeURIComponent(x).replace(/%3A/g,':');}
+function parse(){
+  var h=location.hash.slice(1); if(h.indexOf('=')<0) return null;
+  var p={}; h.split('&').forEach(function(kv){var i=kv.indexOf('='); if(i>0) p[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1));});
+  return {tab:TABS.indexOf(p.tab)>=0?p.tab:'targets', component:comps[p.component]?p.component:'',
+          origin:ORIGINS.indexOf(p.origin)>=0?p.origin:'all'};
+}
+function hashOf(s){var h='#tab='+s.tab; if(s.component) h+='&component='+enc(s.component); if(s.origin!=='all') h+='&origin='+s.origin; return h;}
+function setState(ch){var s={tab:cur.tab,component:cur.component,origin:cur.origin}; for(var k in ch) s[k]=ch[k];
+  var h=hashOf(s); if(location.hash===h) apply(s); else location.hash=h;}
+function matches(sel,list){return list.some(function(c){return c===sel||c.indexOf(sel+'::')===0;});}
+function ancestorTagged(sel,list){return list.some(function(c){return sel.indexOf(c+'::')===0;});}
+function list(el,attr){var v=el.getAttribute(attr); return v?v.split(' '):[];}
+function selBoundaries(sel){
+  var c=comps[sel]; if(!c||c.kind!=='external') return [];
+  var out=[]; ((c.spec||{}).trusts||[]).forEach(function(b){out.push(b); ((tbs[b]||{}).maps_to||[]).forEach(function(m){out.push(m);});});
+  return out;
+}
+function apply(s){
+  cur=s; var sel=s.component;
+  $$('.panel').forEach(function(p){p.classList.toggle('active',p.getAttribute('data-tab')===s.tab);});
+  $$('.tabbar button[data-tab]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-tab')===s.tab);});
+  $$('button[data-origin]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-origin')===s.origin);});
+  var chipEl=document.getElementById('selchip'); chipEl.style.display=sel?'inline-block':'none';
+  document.getElementById('selname').textContent=sel;
+  $$('a.tag,a.tn').forEach(function(a){a.classList.toggle('cur',!!sel&&a.getAttribute('data-sel')===sel);});
+  // Tab 1
+  var shown=0,total=0;
+  $$('#p-targets tr.trow').forEach(function(r){
+    total++; var ok=(s.origin==='all'||r.getAttribute('data-origin')===s.origin)&&(!sel||matches(sel,list(r,'data-comps')));
+    if(ok) shown++; r.classList.toggle('hid',!ok);
+    var d=document.querySelector('#p-targets tr.det[data-for="'+r.id.slice(2)+'"]'); if(d) d.classList.toggle('hid',!ok);
+  });
+  $$('#p-targets .filtnote').forEach(function(n){n.textContent=(sel||s.origin!=='all')?('Showing '+shown+' of '+total+' targets'+(sel?' for '+sel+' (and its modules)':'')):'';});
+  // Tab 2
+  $$('.spec').forEach(function(p){p.classList.toggle('cur',p.getAttribute('data-comp')===sel);});
+  $$('.hint').forEach(function(h){h.classList.toggle('on',!sel);});
+  if(sel){var a=document.querySelector('a.tn[data-sel="'+CSS.escape(sel)+'"]'); var d=a&&a.parentElement;
+    while(d){ if(d.tagName==='DETAILS') d.open=true; d=d.parentElement; } }
+  $$('.moddiag').forEach(function(m){var c=m.getAttribute('data-crate'); m.classList.toggle('on',!!sel&&(sel===c||sel.indexOf(c+'::')===0));});
+  // Tab 3
+  var tbsSel=sel?selBoundaries(sel):[], isModule=sel&&sel.indexOf('::')>0;
+  $$('#p-threats .fsec').forEach(function(sec){
+    var home=sec.querySelector('.home'), ch=sec.querySelector('.cratehome');
+    var items=$$('.fi',sec).sort(function(a,b){return (+a.getAttribute('data-ord'))-(+b.getAttribute('data-ord'));});
+    var n=0,nc=0;
+    items.forEach(function(it){
+      var cl=list(it,'data-comps'), st='show';
+      if(sel){
+        if(matches(sel,cl)||list(it,'data-tbs').some(function(b){return tbsSel.indexOf(b)>=0;})) st='show';
+        else if(isModule&&ancestorTagged(sel,cl)) st='crate'; else st='hide';
+      }
+      it.classList.toggle('hid',st==='hide');
+      (st==='crate'?ch:home).appendChild(it);
+      if(st==='show') n++; if(st==='crate') nc++;
+    });
+    sec.querySelector('.crategrp').classList.toggle('on',nc>0);
+    sec.querySelector('.empty').classList.toggle('on',!!sel&&n===0&&nc===0);
+  });
+  $$('#p-threats .filtnote').forEach(function(n){n.textContent=sel?('Filtered to '+sel+' and its modules.'):'';});
+  renderVisible();
+  if(pendingReveal){var id=pendingReveal; pendingReveal=null; reveal(id);}
+}
+function reveal(id){
+  var el=document.getElementById(id); if(!el) return;
+  if(el.classList.contains('trow')){var d=document.getElementById('td-'+id.slice(2)); if(d) d.open=true;}
+  if(el.tagName==='DETAILS') el.open=true;
+  var p=el.parentElement; while(p){ if(p.tagName==='DETAILS') p.open=true; p=p.parentElement; }
+  el.scrollIntoView({block:'center'}); el.classList.add('flash'); setTimeout(function(){el.classList.remove('flash');},1500);
+}
+function gotoId(id){
+  var el=document.getElementById(id); if(!el) return;
+  var panel=el.closest('.panel'); var ch={}; if(panel) ch.tab=panel.getAttribute('data-tab');
+  if(el.classList.contains('hid')){ch.component=''; ch.origin='all';}
+  pendingReveal=id; setState(ch);
+}
+document.addEventListener('click',function(ev){
+  var t=ev.target.closest('a[data-sel],a.xl,button[data-tab],button[data-origin],#selclear,.subnav a'); if(!t) return;
+  if(t.id==='selclear'){setState({component:''}); return;}
+  if(t.hasAttribute('data-tab')){setState({tab:t.getAttribute('data-tab')}); return;}
+  if(t.hasAttribute('data-origin')){setState({origin:t.getAttribute('data-origin')}); return;}
+  ev.preventDefault();
+  if(t.hasAttribute('data-sel')){setState({component:t.getAttribute('data-sel')}); return;}
+  gotoId(t.getAttribute('href').slice(1));
+});
+window.addEventListener('hashchange',function(){var s=parse(); if(s) apply(s); else if(location.hash) gotoId(location.hash.slice(1));});
+// Mermaid: rendered only when its diagram is visible, one diagram at a time.
+var mm=window.mermaid, busy=false;
+if(mm){ try{ mm.initialize({startOnLoad:false,securityLevel:'strict'}); }catch(e){ mm=null; } }
+function showSrc(p,msg){
+  if(msg){p.classList.add('mmd-err'); p.textContent=msg;}
+  var s=p.nextElementSibling; if(s&&s.classList.contains('mmd-src')) s.classList.add('show');
+}
+function renderVisible(){
+  if(!mm){$$('pre.mermaid').forEach(function(p){showSrc(p,p.hasAttribute('data-done')?null:'Mermaid did not load; the diagram source is shown below.'); p.setAttribute('data-done','1');}); return;}
+  if(busy) return;
+  var pending=$$('pre.mermaid:not([data-done])').filter(function(p){return p.offsetParent!==null;});
+  if(!pending.length){highlight(); return;}
+  busy=true;
+  (async function(){
+    for(var i=0;i<pending.length;i++){
+      var p=pending[i]; p.setAttribute('data-done','1');
+      try{ await mm.run({nodes:[p],suppressErrors:false}); wire(p); }
+      catch(e){ showSrc(p,'Diagram render error: '+((e&&e.message)||e)); }
+    }
+    busy=false; renderVisible();
+  })();
+}
+function wire(p){
+  var d=(S.diagrams||{})[p.getAttribute('data-key')]||{}, by={}, gates={};
+  (d.nodes||[]).forEach(function(n){by[n.node]=n;}); (d.gates||[]).forEach(function(g){gates[g.token]=g;});
+  var svg=p.querySelector('svg'); if(!svg) return;
+  $$('g.node[id],g.cluster[id]',svg).forEach(function(g){
+    var id=g.id; if(svg.id&&id.indexOf(svg.id+'-')===0) id=id.slice(svg.id.length+1);
+    if(g.classList.contains('node')) id=id.replace(/^flowchart-/,'').replace(/-\d+$/,'');
+    g.setAttribute('data-nodename',id);
+    var n=by[id]; if(!n) return;
+    var act=null;
+    if(n.component&&comps[n.component]) act=function(){setState({component:n.component});};
+    else if(n.gate&&gates[n.gate]) act=function(){gotoId('t-'+gates[n.gate].target);};
+    else if(n.target) act=function(){gotoId('t-'+n.target);};
+    if(act){g.style.cursor='pointer'; g.addEventListener('click',function(ev){ev.stopPropagation(); act();});}
+  });
+}
+function highlight(){
+  $$('.selnode').forEach(function(g){g.classList.remove('selnode');});
+  var sel=cur.component; if(!sel) return;
+  $$('pre.mermaid svg').forEach(function(svg){
+    var id=sel;
+    while(id){
+      var hits=$$('[data-nodename="'+nodeId(id)+'"]',svg);
+      if(hits.length){hits.forEach(function(h){h.classList.add('selnode');}); break;}
+      var i=id.lastIndexOf('::'); id=i>0?id.slice(0,i):'';
+    }
+  });
+}
+var s0=parse(); apply(s0||cur);
+if(!s0&&location.hash) gotoId(location.hash.slice(1));
+})();
+"""
+
+
+def render_html(status, vendor_dir=VENDOR_DIR):
+    js, licence, version, sha = load_mermaid(vendor_dir)
+    ix = Index(status)
+    body = (render_header(status) + render_targets(status, ix) + render_components(status, ix)
+            + render_threats(status, ix) + "</div>" + render_footer(status))
+    licence_comment = licence.replace("--", "- -")
+    page = (
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        f"<title>{esc(status.get('profile'))} verification dashboard</title>"
+        f"<style>{CSS}</style></head><body>{body}"
+        f'<script type="application/json" id="status">{embed_json(status)}</script>'
+        f"{MERMAID_MARK} {esc(version)} (sha256 {esc(sha)}), vendored; its licence:\n{licence_comment}\n-->"
+        f"<script>{js}</script>"
+        f"<script>{JS}</script></body></html>\n"
+    )
+    bad = offline_violations(page)
+    if bad:
+        raise RenderError("offline guard: the page outside the vendored Mermaid block contains "
+                          + ", ".join(bad))
+    return page

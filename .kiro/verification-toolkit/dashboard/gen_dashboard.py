@@ -7,8 +7,9 @@ commands for live counts, runs the drift checks, and writes the status JSON
 the files it names. YAML is loaded with yaml.safe_load only.
 
 Exit status: 0 ok (warn checks allowed), 1 a `fail` check (output still
-written), 2 a hard count failure (missing result line or non-zero errors;
-nothing written).
+written), 2 a hard failure, nothing written: a count failure (missing result
+line or non-zero errors), a vendored Mermaid checksum mismatch, or the
+renderer's offline guard.
 
 Run with the venv next to this file:
   .venv/bin/python gen_dashboard.py [--no-verify] [--repo R] [--profile P]
@@ -130,7 +131,7 @@ def build(repo, profile_rel, no_verify, log=print):
                 nodes[c]["assets"].append(a["id"])
     trust_boundaries = ds.build_trust_boundaries(profile, register, tb_comp, nodes)
 
-    # Diagrams (structure only; level classes are added by the renderer stage).
+    # Diagrams (structure only in the sources).
     gate_tokens = {tok for g in profile.get("typestate_gates") or [] for tok in ds.as_list(g.get("tokens"))}
     for _, text in diagram_texts.values():
         gate_tokens |= {g["token"] for g in ds.mermaid_gates(text)}
@@ -142,6 +143,10 @@ def build(repo, profile_rel, no_verify, log=print):
         diagrams[key] = {"source": rel, "sha256": reader.entry(rel)["sha256"], "mermaid": text,
                          "nodes": node_list, "gates": ds.mermaid_gates(text),
                          "check": {"status": "ok", "missing": [], "unknown": unknown}}
+    # Per-crate module diagrams are keyed modules_<crate>; gate nodes get level
+    # classes from the status data (the sources hold structure only).
+    diagrams = ds.rekey_module_diagrams(diagrams, nodes)
+    ds.add_level_classes(diagrams, targets_by_id)
 
     # Plain-language target descriptions.
     if descs is not None:
@@ -231,8 +236,13 @@ def main(argv=None):
     if not out_json or not out_html:
         print("error: no output paths (profile artifacts.dashboard.output_json/output_html)", file=sys.stderr)
         return 2
+    try:
+        page = dash_render.render_html(status)
+    except dash_render.RenderError as e:
+        print(f"error: render failed, nothing written: {e}", file=sys.stderr)
+        return 2
     for rel, text in ((out_json, json.dumps(status, indent=2, ensure_ascii=False, sort_keys=False) + "\n"),
-                      (out_html, dash_render.render_html(status))):
+                      (out_html, page)):
         path = rel if os.path.isabs(rel) else os.path.join(repo, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:

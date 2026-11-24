@@ -14,6 +14,7 @@ A set of Kiro agents, one skill and one steering file that take a Rust library f
 | Recipes | `.kiro/verification-toolkit/recipes/` |
 | Templates | `.kiro/verification-toolkit/templates/` |
 | Workflow | `.kiro/workflows/verus-prove-target.workflow.json` |
+| Dashboard generator (status JSON and self-contained HTML; see its README) | `.kiro/verification-toolkit/dashboard/` |
 
 The library profile is not part of the toolkit: `.kiro/verification-profile/verification-profile.yaml` plus the appendices `domain.md`, `idioms.md` and `targets.md` in the same directory.
 
