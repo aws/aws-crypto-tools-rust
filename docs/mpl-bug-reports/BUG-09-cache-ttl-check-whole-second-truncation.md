@@ -205,6 +205,12 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 The test prints instead of asserting, so it passes either way. The changed rows (1500 ms, 1950 ms, and `calls = 2` at about 1.5 s) are the evidence of the fix. The `(1 = cache entry used)` label is the original test's printed text.
 
+## Formal check (T14)
+A Verus proof of a model of the TTL gate exists: `verus-proofs/t14_hierarchical_cache_gates.rs`. Status: Partly proved (model level, not the shipped code, under stated hypotheses): 48 verified, 1 errors. It is a proof of a re-typed model, not of the shipped code.
+- The current gate (`elapsed <= ttl` on whole `Duration`s) accepts exactly when `now <= creation + ttl`, compared in nanoseconds, for every representable instant, creation time and TTL. An age equal to the TTL is accepted and one nanosecond more is rejected.
+- For a whole-second TTL, the a1e23d7 check (`elapsed.as_secs() <= ttl_seconds`) and the current check differ exactly on ages in the open window `(ttl, ttl + 1 s)`, and the original reproducer is a proved witness. The regression test (`on_encrypt_ttl_compares_the_full_duration`) runs the shipped code at two points on the encrypt path. The proof adds the answer for every instant and TTL, and the decrypt call site by H_SAME_FN (code reading: both sites call the same function). The test adds what the proof cannot: it runs the shipped code and the real clock.
+- The one error is the intentional obligation `lemma_future_creation_rejected_EXPECTED_FAIL` (finding F1 of T14, not part of BUG-09): an entry whose creation time is later than the keyring's clock counts as fresh for every TTL. It is a different case from the whole-second truncation, and it is not recorded here as a bug.
+The proof does not show that the shipped code has these properties, and it does not change this bug's severity, status, confidence or evidence. BUG-09 stays Fixed.
 ## Resolved
 
 Fixed on `main` in `e9bde48` (#98), as described in the Status section. This is fix option 1 from the original report: compare at full precision. The original fix options are no longer needed and were removed from this report. They remain in the git history of this file.
