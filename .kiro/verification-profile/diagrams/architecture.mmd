@@ -1,0 +1,38 @@
+%% Architecture: crates, externals and the profile trust boundaries.
+%% Structure only; the generator adds level colours. Node ids follow the rule
+%% '::' -> '__', '-' -> '_'. Edges: [dependencies] of esdk/Cargo.toml and
+%% prim/Cargo.toml, the shim's dependency on aws-esdk, and the MPL's services.
+flowchart LR
+  ext__caller_io["Caller Source / Sink"]
+  ext__cpp_callers["C++ callers"]
+  aws_esdk_cpp["aws-esdk-cpp (C++ shim)"]
+  subgraph aws_esdk["aws-esdk (esdk/)"]
+    aws_esdk__client["client"]
+    aws_esdk__encrypt["encrypt"]
+    aws_esdk__decrypt["decrypt"]
+    aws_esdk__message["message"]
+    aws_esdk__key_derivation["key_derivation"]
+    aws_esdk__secret["secret"]
+    aws_esdk__decrypt_gate["decrypt_gate"]
+    aws_esdk__encrypt_gate["encrypt_gate"]
+  end
+  aws_mpl_primitives["aws-mpl-primitives (prim/)"]
+  aws_crypto_mpl["MPL (aws-crypto-mpl)"]
+  aws_lc_rs["aws-lc-rs"]
+  zeroize["zeroize"]
+  ext__aws_kms["AWS KMS"]
+  ext__dynamodb["DynamoDB key store"]
+
+  ext__caller_io --> TB_stream{{"TB-stream"}} --> aws_esdk__client
+  ext__cpp_callers --> TB_shim{{"TB-shim"}} --> aws_esdk_cpp
+  aws_esdk_cpp -->|uses| aws_esdk
+  aws_esdk__client --> aws_esdk__encrypt
+  aws_esdk__client --> aws_esdk__decrypt
+  aws_esdk -->|uses| aws_mpl_primitives
+  aws_esdk -->|uses| TB_mpl{{"TB-mpl"}} --> aws_crypto_mpl
+  aws_esdk__secret --> TB_A{{"TB-A adapters"}} --> aws_mpl_primitives
+  aws_esdk__secret --> TB_zeroize{{"TB-zeroize"}} --> zeroize
+  aws_esdk -.->|"direct: constant_time (message::header)"| aws_lc_rs
+  aws_mpl_primitives --> TB_aws_lc_rs{{"TB-aws-lc-rs"}} --> aws_lc_rs
+  aws_crypto_mpl --> TB_kms{{"TB-kms"}} --> ext__aws_kms
+  aws_crypto_mpl -->|"key store (TB5)"| ext__dynamodb

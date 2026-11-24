@@ -1,0 +1,21 @@
+%% aws-mpl-primitives module tree (Q9) from the `mod` lines of prim/src/lib.rs.
+%% prim_root is the crate root (lib.rs): the AES, digest, HMAC, KBKDF, random and
+%% constant-time cores. Edges: "uses", from the `crate::` paths of each file.
+flowchart LR
+  subgraph aws_mpl_primitives["aws-mpl-primitives"]
+    prim_root["lib.rs (crate root cores)"]
+    aws_mpl_primitives__aws_lc_specs["aws_lc_specs"]
+    aws_mpl_primitives__ecdsa["ecdsa"]
+    aws_mpl_primitives__hkdf["hkdf"]
+    aws_mpl_primitives__error["error"]
+  end
+  aws_lc_rs["aws-lc-rs"]
+
+  aws_mpl_primitives__ecdsa --> aws_mpl_primitives__aws_lc_specs
+  aws_mpl_primitives__ecdsa -->|"err, serr, get_digest_alg"| prim_root
+  aws_mpl_primitives__hkdf -->|serr| prim_root
+  prim_root --> aws_mpl_primitives__aws_lc_specs
+  prim_root -->|"Error, Kind"| aws_mpl_primitives__error
+  prim_root -->|"pub use"| aws_mpl_primitives__ecdsa
+  prim_root -->|"pub use"| aws_mpl_primitives__hkdf
+  aws_mpl_primitives --> TB_aws_lc_rs{{"TB-aws-lc-rs"}} --> aws_lc_rs

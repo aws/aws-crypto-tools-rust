@@ -1,0 +1,246 @@
+# Structured component source for the ESDK dashboard (the spec-analyzer side of
+# design §6.1). One entry per component id: crate name, or crate + '::' + Rust
+# module path. The tree itself comes from the profile crates[] and the `mod` lines
+# of profile artifacts.dashboard.module_files; this file adds the simple specs.
+# purpose is written only where the profile has no role for the component.
+# inputs / outputs: one line each, from the module's top-level fns (read the code).
+# trusts: explicit boundary ids; the generator adds the boundaries whose `where`
+# path covers the component. No ladder levels here.
+# MPL modules are never listed: the MPL is one external node.
+
+schema_version: 1
+
+components:
+  # ---- aws-esdk crate root modules in profile components[] (purpose = profile role)
+  - id: aws-esdk::client
+    inputs: ["Config (commitment policy, max EDK count)"]
+    outputs: ["Client with encrypt / decrypt / encrypt_stream / decrypt_stream fluent builders"]
+    spec_refs: ["spec/client-apis/client.md"]
+    source: "esdk/src/client.rs (Client::from_conf, builder, encrypt, decrypt, encrypt_stream, decrypt_stream)"
+  - id: aws-esdk::encrypt
+    inputs: ["EncryptInput (plaintext or Source, encryption context, keyring or CMM, suite, frame length)"]
+    outputs: ["EncryptOutput (ciphertext, encryption context, suite) or bytes written to the Sink"]
+    trusts: [TB-mpl, TB-stream]
+    spec_refs: ["spec/client-apis/encrypt.md", "spec/data-format/message.md"]
+    source: "esdk/src/encrypt.rs (encrypt, encrypt_stream, encrypt_steps, step_get_encryption_materials, step_construct_header, step_construct_body, step_construct_signature)"
+  - id: aws-esdk::decrypt
+    inputs: ["DecryptInput (ciphertext or Source, keyring or CMM, encryption context to check)"]
+    outputs: ["DecryptOutput (plaintext, encryption context, suite) or bytes written to the Sink"]
+    trusts: [TB-mpl, TB-stream]
+    spec_refs: ["spec/client-apis/decrypt.md", "spec/client-apis/streaming.md"]
+    source: "esdk/src/decrypt.rs (decrypt, decrypt_stream, decrypt_steps, step_parse_header, step_get_decryption_materials, step_verify_header, step_decrypt_body, step_verify_signature, required_ec_entries)"
+  - id: aws-esdk::message
+    inputs: ["Source bytes (decrypt) or header / body values (encrypt)"]
+    outputs: ["parsed header and body values, or serialized message bytes through Tee / DigestWriter"]
+    spec_refs: ["spec/data-format/message.md"]
+    source: "esdk/src/message/mod.rs (DigestWriter, NoopWriter; children below)"
+  - id: aws-esdk::key_derivation
+    inputs: ["suite, plaintext data key (DataKeyRef), message ID"]
+    outputs: ["DerivedKeys (MessageKey and, for committing suites, CommitmentValue)"]
+    spec_refs: ["spec/client-apis/encrypt.md", "spec/client-apis/decrypt.md"]
+    source: "esdk/src/key_derivation.rs (derive_keys, derive_key_v1, derive_key_v2, identity_kdf_key_len_ok, check_v2_key_lengths)"
+  - id: aws-esdk::secret
+    inputs: ["plaintext data key from encryption / decryption materials; ciphertext and plaintext buffers"]
+    outputs: ["DataKeyRef, MessageKey, CommitmentValue, PublicBytes, OpenBuffers; AES-GCM seal / open results"]
+    trusts: [TB-A, TB-zeroize]
+    spec_refs: ["spec/client-apis/encrypt.md", "spec/client-apis/decrypt.md"]
+    source: "esdk/src/secret.rs (data_key_from_encryption_materials, data_key_from_decryption_materials, identity_copy, hkdf_v1, hkdf_v2_*, open_buffers, seal, open)"
+  - id: aws-esdk::decrypt_gate
+    inputs: ["commitment check result, header tag open result, suite signature flag, verification-key presence, signature check result"]
+    outputs: ["CommitmentAccepted, HeaderVerified, SignaturePresence, SignatureRequired, SignatureVerified tokens; HeldFinalPlaintext and its release"]
+    spec_refs: ["spec/client-apis/decrypt.md"]
+    source: "esdk/src/decrypt_gate.rs (commitment_gate, commitment_not_required, header_auth_gate, signature_presence_gate, signature_not_required, signature_gate, hold_final_plaintext, release)"
+  - id: aws-esdk::encrypt_gate
+    inputs: ["suite signing flag, optional signing key from the encryption materials"]
+    outputs: ["SigningKeyPresent token holding the signing key"]
+    spec_refs: ["spec/client-apis/encrypt.md"]
+    source: "esdk/src/encrypt_gate.rs (signing_key_gate, signing_key)"
+  # ---- aws-esdk::message children (no profile role)
+  - id: aws-esdk::message::header
+    purpose: "Header body read / write, EDK count check, suite-data (commit key) check, message ID generation"
+    inputs: ["Source bytes, max EDK count, derived commit key, suite"]
+    outputs: ["HeaderBody / HeaderInfo, EdkCount decision, CommitmentAccepted (through decrypt_gate), message ID"]
+    spec_refs: ["spec/data-format/message-header.md", "spec/client-apis/decrypt.md"]
+    source: "esdk/src/message/header.rs (read_header_body, write_header_body, edk_count_check, validate_max_encrypted_data_keys, suite_data_check, validate_suite_data, generate_message_id, write_header)"
+  - id: aws-esdk::message::header_auth
+    purpose: "Header authentication tag read / write (V1 and V2)"
+    inputs: ["Source bytes or HeaderAuth"]
+    outputs: ["HeaderAuth (IV and tag) or serialized tag bytes"]
+    spec_refs: ["spec/data-format/message-header.md"]
+    source: "esdk/src/message/header_auth.rs (read_header_auth_tag, write_header_auth_tag and their _v1 / _v2 forms)"
+  - id: aws-esdk::message::header_types
+    purpose: "Header field types and the byte-to-enum decisions (version, message type, content type, suite id, message id)"
+    inputs: ["single header bytes from the Source"]
+    outputs: ["MessageFormatVersion, VersionByte, MessageType, ContentType, suite, MessageId"]
+    spec_refs: ["spec/data-format/message-header.md"]
+    source: "esdk/src/message/header_types.rs (msg_format_version_from_u8, classify_version_byte, msg_type_from_u8, content_type_from_u8, read_/write_ functions)"
+  - id: aws-esdk::message::v1_header_body
+    purpose: "V1 header body read / write (reserved bytes, IV length)"
+    inputs: ["Source bytes or V1HeaderBody"]
+    outputs: ["V1HeaderBody or serialized bytes"]
+    spec_refs: ["spec/data-format/message-header.md"]
+    source: "esdk/src/message/v1_header_body.rs (read_v1_header_body, write_v1_header_body, reserved_bytes_ok, iv_len_matches)"
+  - id: aws-esdk::message::v2_header_body
+    purpose: "V2 header body read / write (suite data / commit key)"
+    inputs: ["Source bytes or V2HeaderBody"]
+    outputs: ["V2HeaderBody or serialized bytes"]
+    spec_refs: ["spec/data-format/message-header.md"]
+    source: "esdk/src/message/v2_header_body.rs (read_v2_header_body, write_v2_header_body)"
+  - id: aws-esdk::message::encrypted_data_keys
+    purpose: "Encrypted data key list read / write"
+    inputs: ["Source bytes or EncryptedDataKey list"]
+    outputs: ["EncryptedDataKey list or serialized bytes"]
+    spec_refs: ["spec/data-format/message-header.md"]
+    source: "esdk/src/message/encrypted_data_keys.rs (read_edks, read_edk, write_edks, write_edk)"
+  - id: aws-esdk::message::encryption_context
+    purpose: "Encryption context (AAD section) read / write"
+    inputs: ["Source bytes or EncryptionContext"]
+    outputs: ["EncryptionContext or serialized AAD bytes"]
+    spec_refs: ["spec/data-format/message-header.md"]
+    source: "esdk/src/message/encryption_context.rs (read_encryption_context, write_aad_section, write_aad, write_empty_ec_or_write_aad)"
+  - id: aws-esdk::message::footer
+    purpose: "Footer (signature) read / write"
+    inputs: ["Source bytes or signature bytes"]
+    outputs: ["signature bytes or serialized footer"]
+    spec_refs: ["spec/data-format/message-footer.md"]
+    source: "esdk/src/message/footer.rs (read_footer, write_footer)"
+  - id: aws-esdk::message::serialize_functions
+    purpose: "Big-endian codec and bounded readers / writers over Source, Sink and Tee"
+    inputs: ["byte arrays, lengths and bounds; Source / Sink"]
+    outputs: ["decoded integers, LenCheck decisions, read vectors and strings; written bytes"]
+    trusts: [TB-stream]
+    spec_refs: ["spec/data-format/message.md"]
+    source: "esdk/src/message/serialize_functions.rs (be_u16, be_u32, be_u64, u32_to_be, u64_to_be, bounded_len_u32, bounded_len_u64, next_chunk_end, read_*, write_*)"
+  - id: aws-esdk::message::serializable_types
+    purpose: "Length helpers and ESDK-format predicates for encryption contexts and EDKs"
+    inputs: ["EncryptionContext, EncryptedDataKey list"]
+    outputs: ["serialized length, is_esdk_* predicates, IV / tag / key lengths per suite"]
+    spec_refs: ["spec/data-format/message-header.md"]
+    source: "esdk/src/message/serializable_types.rs (length, is_esdk_encryption_context, is_esdk_encrypted_data_key(s))"
+  - id: aws-esdk::message::body
+    purpose: "Message body: frame reading / writing and the AES-GCM suite lookup"
+    inputs: ["suite, frame bytes"]
+    outputs: ["AesGcm parameters; frames through FrameYielder"]
+    spec_refs: ["spec/data-format/message-body.md"]
+    source: "esdk/src/message/body/mod.rs (get_alg_suite, FrameYielder)"
+  - id: aws-esdk::message::body::body_aad
+    purpose: "Body AAD and per-frame IV construction"
+    inputs: ["message ID, content type, sequence number, content length"]
+    outputs: ["body AAD bytes, IV bytes"]
+    spec_refs: ["spec/data-format/message-body-aad.md"]
+    source: "esdk/src/message/body/body_aad.rs (body_aad, body_aad_core, iv_seq, iv_seq_core)"
+  - id: aws-esdk::message::body::body_decrypt
+    purpose: "Read and decrypt framed and non-framed bodies; frame sequence checks"
+    inputs: ["Source bytes, MessageKey, header info"]
+    outputs: ["regular-frame plaintext to the Sink; the final plaintext held back"]
+    trusts: [TB-stream]
+    spec_refs: ["spec/data-format/message-body.md", "spec/client-apis/decrypt.md"]
+    source: "esdk/src/message/body/body_decrypt.rs (read_and_decrypt_framed_message_body, read_and_decrypt_non_framed_message_body, next_expected_frame, final_frame_seq_ok)"
+  - id: aws-esdk::message::body::body_encrypt
+    purpose: "Encrypt and serialize the framed body; plaintext budget and frame sequence numbers"
+    inputs: ["Source plaintext, MessageKey, frame length, header info"]
+    outputs: ["serialized frames written to the Sink and the DigestWriter"]
+    trusts: [TB-stream]
+    spec_refs: ["spec/data-format/message-body.md", "spec/client-apis/encrypt.md"]
+    source: "esdk/src/message/body/body_encrypt.rs (encrypt_and_serialize_body, construct_frame, write_frame_prefix, PlaintextBudget, EncryptFrameSeq)"
+  # ---- aws-mpl-primitives (prim modules are not in profile components[])
+  - id: aws-mpl-primitives
+    inputs: ["keys, nonces, AAD, messages, digests and output buffers from esdk and the MPL"]
+    outputs: ["AES-GCM ciphertext / plaintext, digests, HMAC tags, KBKDF output, random bytes, constant-time equality"]
+    trusts: [TB-aws-lc-rs]
+    spec_refs: []
+    source: "prim/src/lib.rs (aes_encrypt, aes_decrypt, digest, hmac, kbkdf_ctr_hmac, generate_random_bytes, constant_time_equal and their verified cores)"
+  - id: aws-mpl-primitives::aws_lc_specs
+    purpose: "Trusted specs for the aws-lc-rs items prim calls (TCB rows A1-A20, T-ty, T-AsRef, T-uf)"
+    inputs: ["none at run time (specification only)"]
+    outputs: ["external_type_specification / assume_specification facts used by the prim proofs"]
+    trusts: [TB-aws-lc-rs]
+    spec_refs: []
+    source: "prim/src/aws_lc_specs.rs"
+  - id: aws-mpl-primitives::ecdsa
+    purpose: "ECDSA signing, verification and key generation; digest context"
+    inputs: ["signature algorithm, private or public key, message or digest"]
+    outputs: ["fixed-length signature, verification result, key pair"]
+    trusts: [TB-aws-lc-rs]
+    spec_refs: []
+    source: "prim/src/ecdsa.rs (ecdsa_sign, ecdsa_sign_digest, ecdsa_verify, ecdsa_verify_context, ecdsa_generate_keypair, sign_fixed_len_core)"
+  - id: aws-mpl-primitives::hkdf
+    purpose: "HKDF extract / expand with key-length and salt checks"
+    inputs: ["digest algorithm, salt, input key material, info, output length"]
+    outputs: ["Prk and expanded key bytes"]
+    trusts: [TB-aws-lc-rs]
+    spec_refs: []
+    source: "prim/src/hkdf.rs (hkdf, hkdf_no_salt, hkdf_extract, hkdf_expand, hkdf_key_len_ok, salt_size_core, no_salt_slice_core)"
+  - id: aws-mpl-primitives::error
+    purpose: "Error and resource types shared by prim callers"
+    inputs: ["error text and resource names (KMS key ARN, DynamoDB table, branch key, keyring, CMM)"]
+    outputs: ["Error, Service, Resource and RetryKind values"]
+    spec_refs: []
+    source: "prim/src/error.rs"
+  # ---- the C++ shim, its own crate (Q4)
+  - id: aws-esdk-cpp
+    kind: crate
+    path: "esdk/shims/aws-esdk-cpp/"
+    name: "C++ shim (aws-esdk-cpp)"
+    inputs: ["raw pointers and handles from C++ callers (KMS client, DynamoDB client, cache)"]
+    outputs: ["calls into aws-esdk; C++ FFI handles"]
+    trusts: [TB-shim]
+    spec_refs: []
+    source: "esdk/shims/aws-esdk-cpp/Cargo.toml (package aws-esdk-cpp), esdk/shims/aws-esdk-cpp/src/lib.rs"
+
+externals:
+  - id: aws-crypto-mpl
+    name: "MPL (aws-crypto-mpl)"
+    interface: "keyrings, CMMs, materials"
+    note: "not Verus-checked here; facts resting on it are code reading (profile crates[] aws-crypto-mpl role)"
+    trusts: [TB-mpl]
+  - id: aws-lc-rs
+    name: "aws-lc-rs"
+    interface: "safe Rust crypto API (AES-GCM, HKDF, HMAC, digest, ECDSA, random, constant_time)"
+    trusts: [TB-aws-lc-rs]
+  - id: zeroize
+    name: "zeroize"
+    interface: "#[derive(Zeroize, ZeroizeOnDrop)] on the secret types"
+    trusts: [TB-zeroize]
+  - id: ext::aws-kms
+    name: "AWS KMS"
+    interface: "GenerateDataKey / Encrypt / Decrypt, reached through the MPL keyrings"
+    trusts: [TB-kms, TB2]
+  - id: ext::dynamodb
+    name: "DynamoDB key store"
+    interface: "branch key storage, reached through the MPL key store"
+    trusts: [TB5]
+  - id: ext::caller-io
+    name: "Caller I/O (Source / Sink)"
+    interface: "the caller's Source / Sink in the streaming paths"
+    trusts: [TB-stream, TB1, TB4]
+  - id: ext::cpp-callers
+    name: "C++ callers"
+    interface: "C++ code calling the aws-esdk-cpp shim"
+    trusts: [TB-shim]
+
+no_spec:
+  - {id: "aws-esdk::builder", reason: "not in profile components; Q6: module specs optional"}
+  - {id: "aws-esdk::config", reason: "not in profile components; Q6: module specs optional"}
+  - {id: "aws-esdk::error", reason: "not in profile components; Q6: module specs optional"}
+  - {id: "aws-esdk::operation", reason: "not in profile components; Q6: module specs optional"}
+  - {id: "aws-esdk::shapes", reason: "not in profile components; Q6: module specs optional"}
+  - {id: "aws-esdk::suites", reason: "not in profile components; Q6: module specs optional"}
+  - {id: "aws-esdk::types", reason: "not in profile components; Q6: module specs optional"}
+  - {id: "aws-esdk::materials", reason: "not in profile components; Q6: module specs optional"}
+  - {id: "aws-esdk::__test_internals", reason: "not in profile components; Q6: module specs optional"}
+
+# Text of a target part's `where` (exact, leading text, or one path token) -> component.
+where_aliases:
+  - {match: "aws-lc-rs", component: aws-lc-rs}
+  - {match: "inside aws-lc-rs", component: aws-lc-rs}
+  - {match: "verification/io_stream_aligned.rs", component: "aws-esdk::message::encrypted_data_keys"}
+  - {match: "verification/frame_layout_proofs.rs", component: "aws-esdk::message::body::body_encrypt"}
+  - {match: "verification/zeroize_proofs.rs", component: "aws-esdk::secret"}
+  - {match: "esdk/clippy.toml", component: aws-esdk}
+
+# Direct uses that a profile trust boundary does not describe.
+direct_uses:
+  - from: aws-esdk::message::header
+    to: aws-lc-rs
+    evidence: "grep aws_lc_rs esdk/src: esdk/src/message/header.rs is the only esdk/src file naming aws_lc_rs (aws_lc_rs::constant_time::verify_slices_are_equal, commit-key compare)"

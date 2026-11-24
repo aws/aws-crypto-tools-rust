@@ -1,0 +1,62 @@
+%% Decrypt dataflow, in the order of esdk/src/decrypt.rs decrypt_steps
+%% (docs/threat-model.md §7.2; design §5.3). Gate nodes are g_<Token>; each
+%% carries its target in a `%% gate:` line. The flow stops at the MPL node.
+%% Order note: decrypt_steps runs signature_presence_gate right after step 2
+%% (materials), before step 3 (header tag); design §5.3 lists it after the tag.
+%% Step numbers below are the design's ten steps; step 6 is the presence gate.
+%% gate: CommitmentAccepted VR-001 b
+%% gate: SignaturePresence VR-015 b
+%% gate: SignatureRequired VR-015 b
+%% gate: HeaderVerified VR-002
+%% gate: OpenBuffers VR-016 a
+%% gate: HeldFinalPlaintext VR-015 a
+%% gate: SignatureVerified VR-015 a
+flowchart TD
+  ext__caller_io["Caller Source (ciphertext)"]
+  s1_read_header["1. Read and parse the header (step_parse_header): header parsing cores, VR-003"]
+  s2_edk_count["2. EDK count check (edk_count_check), VR-007; before-any-KMS-call order not started"]
+  s3_policy["3. Commitment policy allows_for_decrypt on the parsed suite (unproven check)"]
+  aws_crypto_mpl["MPL: decryption materials (CMM, keyring)"]
+  ext__aws_kms["AWS KMS"]
+  s4_derive["4. Key derivation (derive_keys), VR-009"]
+  aws_esdk__secret["secret: data key and message key confined here (VR-011)"]
+  s5_commit["5. Commit-key check (validate_suite_data / suite_data_check), VR-001 a; constant time trusted to aws-lc-rs"]
+  g_CommitmentAccepted[["CommitmentAccepted · VR-001"]]
+  g_SignaturePresence[["SignaturePresence · VR-015"]]
+  g_SignatureRequired[["SignatureRequired · VR-015"]]
+  s7_header_tag["7. Header tag check (step_verify_header, secret::open)"]
+  g_HeaderVerified[["HeaderVerified · VR-002"]]
+  s8_frames["8. Frames (step_decrypt_body): frame sequence VR-004"]
+  g_OpenBuffers[["OpenBuffers · VR-016"]]
+  aws_mpl_primitives["AES-GCM in prim: VR-006, VR-014 (BUG-07(b) under A-OPEN)"]
+  aws_lc_rs["aws-lc-rs"]
+  g_HeldFinalPlaintext[["HeldFinalPlaintext · VR-015"]]
+  s9_signature["9. Signature check (step_verify_signature, ecdsa_verify_context)"]
+  g_SignatureVerified[["SignatureVerified · VR-015"]]
+  s10_release["10. release(final plaintext)"]
+  out_sink["Caller Sink (plaintext, TB-stream)"]
+
+  ext__caller_io --> TB_stream{{"TB-stream"}} --> s1_read_header
+  s1_read_header --> s2_edk_count
+  s2_edk_count --> s3_policy
+  s3_policy --> TB_mpl{{"TB-mpl"}} --> aws_crypto_mpl
+  aws_crypto_mpl --> TB_kms{{"TB-kms"}} --> ext__aws_kms
+  aws_crypto_mpl -->|materials| s4_derive
+  s4_derive -.-> aws_esdk__secret
+  s4_derive --> s5_commit
+  s5_commit --> g_CommitmentAccepted
+  g_CommitmentAccepted --> g_SignaturePresence
+  g_SignaturePresence -->|signed suite| g_SignatureRequired
+  g_SignaturePresence --> s7_header_tag
+  s7_header_tag --> g_HeaderVerified
+  g_HeaderVerified --> s8_frames
+  s8_frames --> g_OpenBuffers
+  g_OpenBuffers --> aws_mpl_primitives
+  aws_mpl_primitives --> TB_aws_lc_rs{{"TB-aws-lc-rs"}} --> aws_lc_rs
+  s8_frames -->|"regular frames released early (spec allows)"| out_sink
+  s8_frames -->|final plaintext| g_HeldFinalPlaintext
+  g_SignatureRequired --> s9_signature
+  g_HeldFinalPlaintext --> s9_signature
+  s9_signature --> g_SignatureVerified
+  g_SignatureVerified --> s10_release
+  s10_release --> out_sink
