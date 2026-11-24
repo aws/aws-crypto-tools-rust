@@ -109,6 +109,11 @@ are the recurring drift sources (examples for this library: profile appendix
 7. **A new attackable surface with no target.** A new entry path, parser, length
    field, or arithmetic site appeared. → propose a new target via the
    capability-driven lens (see `verus-capabilities.md`).
+8. **Dashboard sources drifted.** Run the dashboard generator with
+   `--no-verify` (the script is profile `artifacts.dashboard.generator`; setup
+   and the check list are in the README in its folder). Report every check in
+   `checks[]` of the JSON it writes whose result is not `ok`, by check id, in
+   `verification-drift.md`. A `fail` makes the generator exit non-zero.
 
 A change that touches none of these (comments, formatting, unrelated features)
 is recorded as "no verification impact" so the report accounts for the whole
@@ -171,6 +176,12 @@ For each approved item, edit the relevant doc(s), keeping the house style:
 - Regenerate any `.docx` twin with profile `artifacts.docx_cmd`.
 - Re-run the relevant `verus`/`verify` command once more and confirm the
   numbers you wrote match the tool output.
+- In the same edit as the markdown, update the dashboard sources named in
+  profile `artifacts.dashboard`: the threat register, the components file, the
+  target descriptions and the diagram sources. Move the register's `baseline`
+  together with the threat model's baseline line. Then re-run the generator
+  without `--no-verify` (a full run, which runs the verify commands) and commit
+  the JSON and HTML it writes with the source edits.
 
 ---
 

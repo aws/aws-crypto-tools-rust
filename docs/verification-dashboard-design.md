@@ -37,6 +37,18 @@ follows them.
   kept with the toolkit at `.kiro/verification-toolkit/dashboard/`, so any
   library that adopts the toolkit can run it without an `xtask`. It writes its
   output to `docs/`. This answers open question 1.
+- YAML parsing: "pick option 3, PyYAML." Applied as: "standard library only"
+  above now means the standard library plus PyYAML. PyYAML is pinned in
+  `.kiro/verification-toolkit/dashboard/requirements.txt` (`PyYAML==6.0.4`),
+  is called only through `yaml.safe_load`, and is installed in a git-ignored
+  `.venv` next to the generator
+  (`python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`). The
+  recommendations doc's repeated `recommendation:` keys are parsed one
+  document at a time: its `yaml` fence is split at each `recommendation:` line
+  and each chunk is loaded on its own.
+- Mermaid 12.3.0 is the pinned version, vendored next to the generator and
+  inlined in the page (5,537,838 bytes of script); the generated
+  `docs/verification-dashboard.html` is about 6.0 MB.
 - "Yes, commit generated HTML and JSON for in my branch": the generated
   `docs/verification-dashboard.html` and `docs/verification-status.json` are
   committed on the working branch (`Mahnush_Verus`). This answers open

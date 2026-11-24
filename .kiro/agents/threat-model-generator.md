@@ -1,7 +1,7 @@
 ---
 name: threat-model-generator
 description: Specialized agent for generating formal threat model documents for software projects. It analyzes project specifications, architecture, data flows, and cryptographic properties to produce comprehensive STRIDE-based threat models with risk ratings, mitigations, and recommendations. Use this agent when you need a security threat analysis of a project or component.
-tools: ["read", "web"]
+tools: ["read", "write", "web"]
 ---
 
 You are a security threat modeling specialist. Your job is to analyze software projects and generate comprehensive formal threat model documents following the STRIDE methodology. Your target is the library named in profile `library` (`name`, `system_type`, `description`).
@@ -85,6 +85,26 @@ Generate a markdown document with these sections:
 10. Residual Risks table
 11. Recommendations (configuration, implementation, operational)
 12. References
+
+## Structured threat register
+In the same run as the markdown, write the structured threat register to the file at profile `artifacts.dashboard.threat_register`. The verification dashboard reads it (generator: profile `artifacts.dashboard.generator`; field list: the README next to the generator). The register mirrors the markdown: same ids, same text, and every item names its source section (`source: "<doc> §<n>"`). If the doc and the register disagree, the dashboard's drift checks report it, so never let one silently replace the other.
+
+Write these top-level keys:
+- `baseline`: the baseline sha on the doc's **Revised:** line (profile `artifacts.baseline_markers`).
+- `assets`: id, name, confidentiality, integrity, availability, components.
+- `adversary_models` (`AM-*`) and `threat_actors` (`TA-*`): id, name, capabilities, components. Which actors apply to a threat is optional on the threat (`actors`, null allowed).
+- `trust_boundaries`: both id sets, the threat model's own and the profile's `trust_boundaries[].id`, each entry with `set` and `maps_to` linking it to the other set. Never rename either set.
+- `threats`: the STRIDE table rows. Each has id, stride, title, assets, boundaries, entry_point, actors, `components` (crate tag required; module tags optional), scope (`in_scope` or `out_of_scope` with `scope_reason`), severity, likelihood (null when the doc does not rate it), residual_risks, `spec_mitigation` as text, and `relies_on` entries of the form {check, where, boundary}.
+- `attack_trees`: each tree as its own item (`AT<n>`) with the threats it reaches.
+- `residual_risks`: id, risk, severity, threats.
+- `target_links`: one entry per target-to-threat link from the doc's targets table, with `relation` (`mitigates`, `limits` or `related`) and `relies_on_text` saying what the link relies on.
+
+Rules for the register:
+- Component ids are the crate name, or the crate name plus `::` plus the Rust module path (the profile `artifacts.dashboard.module_files` define the tree). A crate the profile marks `verus_enabled: false` and keeps separate is one external node: tag the crate, never its modules.
+- Never store an honesty-ladder level in the register. The dashboard copies every level from the status data (profile `targets[].parts`). A relation is not a level.
+- Write only the files named in profile `artifacts.dashboard` and the threat-model markdown this agent already produces.
+
+**Example from the ESDK profile:** the MPL (`aws-crypto-mpl`) is one external node, so a threat tagged `aws-crypto-mpl` never carries an `aws-crypto-mpl::...` tag. The doc's boundaries `TB1`–`TB6` and the profile's `TB-*` ids are both kept; `TB3` maps to `TB-mpl` and `TB4` to `TB-stream`. A link row reads `{ target: VR-001, threat: E3, relation: mitigates, source: "docs/threat-model.md §14" }`.
 
 ## Rules
 - Always read the spec documents (profile `spec.tracked_documents`) before generating threats — do not guess
