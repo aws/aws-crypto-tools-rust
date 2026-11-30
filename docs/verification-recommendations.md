@@ -692,7 +692,7 @@ recommendation:
     - { id: "(none)", category: "panic freedom", description: "No threat mitigated; AES-GCM wrapper slicing and the length guard never panic (D1 is related only)" }
   trace_to_spec: "spec/framework/algorithm-suites.md (IV/tag/key lengths)"
   coverage_gap: 0.5   # was 1.0; the non-FFI buffer bookkeeping now verified in the model
-  status: model_only_non_ffi   # at 5ea2a804; buffer slicing + length guard proven in the model; the AES-GCM crypto is FFI, out of scope
+  status: in_crate   # branch verus-prim-t2; aes_encrypt_extend_core + aes_decrypt_len_ok in prim/src/lib.rs; AES key length, IV validity and the crypto trusted (aws-lc-rs)
   not_in_crate_because: "the code is in prim, which make -C esdk verus builds with plain rustc; verifying it in place would add vstd and Verus metadata to the published aws-mpl-primitives crate, which this work does not do. Re-audited against prim/src/lib.rs: the model matches."
   verified:
     - "aes_encrypt: cipher_text[old_size..] slice always in bounds (never panics); final len == old + message + tag; original prefix preserved"

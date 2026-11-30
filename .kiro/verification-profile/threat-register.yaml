@@ -354,7 +354,10 @@ threats:
     boundaries: [TB4]
     entry_point: "TB4"
     actors: null
-    components: ["aws-esdk::message::body::body_decrypt", "aws-esdk::message::body::body_aad"]
+    # body_encrypt: the encrypt side numbers frames (EncryptFrameSeq), writes the sequence
+    # number and the final-frame marker (write_frame_prefix) and passes them to body_aad
+    # (construct_frame); decrypt can only detect reordering or truncation against those.
+    components: ["aws-esdk::message::body::body_decrypt", "aws-esdk::message::body::body_aad", "aws-esdk::message::body::body_encrypt"]
     severity: "High"
     likelihood: "Medium"
     spec_mitigation: "Each frame's AAD includes message ID, sequence number and content length; sequence numbers must be sequential; the final frame is marked."
@@ -366,7 +369,9 @@ threats:
     boundaries: [TB4]
     entry_point: "TB4"
     actors: null
-    components: ["aws-esdk::message::body::body_decrypt", "aws-esdk::message::body::body_aad"]
+    # body_encrypt: construct_frame passes the header's message ID to body_aad for every
+    # frame; that binding is what makes a frame from another message fail on decrypt.
+    components: ["aws-esdk::message::body::body_decrypt", "aws-esdk::message::body::body_aad", "aws-esdk::message::body::body_encrypt"]
     severity: "High"
     likelihood: "Medium"
     spec_mitigation: "Each frame's AAD includes the random per-message message ID, so a spliced frame fails AAD verification."
@@ -574,7 +579,12 @@ threats:
     boundaries: [TB4]
     entry_point: "TB4 (crafted message)"
     actors: null
-    components: ["aws-esdk::message::header", "aws-esdk::message::encrypted_data_keys"]
+    # The EDK count is decoded by read_u16 -> be_u16 (serialize_functions); read_v1_header_body
+    # and read_v2_header_body pass max_edks to read_edks (v1/v2_header_body); the parsed list
+    # is held and returned by HeaderBody::encrypted_data_keys (header_types), which materials.rs
+    # hands to the CMM; decrypt_steps parses the header (step 1) before getting materials (step 2,
+    # the KMS calls) (decrypt).
+    components: ["aws-esdk::message::header", "aws-esdk::message::encrypted_data_keys", "aws-esdk::message::serialize_functions", "aws-esdk::message::v1_header_body", "aws-esdk::message::v2_header_body", "aws-esdk::message::header_types", "aws-esdk::decrypt"]
     severity: "Medium"
     likelihood: "High (easy to craft)"
     spec_mitigation: "Client configuration for the maximum number of EDKs; decrypt must fail as soon as the EDK count exceeds the limit during parsing."
