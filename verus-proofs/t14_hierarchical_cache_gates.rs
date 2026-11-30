@@ -278,7 +278,7 @@
 //    `UNIX_EPOCH + (i64::MAX s + 999999999 ns)` minus the earlier instant `UNIX_EPOCH - 2^63 s`
 //    (`i64::MIN` seconds) returned Ok and equals `Duration::MAX`, so the true extreme does not panic
 //    there (.agents/tasks/mpl-batch4-fixes/probe-t14-extreme.rs). An earlier probe with `i64::MAX`
-//    for both sides gave 2^64 - 2 s, one second short of the extreme. Whether std's integer
+//    for both sides gave 2^64 - 2 s, which is below the extreme. Whether std's integer
 //    subtraction is checked on every platform is not examined.
 //  A_NOW (ASSUMED, as in T06). `SystemTime::now()` is a representable instant. A creation time read
 //    back from a cache is also a representable instant (`time_wf`); it was written as a SystemTime.
@@ -351,8 +351,8 @@
 //    concrete case: clock 1_700_000_000 s, creation 1_700_003_600 s (one hour later), TTL 1 s,
 //    accepted; the same with TTL 1 ns. The builder accepts 1 ns for a cache without a grace period
 //    (test :225-239 builds keyrings with a `LocalCmc` and TTLs down to 1 ns). A zero TTL is
-//    rejected (:547), and so is a grace period >= ttl (:583-592). The obligation claims `within_limits ==> tn(creation) <= tn(now)`. It fails on exactly
-//    that example.
+//    rejected (:547), and so is a grace period >= ttl (:583-592). The obligation claims
+//    `within_limits ==> tn(creation) <= tn(now)`. It fails on exactly that example.
 //    What F1 is not. It is not a violation of a spec sentence (section 3) and it is not shown to be
 //    exploitable here.
 //    What F1 is. It is the property that the T14 target (01-threat-driven.md :681-684) asks the

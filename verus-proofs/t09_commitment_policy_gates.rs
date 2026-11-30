@@ -430,10 +430,11 @@
 //    alone gets no policy check from `send()`. The spec puts the obligation on the CMM:
 //    commitment-policy.md :84-85, :92-93 and :100-101 say that Get Encryption Materials and Decrypt
 //    Materials, which the file links to the CMM interface, MUST only support or MUST support the
-//    stated suites. Those sentences cover any CMM. (cmm-interface.md :116 is a different sentence: the
-//    materials SHOULD contain the requested suite. It is not the source of this obligation.) So a
-//    custom CMM that returns a disallowed suite breaks a MUST on that CMM, and this is not recorded as
-//    a failing obligation of T09.
+//    stated suites. This is read as covering any CMM, not only the DefaultCmm (a reading, as in
+//    A_ONLY_EXACT). (cmm-interface.md :116 is a different sentence: the materials SHOULD contain the
+//    requested suite. It is not the source of this obligation.) On that reading a custom CMM that
+//    returns a disallowed suite breaks a MUST on that CMM, and this is not recorded as a failing
+//    obligation of T09.
 //  O4 (observation). `esdk/tests/test_cmm_algorithm_suite_override.rs` has a custom CMM that returns a
 //    suite other than the requested one; the ESDK accepts it when the policy allows it (the test's own
 //    doc comment cites encrypt.md for "MAY be different"). The policy re-check (R13) is the check that
