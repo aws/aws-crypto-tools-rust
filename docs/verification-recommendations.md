@@ -691,21 +691,27 @@ recommendation:
   threat_references:   # D1 related, not mitigated: D1 is excessive EDKs forcing many KMS Decrypt calls; AES-GCM buffer bounds do not touch the EDK count
     - { id: "(none)", category: "panic freedom", description: "No threat mitigated; AES-GCM wrapper slicing and the length guard never panic (D1 is related only)" }
   trace_to_spec: "spec/framework/algorithm-suites.md (IV/tag/key lengths)"
-  coverage_gap: 0.5   # was 1.0; the non-FFI buffer bookkeeping now verified in the model
+  coverage_gap: 0.5   # was 1.0 -> 0.5 (model); the Rust-side buffer safety is now in-crate; the gap floors at 0.5 because the AES-GCM crypto stays trusted (aws-lc-rs)
   status: in_crate   # branch verus-prim-t2; aes_encrypt_extend_core + aes_decrypt_len_ok in prim/src/lib.rs; AES key length, IV validity and the crypto trusted (aws-lc-rs)
-  not_in_crate_because: "the code is in prim, which make -C esdk verus builds with plain rustc; verifying it in place would add vstd and Verus metadata to the published aws-mpl-primitives crate, which this work does not do. Re-audited against prim/src/lib.rs: the model matches."
-  verified:
+  in_crate:   # make -C prim verus (prim/src/lib.rs); VR-2026-014 later added the BUG-07 facts next to these cores
+    - "aes_encrypt_extend_core: after extend_from_slice(message), old_size is in range for split_at_mut, so the cipher_text[old_size..] slice is in bounds and exactly message.len() bytes. Called by aes_encrypt"
+    - "aes_decrypt_len_ok: Ok iff plain_text.len() >= cipher_text.len(). aes_decrypt returns Err when it rejects an under-sized plaintext buffer, before the aws-lc-rs open_separate_gather call"
+    - "mutation-tested: moving the split index to old_size + 1 fails the split_at_mut precondition; an always-Ok aes_decrypt_len_ok fails its postcondition"
+  verified:   # history: the standalone model, superseded by the in-crate cores above
     - "aes_encrypt: cipher_text[old_size..] slice always in bounds (never panics); final len == old + message + tag; original prefix preserved"
     - "aes_decrypt: length guard always rejects an under-sized output buffer before the aws-lc-rs gather (proceed IFF plain_text_len >= cipher_text_len)"
-    - "file: verification/aes_gcm_bounds_proofs.rs (3 verified, 0 errors); genuineness mutation-tested (removing the decrypt size guard fails)"
-  remaining:
-    - "the AES-GCM crypto itself (aws-lc-rs seal_in_place_separate_tag / open_separate_gather) — FFI, inherently out of Verus scope"
+    - "file: verification/aes_gcm_bounds_proofs.rs (3 verified, 0 errors); genuineness mutation-tested (removing the decrypt size guard fails); superseded in-crate, kept as history"
+  remaining:   # trusted (aws-lc-rs), not Verus-proven
+    - "the AES-GCM crypto itself (aws-lc-rs seal_in_place_separate_tag / open_separate_gather, including tag verification) — FFI, inherently out of Verus scope"
+    - "AES-GCM key length (16/24/32) and IV validity: enforced inside aws-lc-rs (UnboundKey::new and Nonce::try_assume_unique_for_key return Err), not by Rust-side branches in prim"
   rationale: |
-    The provable, non-FFI part of VR-006 is done: the encrypt-side buffer slicing is proven
-    panic-free with exact length bookkeeping, and the decrypt-side length guard is proven to reject
-    an under-sized output buffer before it reaches the FFI. The cryptography itself is an aws-lc-rs
-    FFI call Verus cannot model, so it is inherently out of scope (this is why the gap floors at 0.5,
-    not 0).
+    The Rust-side buffer safety of aes_encrypt / aes_decrypt is proven in-crate in
+    prim/src/lib.rs: the encrypt-side cipher_text[old_size..] slice is always in bounds with length
+    message.len(), and the decrypt-side length guard rejects an under-sized plaintext buffer before
+    the aws-lc-rs gather. The AES-GCM crypto, the key length and the IV validity are checked inside
+    aws-lc-rs and are trusted, not proven (this is why the gap floors at 0.5, not 0). The standalone
+    model verification/aes_gcm_bounds_proofs.rs is superseded and kept as history; the verified
+    list above is its record.
   scoring: { severity: 3, coverage_gap: 0.5, feasibility: 1.0, blast_radius: 3 }
   quick_win: true
   dependencies: []

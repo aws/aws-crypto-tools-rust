@@ -1,10 +1,10 @@
 {
   "schema_version": 2,
-  "generated": "2026-11-30T13:01:18",
+  "generated": "2026-11-30T13:06:25",
   "toolkit_version": "1",
   "profile": "ESDK",
-  "repo_sha": "b471b339",
-  "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers.",
+  "repo_sha": "a2a805c3",
+  "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers. Working tree had uncommitted changes.",
   "counts": [
     {
       "crate": "aws-esdk",
@@ -1619,7 +1619,7 @@
     {
       "path": "docs/verification-recommendations.md",
       "role": "recommendations",
-      "sha256": "799a1c8115a03a6d04403a9a732cd3b1a74b5ab0c2c5b1ad3539a3a01135ebb8"
+      "sha256": "cc3bd71adb1a0342ae4cf87766b9e8febfbd985fe87b942c02c2dd035f1a8fb9"
     },
     {
       "path": "docs/verus-proofs-report.md",
