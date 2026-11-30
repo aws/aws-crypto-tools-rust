@@ -509,9 +509,11 @@ recommendation:
   tool: Verus
   agent: verus-header-parsing-proofs
   estimated_effort: 2 engineer-weeks
-  threat_references:
+  threat_references:   # E1 and T7 related, not listed: the suite ID is under the header tag, but E1's commitment-policy checks are unproven and T7 is mitigated by VR-015
     - { id: T1, category: Tampering, description: "Header modification / algorithm-suite downgrade" }
     - { id: T6, category: Tampering, description: "Auth tag truncation or modification" }
+    - { id: T4, category: Tampering, description: "EDK substitution: the EDK list is in the authenticated header bytes (coverage is code reading)" }
+    - { id: T5, category: Tampering, description: "Encryption context modification: the stored encryption context is in the authenticated header bytes (coverage is code reading)" }
   trace_to_spec: "spec/client-apis/decrypt.md §Verify the header; spec/data-format/message-header.md#header-authentication"
   coverage_gap: 0.3   # was 1.0; the control-flow ordering (verify-before-decrypt) now Verus-verified in the model
   status: in_crate   # branch vr001b-vr002-stage2; HeaderVerified token in esdk/src/decrypt_gate.rs
@@ -733,8 +735,9 @@ recommendation:
   tool: Verus
   agent: verus-header-parsing-proofs
   estimated_effort: 3 days
-  threat_references:   # mitigates D1; the "before any KMS call" ordering is code reading, not proven (caller-side part not started)
+  threat_references:   # mitigates D1; the "before any KMS call" ordering is code reading, not proven (caller-side part not started); limits D4 (only with a configured maximum)
     - { id: D1, category: Denial of Service, description: "Excessive EDKs → KMS-call flood" }
+    - { id: D4, category: Denial of Service, description: "limits: caps EDKs per message when a maximum is configured; no cap by default; does not bound a flood across messages" }
   trace_to_spec: "spec/data-format/message-header.md#encrypted-data-key-count; spec/client-apis/decrypt.md §Parse the header"
   coverage_gap: 0.3   # was 1.0; count-check correctness now Verus-verified
   verified:
@@ -916,6 +919,7 @@ recommendation:
     - { id: I1, category: Information Disclosure, description: "Plaintext data key leaked (here: through the output stream or a return value)" }
     - { id: I5, category: Information Disclosure, description: "Key material persists after use (here: handed back to the caller so it outlives the operation)" }
     - { id: S3, category: Spoofing, description: "Malicious keyring — bounds the guarantee: a keyring/CMM receives the key by design, so VR-011 cannot protect against one" }
+    - { id: I6, category: Information Disclosure, description: "limits: error and Debug paths cannot carry key bytes (compiler/lint and test, not Verus); other internal state is review" }
   trace_to_spec: "spec/framework/structures.md §Plaintext Data Key; spec/client-apis/encrypt.md; spec/client-apis/decrypt.md"
   coverage_gap: 1.0   # not rescored after the confinement work; no Verus proof covers the flow
   scope_limits:
@@ -1112,6 +1116,7 @@ recommendation:
   estimated_effort: ~1 engineer-day
   threat_references:
     - { id: R3, category: Repudiation, description: "Streaming plaintext consumed before signature verified" }
+    - { id: T7, category: Tampering, description: "Footer signature removal: a signed suite needs a key and a verified footer before the final plaintext is released (VR-015 (b))" }
   coverage_gap: 0.3
   quick_win: false
   dependencies: [ "VR-001 (b) / VR-002 tokens in esdk/src/decrypt_gate.rs" ]

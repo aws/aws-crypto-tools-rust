@@ -383,7 +383,8 @@ threats:
     boundaries: [TB4]
     entry_point: "TB4"
     actors: null
-    components: ["aws-esdk::message::encrypted_data_keys", "aws-esdk::message::header_auth"]
+    # aws-esdk::decrypt_gate added with the VR-002 -> T4 link: VR-002's order proof lives there (as for T1, T6).
+    components: ["aws-esdk::message::encrypted_data_keys", "aws-esdk::message::header_auth", "aws-esdk::decrypt_gate"]
     severity: "High"
     likelihood: "Medium"
     spec_mitigation: null
@@ -395,7 +396,8 @@ threats:
     boundaries: [TB4]
     entry_point: "TB4"
     actors: null
-    components: ["aws-esdk::message::encryption_context", "aws-esdk::decrypt"]
+    # aws-esdk::decrypt_gate added with the VR-002 -> T5 link: VR-002's order proof lives there (as for T1, T6).
+    components: ["aws-esdk::message::encryption_context", "aws-esdk::decrypt", "aws-esdk::decrypt_gate"]
     severity: null
     likelihood: null
     spec_mitigation: null
@@ -725,7 +727,7 @@ threats:
     severity: null
     likelihood: null
     spec_mitigation: null
-    notes: "The Target column says A9 (AWS credentials) although the threat is about the EDK limit; kept as written."
+    notes: "The Target column says A9 (AWS credentials) although the threat is about the EDK limit; kept as written. Not applicable: header parsing is not concurrent. It is one sequential async task with no shared mutable state (no spawn, locks, atomics or interior mutability in esdk/src); the maximum is passed by value and the count is checked before the entries are read (encrypted_data_keys.rs read_edks). A wrong check is D1 (VR-007)."
     source: "docs/threat-model.md §8.6"
 
 attack_trees:
@@ -812,7 +814,7 @@ target_links:
     relation: mitigates
     relies_on_text: "constant-time compare trusted to aws-lc-rs; callers pass the real comparison result"
     source: "docs/threat-model.md §14"
-  # §14 row 2 (Header auth tag ordering), "T1, T6".
+  # §14 row 2 (Header auth tag ordering), "T1, T4, T5, T6"; E1 and T7 are related (note under the table).
   - target: VR-002
     threat: T1
     relation: mitigates
@@ -823,6 +825,30 @@ target_links:
     relation: mitigates
     relies_on_text: "aws-lc-rs AES-GCM accepts only a valid tag"
     source: "docs/threat-model.md §14"
+  - target: VR-002
+    threat: T4
+    relation: mitigates
+    relies_on_text: "three layers: Verus plus the compiler prove the order (HeaderVerified exists only after the tag check returned Ok); aws-lc-rs AES-GCM (trusted) accepts only a valid tag; code reading, not a proof, for 'the AAD is raw_header ++ serialized required encryption context, and raw_header holds the EDKs and the stored encryption context' (each reader mirrors its bytes into raw_header)"
+    note: "approved: a swapped, reordered or dropped EDK changes the authenticated header bytes, and an EDK that yields another data key changes the tag key, so the header tag fails before any frame is decrypted; the keyring still decrypts the EDK first (step 2 before step 3)"
+    source: "docs/threat-model.md §14"
+  - target: VR-002
+    threat: T5
+    relation: mitigates
+    relies_on_text: "three layers: Verus plus the compiler prove the order (HeaderVerified exists only after the tag check returned Ok); aws-lc-rs AES-GCM (trusted) accepts only a valid tag; code reading, not a proof, for 'the AAD is raw_header ++ serialized required encryption context, and raw_header holds the EDKs and the stored encryption context'; the required, not-stored keys are the AAD's second part (VR-020, related)"
+    note: "approved: a TB4 attacker can change only the stored encryption context, which is in the authenticated header bytes, so the header tag fails before any frame is decrypted and before the context is returned"
+    source: "docs/threat-model.md §14"
+  - target: VR-002
+    threat: T7
+    relation: related
+    relies_on_text: "the suite ID is in raw_header (code reading); aws-lc-rs AES-GCM accepts only a valid tag"
+    note: "approved: the suite ID is under the header tag, so a switch to an unsigned suite fails the header tag (T1); removing the footer of a signed suite is stopped by VR-015"
+    source: "docs/threat-model.md §14"
+  - target: VR-002
+    threat: E1
+    relation: related
+    relies_on_text: "the suite ID is in raw_header (code reading); aws-lc-rs AES-GCM accepts only a valid tag"
+    note: "approved: a TB4 edit of the suite ID fails the header tag (T1), also under a permissive policy; the commitment-policy checks E1 names are unproven"
+    source: "docs/threat-model.md §14 (row 1 note on E1; row 2 note on the suite ID)"
   # §14 row 3 (Header/EDK parsing safety), "D1, D3"; T1 is related (note under the table).
   - target: VR-003
     threat: D1
@@ -895,7 +921,7 @@ target_links:
     relies_on_text: "the zeroize derive (trusted); the model covers removed code"
     note: "approved, was mitigates: related until the zeroization work is redone; the only VR-010 model covers the removed write_volatile loop and proves nothing about the current derive"
     source: "docs/threat-model.md §14"
-  # §14 row 8 (Data-key non-disclosure), "I1, I5, S3".
+  # §14 row 8 (Data-key non-disclosure), "I1, I5, S3, I6" (S3 and I6 are limits).
   - target: VR-011
     threat: I1
     relation: mitigates
@@ -912,6 +938,12 @@ target_links:
     relies_on_text: "keyrings/CMMs are trusted"
     note: "VR-011 keeps esdk from leaking the data key; it cannot protect against a malicious keyring (recommendations YAML VR-2026-011)."
     source: "docs/threat-model.md §14"
+  - target: VR-011
+    threat: I6
+    relation: limits
+    relies_on_text: "compiler privacy and clippy (esdk/clippy.toml), not Verus; esdk/tests/test_error_secrets.rs; MPL error text is trusted"
+    note: "approved: esdk errors cannot carry the data key or message key (code outside secret.rs cannot format them, the secret types have no Debug, secret.rs and key_derivation.rs error messages carry lengths only); other internal state in errors is a review question"
+    source: "docs/verification-recommendations.md VR-2026-011 scope_limits"
   # §14 verification-status bullets.
   - target: VR-007
     threat: D1
@@ -919,10 +951,22 @@ target_links:
     relies_on_text: "order before KMS calls not proven (caller side); only rejects zero when no maximum is configured (the default)"
     note: "approved: the 'before any KMS call' ordering is code reading, not proven; the count decision itself is proven (check shared with VR-003, §14 row 3)"
     source: "docs/threat-model.md §14 verification status"
+  - target: VR-007
+    threat: D4
+    relation: limits
+    relies_on_text: "only when a maximum is configured (default None, esdk/src/config.rs); order before KMS calls is code reading; KMS calls per EDK are MPL behaviour"
+    note: "approved: caps EDKs, and so KMS calls, per message only when a maximum is configured; caps nothing with the default, and nothing across messages"
+    source: "docs/threat-model.md §14 verification status"
   - target: VR-015
     threat: R3
     relation: mitigates
     relies_on_text: "aws-lc-rs signature verification; callers pass the real check result"
+    source: "docs/threat-model.md §14 verification status"
+  - target: VR-015
+    threat: T7
+    relation: mitigates
+    relies_on_text: "aws-lc-rs ECDSA verification; callers pass the real valid value, suite flag and key-present flag; read_footer fails on a missing or short footer (code reading); the suite ID is under the header tag (VR-002), so a switch to an unsigned suite fails there"
+    note: "approved: for a signed suite the presence gate (VR-015 (b)) requires a verification key and step 5 must verify the footer; a removed, truncated or replaced footer makes decrypt fail before the final plaintext is released; regular frames streamed earlier are AES-GCM authenticated"
     source: "docs/threat-model.md §14 verification status"
   - target: VR-017
     threat: AT1

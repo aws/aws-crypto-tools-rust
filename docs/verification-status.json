@@ -1,10 +1,10 @@
 {
   "schema_version": 2,
-  "generated": "2026-11-30T13:50:31",
+  "generated": "2026-11-30T14:25:18",
   "toolkit_version": "1",
   "profile": "ESDK",
-  "repo_sha": "76e07248",
-  "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers.",
+  "repo_sha": "2992a7b4",
+  "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers. Working tree had uncommitted changes.",
   "counts": [
     {
       "crate": "aws-esdk",
@@ -14,7 +14,7 @@
       "cmd": "make -C esdk verus",
       "cache_busted": true,
       "raw_line": "verification results:: 99 verified, 0 errors",
-      "line_index": 184
+      "line_index": 6
     },
     {
       "crate": "aws-esdk",
@@ -24,7 +24,7 @@
       "cmd": "make -C esdk verus",
       "cache_busted": true,
       "raw_line": "verification results:: 99 verified, 0 errors",
-      "line_index": 212
+      "line_index": 14
     },
     {
       "crate": "aws-mpl-primitives",
@@ -34,7 +34,7 @@
       "cmd": "make -C prim verus",
       "cache_busted": true,
       "raw_line": "verification results:: 18 verified, 0 errors",
-      "line_index": 30
+      "line_index": 3
     },
     {
       "crate": "aws-mpl-primitives",
@@ -44,7 +44,7 @@
       "cmd": "make -C prim verus",
       "cache_busted": true,
       "raw_line": "verification results:: 18 verified, 0 errors",
-      "line_index": 35
+      "line_index": 8
     }
   ],
   "models": {
@@ -187,7 +187,9 @@
       "agent": "verus-header-parsing-proofs",
       "threats": [
         "T1",
-        "T6"
+        "T6",
+        "T4",
+        "T5"
       ],
       "spec_refs": [
         "spec/client-apis/decrypt.md §Verify the header",
@@ -522,7 +524,8 @@
       "property": "EDK count MUST be > 0 and ≤ the configured maximum, and this MUST be enforced during header parsing before any keyring/KMS call.",
       "agent": "verus-header-parsing-proofs",
       "threats": [
-        "D1"
+        "D1",
+        "D4"
       ],
       "spec_refs": [
         "spec/data-format/message-header.md#encrypted-data-key-count",
@@ -797,7 +800,8 @@
       "threats": [
         "I1",
         "I5",
-        "S3"
+        "S3",
+        "I6"
       ],
       "spec_refs": [
         "spec/framework/structures.md §Plaintext Data Key",
@@ -1076,7 +1080,8 @@
       "property": "Plaintext decrypted from non-framed data or from a final frame is not released to the caller until signature verification succeeds (or the suite is unsigned). Regular non-final frames in streaming mode may be released before the signature, as the spec allows, and are not covered.",
       "agent": "verus-header-parsing-proofs",
       "threats": [
-        "R3"
+        "R3",
+        "T7"
       ],
       "spec_refs": [
         "spec/client-apis/decrypt.md#decrypt-the-message-body: 'Any plaintext decrypted from nonframed data or a final frame in a streamed Decrypt operation MUST NOT be released until signature verification successfully completes.'"
@@ -1619,7 +1624,7 @@
     {
       "path": "docs/verification-recommendations.md",
       "role": "recommendations",
-      "sha256": "ad683ee3d74251dc04718951bd78ae9b609eb96855637cf3c906adafc72e1697"
+      "sha256": "7812e8caf7866f4d5e3690e67fa4f26ab221caf600e167fed64c4d07cacfc549"
     },
     {
       "path": "docs/verus-proofs-report.md",
@@ -1629,7 +1634,7 @@
     {
       "path": ".kiro/verification-profile/threat-register.yaml",
       "role": "threat_register",
-      "sha256": "17d86f82b14cf1820cb18807d26e06e4fd8c55ca7dc0511e4b5a95a5123148a6",
+      "sha256": "f853ce6ae5ea756f9b6bdb768d010f14bdf2e2405c5af29a62202b0eb649b335",
       "baseline": "9964b20b"
     },
     {
@@ -1695,7 +1700,7 @@
     {
       "path": "docs/threat-model.md",
       "role": "threat_model",
-      "sha256": "1b30d9e80b72755bf3d6f133ca754813adad8ccd7ee6e6ee7259c177914b2ef1"
+      "sha256": "66bbdbc99056378867cf09a64dfc7d6b05d5ca8f0571bac768ffa3d5740c1a87"
     },
     {
       "path": "esdk/src/decrypt_gate.rs",
@@ -2219,6 +2224,8 @@
       ],
       "threats": [
         "T1",
+        "T4",
+        "T5",
         "T6",
         "T7",
         "T8",
@@ -5305,7 +5312,8 @@
       "actors": null,
       "components": [
         "aws-esdk::message::encrypted_data_keys",
-        "aws-esdk::message::header_auth"
+        "aws-esdk::message::header_auth",
+        "aws-esdk::decrypt_gate"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -5314,16 +5322,35 @@
       "residual_risks": [],
       "spec_mitigation": null,
       "relies_on": [],
-      "links": [],
+      "links": [
+        {
+          "target": "VR-002",
+          "relation": "mitigates",
+          "parts": [
+            {
+              "label": "",
+              "level": "verus_gate_compiler_order"
+            }
+          ],
+          "in_register": true,
+          "in_recommendations": true,
+          "drift": false,
+          "note": "approved: a swapped, reordered or dropped EDK changes the authenticated header bytes, and an EDK that yields another data key changes the tag key, so the header tag fails before any frame is decrypted; the keyring still decrypts the EDK first (step 2 before step 3)",
+          "relies_on_text": "three layers: Verus plus the compiler prove the order (HeaderVerified exists only after the tag check returned Ok); aws-lc-rs AES-GCM (trusted) accepts only a valid tag; code reading, not a proof, for 'the AAD is raw_header ++ serialized required encryption context, and raw_header holds the EDKs and the stored encryption context' (each reader mirrors its bytes into raw_header)",
+          "source": "docs/threat-model.md §14"
+        }
+      ],
       "link_drift": false,
       "level_summary": {
-        "levels": [],
-        "text": "no verification target"
+        "levels": [
+          "verus_gate_compiler_order"
+        ],
+        "text": "Verus gate + compiler order"
       },
       "notes": null,
       "source": "docs/threat-model.md §8.2; severity and likelihood from Appendix A",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "mitigated"
     },
     {
       "id": "T5",
@@ -5340,7 +5367,8 @@
       "actors": null,
       "components": [
         "aws-esdk::message::encryption_context",
-        "aws-esdk::decrypt"
+        "aws-esdk::decrypt",
+        "aws-esdk::decrypt_gate"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -5350,6 +5378,22 @@
       "spec_mitigation": null,
       "relies_on": [],
       "links": [
+        {
+          "target": "VR-002",
+          "relation": "mitigates",
+          "parts": [
+            {
+              "label": "",
+              "level": "verus_gate_compiler_order"
+            }
+          ],
+          "in_register": true,
+          "in_recommendations": true,
+          "drift": false,
+          "note": "approved: a TB4 attacker can change only the stored encryption context, which is in the authenticated header bytes, so the header tag fails before any frame is decrypted and before the context is returned",
+          "relies_on_text": "three layers: Verus plus the compiler prove the order (HeaderVerified exists only after the tag check returned Ok); aws-lc-rs AES-GCM (trusted) accepts only a valid tag; code reading, not a proof, for 'the AAD is raw_header ++ serialized required encryption context, and raw_header holds the EDKs and the stored encryption context'; the required, not-stored keys are the AAD's second part (VR-020, related)",
+          "source": "docs/threat-model.md §14"
+        },
         {
           "target": "VR-020",
           "relation": "related",
@@ -5377,13 +5421,15 @@
       ],
       "link_drift": false,
       "level_summary": {
-        "levels": [],
-        "text": "no verification target"
+        "levels": [
+          "verus_gate_compiler_order"
+        ],
+        "text": "Verus gate + compiler order"
       },
       "notes": "§8.2 note at 9964b20b: the encryption context is authenticated through the header AAD (T1); VR-020 bears on it.",
       "source": "docs/threat-model.md §8.2 (table and the T5 status note)",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "mitigated"
     },
     {
       "id": "T6",
@@ -5464,16 +5510,55 @@
       "residual_risks": [],
       "spec_mitigation": null,
       "relies_on": [],
-      "links": [],
+      "links": [
+        {
+          "target": "VR-002",
+          "relation": "related",
+          "parts": [
+            {
+              "label": "",
+              "level": "verus_gate_compiler_order"
+            }
+          ],
+          "in_register": true,
+          "in_recommendations": false,
+          "drift": false,
+          "note": "approved: the suite ID is under the header tag, so a switch to an unsigned suite fails the header tag (T1); removing the footer of a signed suite is stopped by VR-015",
+          "relies_on_text": "the suite ID is in raw_header (code reading); aws-lc-rs AES-GCM accepts only a valid tag",
+          "source": "docs/threat-model.md §14"
+        },
+        {
+          "target": "VR-015",
+          "relation": "mitigates",
+          "parts": [
+            {
+              "label": "a",
+              "level": "verus_gate_compiler_order"
+            },
+            {
+              "label": "b",
+              "level": "verus_gate_compiler_order"
+            }
+          ],
+          "in_register": true,
+          "in_recommendations": true,
+          "drift": false,
+          "note": "approved: for a signed suite the presence gate (VR-015 (b)) requires a verification key and step 5 must verify the footer; a removed, truncated or replaced footer makes decrypt fail before the final plaintext is released; regular frames streamed earlier are AES-GCM authenticated",
+          "relies_on_text": "aws-lc-rs ECDSA verification; callers pass the real valid value, suite flag and key-present flag; read_footer fails on a missing or short footer (code reading); the suite ID is under the header tag (VR-002), so a switch to an unsigned suite fails there",
+          "source": "docs/threat-model.md §14 verification status"
+        }
+      ],
       "link_drift": false,
       "level_summary": {
-        "levels": [],
-        "text": "no verification target"
+        "levels": [
+          "verus_gate_compiler_order"
+        ],
+        "text": "Verus gate + compiler order"
       },
       "notes": null,
       "source": "docs/threat-model.md §8.2",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "mitigated"
     },
     {
       "id": "T8",
@@ -6010,7 +6095,28 @@
       "residual_risks": [],
       "spec_mitigation": null,
       "relies_on": [],
-      "links": [],
+      "links": [
+        {
+          "target": "VR-011",
+          "relation": "limits",
+          "parts": [
+            {
+              "label": "a",
+              "level": "compiler_lint"
+            },
+            {
+              "label": "b",
+              "level": "verus_in_crate"
+            }
+          ],
+          "in_register": true,
+          "in_recommendations": true,
+          "drift": false,
+          "note": "approved: esdk errors cannot carry the data key or message key (code outside secret.rs cannot format them, the secret types have no Debug, secret.rs and key_derivation.rs error messages carry lengths only); other internal state in errors is a review question",
+          "relies_on_text": "compiler privacy and clippy (esdk/clippy.toml), not Verus; esdk/tests/test_error_secrets.rs; MPL error text is trusted",
+          "source": "docs/verification-recommendations.md VR-2026-011 scope_limits"
+        }
+      ],
       "link_drift": false,
       "level_summary": {
         "levels": [],
@@ -6279,7 +6385,28 @@
       "residual_risks": [],
       "spec_mitigation": null,
       "relies_on": [],
-      "links": [],
+      "links": [
+        {
+          "target": "VR-007",
+          "relation": "limits",
+          "parts": [
+            {
+              "label": "a",
+              "level": "verus_in_crate"
+            },
+            {
+              "label": "b",
+              "level": "not_started"
+            }
+          ],
+          "in_register": true,
+          "in_recommendations": true,
+          "drift": false,
+          "note": "approved: caps EDKs, and so KMS calls, per message only when a maximum is configured; caps nothing with the default, and nothing across messages",
+          "relies_on_text": "only when a maximum is configured (default None, esdk/src/config.rs); order before KMS calls is code reading; KMS calls per EDK are MPL behaviour",
+          "source": "docs/threat-model.md §14 verification status"
+        }
+      ],
       "link_drift": false,
       "level_summary": {
         "levels": [],
@@ -6394,6 +6521,22 @@
           "note": "proposal confirmed by the user: E1 (suite downgrade) is stopped by the commitment-policy checks (CommitmentPolicy::allows_for_decrypt, not yet proven), not by VR-001; docs/threat-model.md §14 now lists E3, T8 and notes E1 as related",
           "relies_on_text": "commitment-policy enforcement, not the commit-key check",
           "source": "docs/threat-model.md §14"
+        },
+        {
+          "target": "VR-002",
+          "relation": "related",
+          "parts": [
+            {
+              "label": "",
+              "level": "verus_gate_compiler_order"
+            }
+          ],
+          "in_register": true,
+          "in_recommendations": false,
+          "drift": false,
+          "note": "approved: a TB4 edit of the suite ID fails the header tag (T1), also under a permissive policy; the commitment-policy checks E1 names are unproven",
+          "relies_on_text": "the suite ID is in raw_header (code reading); aws-lc-rs AES-GCM accepts only a valid tag",
+          "source": "docs/threat-model.md §14 (row 1 note on E1; row 2 note on the suite ID)"
         }
       ],
       "link_drift": false,
@@ -6590,7 +6733,7 @@
         "levels": [],
         "text": "no verification target"
       },
-      "notes": "The Target column says A9 (AWS credentials) although the threat is about the EDK limit; kept as written.",
+      "notes": "The Target column says A9 (AWS credentials) although the threat is about the EDK limit; kept as written. Not applicable: header parsing is not concurrent. It is one sequential async task with no shared mutable state (no spawn, locks, atomics or interior mutability in esdk/src); the maximum is passed by value and the count is checked before the entries are read (encrypted_data_keys.rs read_edks). A wrong check is D1 (VR-007).",
       "source": "docs/threat-model.md §8.6",
       "outside_components": [],
       "coverage": "none"
@@ -6598,8 +6741,8 @@
   ],
   "threat_coverage": {
     "total": 31,
-    "mitigated": 11,
-    "none": 15,
+    "mitigated": 14,
+    "none": 12,
     "outside_scope": 5,
     "outside_label": "Outside the ESDK"
   },
