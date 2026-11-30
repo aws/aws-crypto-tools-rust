@@ -132,8 +132,47 @@ class LevelSummaryTest(unittest.TestCase):
         th = {"id": "T5", "scope": "in_scope",
               "links": [{"target": "XT-001", "relation": "related", "parts": parts3()}]}
         self.assertEqual(dr.level_summary_text(self.status, th), "no verification target")
-        th = {"id": "S1", "scope": "out_of_scope", "scope_reason": "dependency internals", "links": []}
-        self.assertEqual(dr.level_summary_text(self.status, th), "out of scope: dependency internals")
+
+    def outside(self):
+        return {"id": "S1", "stride": "S", "title": "spoof", "scope": "out_of_scope",
+                "scope_reason": "dependency internals", "links": [], "components": ["dep-x"],
+                "coverage": "outside_scope", "outside_components": ["dep-x"],
+                "level_summary": {"levels": [], "text": "Outside the LIB", "reason": "Dep X"}}
+
+    def mixed(self):
+        return {"id": "D4", "stride": "D", "title": "flood", "scope": "in_scope", "links": [],
+                "components": ["lib-a", "dep-x"], "coverage": "none", "outside_components": [],
+                "level_summary": {"levels": [], "text": "no verification target"}}
+
+    def test_outside_threat_shows_outside_label(self):
+        th = self.outside()
+        self.assertEqual(dr.level_summary_text(self.status, th), "Outside the LIB: Dep X")
+        html_ = dr.level_summary_html(self.status, th)
+        self.assertIn('<span class="outside">Outside the LIB</span>', html_)
+        self.assertNotIn("no verification target", html_)
+        card = dr.render_threat_card(self.status, dr.Index(self.status), th, 0)
+        self.assertNotIn("no verification target", card)
+        self.assertEqual(card.count("Outside the LIB"), 3)  # heading, level summary, targets row
+
+    def test_mixed_threat_keeps_no_verification_target(self):
+        th = self.mixed()
+        self.assertEqual(dr.level_summary_text(self.status, th), "no verification target")
+        card = dr.render_threat_card(self.status, dr.Index(self.status), th, 0)
+        self.assertNotIn("Outside the", card)
+
+    def test_summary_counts_on_page(self):
+        mit = {"id": "T1", "stride": "T", "title": "t", "links": [
+            {"target": "XT-001", "relation": "mitigates", "parts": parts3()}], "components": ["lib-a"],
+            "coverage": "mitigated", "outside_components": []}
+        status = base_status(threats=[mit, self.mixed(), self.outside()])
+        self.assertEqual(dr.coverage_counts(status), {"mitigated": 1, "none": 1, "outside_scope": 1})
+        text = re.sub(r"<[^>]+>", "", dr.coverage_summary_html(status))
+        self.assertIn("3 threats: 1 mitigated (at least one mitigates link) · 1 no verification target "
+                      "· 1 Outside the LIB", text)
+        with tempfile.TemporaryDirectory() as d:
+            make_vendor(d)
+            page = dr.render_html(status, vendor_dir=d)
+        self.assertIn('id="threat-coverage"', page)
 
 
 class LevelTwoLabelTest(unittest.TestCase):

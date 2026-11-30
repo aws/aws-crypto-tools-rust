@@ -122,6 +122,8 @@ def build(repo, profile_rel, no_verify, log=print):
     threat_doc = maintained_doc(profile, "threat")
     threat_doc_text = read_optional(reader, threat_doc, "threat_model")
     reg = ds.process_register(register, profile, targets_by_id, recs, threat_doc)
+    threat_coverage = ds.apply_threat_coverage(reg["threats"], register, nodes,
+                                               (profile.get("library") or {}).get("short_name"))
     for th in reg["threats"]:
         for c in th["components"]:
             if c in nodes and th["id"] not in nodes[c]["threats"]:
@@ -206,6 +208,7 @@ def build(repo, profile_rel, no_verify, log=print):
         "threat_actors": reg["threat_actors"],
         "attack_trees": reg["attack_trees"],
         "threats": reg["threats"],
+        "threat_coverage": threat_coverage,
         "residual_risks": reg["residual_risks"],
     }
     return status, dash, ctx

@@ -36,6 +36,13 @@ follows them.
   their proof level. The source is the threat model and the
   threat-model-generator's output."
 - "Keep MPL seperate".
+- "For targets outside the ESDK, show "Outside the ESDK" message instead of the no verification target."
+  Applied as: on the Threat model tab (and wherever the same summary appears:
+  the threat summary counts, the Components tab, the JSON), a threat with no
+  `mitigates` link whose component tags are all external nodes shows
+  "Outside the ESDK" with the external components it is tagged with, instead of
+  "no verification target" (§5.4, §8). This follows "Keep MPL seperate": the
+  MPL is one external node here, with its own pipeline and future dashboard.
 - Generator language and location: "Go with the easiest option for you." Applied
   as: a standalone Python 3 script (standard library only, like the prototype),
   kept with the toolkit at `.kiro/verification-toolkit/dashboard/`, so any
@@ -278,10 +285,14 @@ meaning. v2 adds the data for the Components and Threat model tabs:
 | `assets[]` | `id`, `name`, `confidentiality`, `integrity`, `availability`, `components[]`, `source` |
 | `adversary_models[]` | `id`, `name`, `capabilities`, `relevant_attacks`, `components[]` (may be empty), `source` |
 | `threat_actors[]` | `id`, `name`, `kind` (`threat` / `legitimate`), `adversary_model` (id or `null`), `capabilities`, `components[]`, `source` |
-| `threats[]` | `id`, `stride` (`S`/`T`/`R`/`I`/`D`/`E`), `title`, `assets[]`, `boundaries[]`, `entry_point`, `actors[]` (or `null` when the register does not say), `components[]`, `scope` (`in_scope` / `out_of_scope` with `scope_reason`), `severity`, `likelihood` (or `null`), `residual_risks[]` (`RR1`…), `spec_mitigation` (text; a design mitigation, never a level), `relies_on[]` (dependency checks the mitigation rests on, each with `boundary` and `level`), `links[]` (each `target`, `relation` (`mitigates` / `limits` / `related`), `parts[]` with `label` and `level` copied from the target, `in_register`, `in_recommendations`), `link_drift`, `source` |
+| `threats[]` | `id`, `stride` (`S`/`T`/`R`/`I`/`D`/`E`), `title`, `assets[]`, `boundaries[]`, `entry_point`, `actors[]` (or `null` when the register does not say), `components[]`, `scope` (`in_scope` / `out_of_scope` with `scope_reason`; the register's value, cross-checked against the tags by `scope-vs-tags`), `coverage` (`mitigated` / `none` / `outside_scope`, §8), `outside_components[]` (the tags when every tag is an external node, else empty), `level_summary` (`levels[]`, `text`, and for `outside_scope` a `reason` naming the external components), `severity`, `likelihood` (or `null`), `residual_risks[]` (`RR1`…), `spec_mitigation` (text; a design mitigation, never a level), `relies_on[]` (dependency checks the mitigation rests on, each with `boundary` and `level`), `links[]` (each `target`, `relation` (`mitigates` / `limits` / `related`), `parts[]` with `label` and `level` copied from the target, `in_register`, `in_recommendations`), `link_drift`, `source` |
 
 Targets gain one computed field, `components[]` (from the `where` of each part,
-§5.3).
+§5.3). A top-level `threat_coverage` holds the three-way threat counts:
+`total`, `mitigated`, `none`, `outside_scope` and `outside_label`
+("Outside the <library short name>"). These fields are additions within v2:
+no v2 field changes meaning (the threat `scope` keeps its values), so
+`schema_version` stays `2`.
 
 Example (abridged; one entry of each new array; component ids use the Rust
 module path, as decided for §9 Q1):
@@ -640,7 +651,18 @@ All rows come from the structured threat register (§6.1), which mirrors
 - Each threat card lists its linked targets. Each link shows the target id, the
   relation (`mitigates`, `limits`, `related`) and **one level chip per target
   part**, with the part label. A threat with no `mitigates` link shows
-  "no verification target".
+  "no verification target", except a threat outside the library (every
+  component tag is an external node, §8), which shows "Outside the ESDK"
+  (library short name from the profile) with the names of those external
+  components (for example "MPL (aws-crypto-mpl), AWS KMS") and the register's
+  `scope_reason`, in a blue-grey badge distinct from the red gap text. Its card
+  heading carries the same badge.
+- Above the STRIDE register, one line gives the three groups separately:
+  mitigated (at least one `mitigates` link), no verification target, and
+  Outside the ESDK, so gaps are never folded into the outside group. The JSON
+  has the same counts in `threat_coverage`. In the Components tab, each threat
+  listed under a component carries the same marker ("no verification target"
+  or "Outside the ESDK"; nothing when mitigated).
 - A "targets" sub-view lists each target with the threats it traces to and the
   same per-part chips, so the reader can go from a target to its threats without
   leaving tab 3.
@@ -733,6 +755,7 @@ runs the same checks in its drift pass and reports them in
 | `components-exist` | every component path in the profile and `components.yaml` exists in the repo | fail |
 | `modules-covered` | every `mod` in `esdk/src/lib.rs`, `esdk/src/message/mod.rs`, `esdk/src/message/body/mod.rs` and `prim/src/lib.rs` is a component or in the "no spec" list | warn |
 | `tags-known` | every component tag in the register is a known component id (and none is an MPL module) | fail |
+| `scope-vs-tags` | a threat's register `scope` vs its tags: `out_of_scope` with any in-scope tag, or `in_scope` with only external tags (the tags decide the label) | warn |
 | `target-components` | every target part's `where` path maps to a component | warn |
 | `tag-vs-target` | a threat linked to a target whose part lives in a component the threat is not tagged with (at module or crate level) | warn |
 | `diagram-nodes` | every crate, profile `components` entry and profile `trust_boundaries` id appears in the architecture diagram; every gate in profile `typestate_gates` appears in the dataflow diagrams; no node names an unknown id | warn for missing, fail for unknown |
@@ -786,9 +809,27 @@ Rules for the Components and Threat model tabs:
   count.
 - A threat with no `mitigates` link shows "no verification target", even when
   `docs/threat-model.md` lists a spec mitigation; the spec mitigation is text,
-  not a level. A threat the register marks out of scope shows "out of scope" with
-  the register's reason (for example a trusted dependency in profile
-  `scope.out_of_scope`), never "no gap".
+  not a level.
+- **Outside the library.** A threat is outside when it has at least one
+  component tag and every tag is an external node of the component tree
+  (profile `crates[]` with `verus_enabled: false`, or `components.yaml`
+  `externals`), not a crate or module of this library (for the ESDK: not
+  `aws-esdk`, `aws-mpl-primitives` or the C++ shim `aws-esdk-cpp`). The rule
+  reads the tags and the component kinds, never a list of threat ids. Such a
+  threat with no `mitigates` link shows "Outside the <library short name>"
+  (profile `library.short_name`; "Outside the ESDK" here) with its external
+  components, never "no gap". The register's `scope` is a cross-check only: the
+  label follows the tags, `scope: in_scope` on an all-external threat keeps it
+  in the gap group, and a disagreement warns (`scope-vs-tags`).
+- A threat with ANY in-scope tag (for example D4, tagged
+  `aws-esdk::message::header` and `aws-crypto-mpl`) is never labelled outside;
+  with no `mitigates` link it shows "no verification target", even when the
+  register says `out_of_scope`. An unknown tag counts as in scope.
+- An outside threat that has a `mitigates` link shows the link and its levels
+  normally and counts as mitigated; its card heading still carries the outside
+  badge.
+- The summary counts keep three groups: mitigated, no verification target,
+  and outside the library.
 - Reliance on the MPL, aws-lc-rs or another trusted dependency is shown at the
   boundary's `ladder_level` from the profile (`code_reading` for facts resting on
   MPL invariants, `trusted` / `assumed_labeled` for aws-lc-rs).

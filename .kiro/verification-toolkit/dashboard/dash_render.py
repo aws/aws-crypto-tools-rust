@@ -8,7 +8,9 @@ Mermaid diagrams from the vendored, pinned copy inlined into the page.
 Honesty rules (design §8): a part is shown at its own level, a target shows
 every part, level 2 is labelled "Verus gate + compiler order", only
 `mitigates` links count toward a threat's level summary, a spec mitigation is
-text and never a level, and a missing source shows "source missing".
+text and never a level, a threat with no `mitigates` link shows "no
+verification target" unless every component tag is external ("Outside the
+<library>"), and a missing source shows "source missing".
 """
 import hashlib
 import html
@@ -161,9 +163,44 @@ def summary_levels(status, threat):
     return sorted(seen, key=lambda lv: order.index(lv) if lv in order else len(order))
 
 
+def outside_label(status):
+    """"Outside the <library>", the library name from the profile (status `profile`)."""
+    return ((status.get("threat_coverage") or {}).get("outside_label")
+            or "Outside the " + (status.get("profile") or "library"))
+
+
+def threat_coverage(status, threat):
+    """mitigated / none / outside_scope, from the status data (computed by the
+    generator from the component tags); without it, from the links only."""
+    cov = threat.get("coverage")
+    if cov in ("mitigated", "none", "outside_scope"):
+        return cov
+    return "mitigated" if summary_levels(status, threat) else "none"
+
+
+def outside_reason(threat):
+    return ((threat.get("level_summary") or {}).get("reason")
+            or ", ".join(threat.get("outside_components") or []))
+
+
+def outside_html(status, threat):
+    reason = outside_reason(threat)
+    out = f'<span class="outside">{esc(outside_label(status))}</span>'
+    if reason:
+        out += f' <span class="muted">{esc(reason)}</span>'
+    if threat.get("scope_reason"):
+        out += f'<div class="muted">register: {esc(threat.get("scope_reason"))}</div>'
+    return out
+
+
+def nogap_html():
+    return '<span class="nogap">no verification target</span>'
+
+
 def level_summary_text(status, threat):
-    if threat.get("scope") == "out_of_scope":
-        return "out of scope: " + (threat.get("scope_reason") or "no reason given")
+    if threat_coverage(status, threat) == "outside_scope":
+        reason = outside_reason(threat)
+        return outside_label(status) + (f": {reason}" if reason else "")
     levels = summary_levels(status, threat)
     if not levels:
         return "no verification target"
@@ -171,12 +208,39 @@ def level_summary_text(status, threat):
 
 
 def level_summary_html(status, threat):
-    if threat.get("scope") == "out_of_scope":
-        return f'<span class="oos">{esc(level_summary_text(status, threat))}</span>'
+    if threat_coverage(status, threat) == "outside_scope":
+        return outside_html(status, threat)
     levels = summary_levels(status, threat)
     if not levels:
-        return '<span class="nogap">no verification target</span>'
+        return nogap_html()
     return " · ".join(chip(status, lv) for lv in levels)
+
+
+def coverage_tag(status, threat):
+    """Short marker after a threat in a list (Components tab): the gap or the
+    outside label; nothing for a mitigated threat."""
+    cov = threat_coverage(status, threat)
+    if cov == "outside_scope":
+        return f' <span class="outside">{esc(outside_label(status))}</span>'
+    if cov == "none":
+        return " " + nogap_html()
+    return ""
+
+
+def coverage_counts(status):
+    counts = {"mitigated": 0, "none": 0, "outside_scope": 0}
+    for th in status.get("threats") or []:
+        counts[threat_coverage(status, th)] += 1
+    return counts
+
+
+def coverage_summary_html(status):
+    c = coverage_counts(status)
+    return (f'<p class="covsum" id="threat-coverage">{sum(c.values())} threats: '
+            f'<b>{c["mitigated"]}</b> mitigated (at least one mitigates link) · '
+            f'<b>{c["none"]}</b> {nogap_html()} · '
+            f'<b>{c["outside_scope"]}</b> <span class="outside">{esc(outside_label(status))}</span> '
+            '<span class="muted">(no mitigates link, and every component tag is an external node)</span></p>')
 
 
 # ---------------------------------------------------------------- small pieces
@@ -494,7 +558,8 @@ def render_spec(status, ix, c):
                       f'<div class="muted">ladder level: {dash(tb.get("ladder_level"))}</div></li>')
     tgt = [f'<li>{target_link(x.get("target"))} {chip(status, x.get("level"), x.get("part"))}</li>'
            for x in c.get("targets") or []]
-    thr = [f"{threat_link(t)} {esc((ix.threats.get(t) or {}).get('title'))}" for t in c.get("threats") or []]
+    thr = [f"{threat_link(t)} {esc((ix.threats.get(t) or {}).get('title'))}"
+           + (coverage_tag(status, ix.threats[t]) if t in ix.threats else "") for t in c.get("threats") or []]
     ast = [f'<a class="xl" href="#as-{esc(a)}">{esc(a)}</a> {esc((ix.assets.get(a) or {}).get("name"))}'
            for a in c.get("assets") or []]
     if no_spec:
@@ -648,12 +713,12 @@ def link_line(status, ix, ln, in_tab3=True):
             f'{part_chips(status, ln.get("parts"))}{drift}{relies}{note}</div>')
 
 
-def links_block(status, ix, links):
+def links_block(status, ix, links, empty=None):
     groups = {"mitigates": [], "limits": [], "related": [], None: []}
     for ln in links or []:
         groups.setdefault(ln.get("relation"), []).append(ln)
     rows = [("Targets (mitigates)", "".join(link_line(status, ix, ln) for ln in groups["mitigates"])
-             or '<span class="nogap">no verification target</span>')]
+             or empty or nogap_html())]
     for rel, title in (("limits", "Limits (shown, not counted)"), ("related", "Related (shown, not counted)"),
                        (None, "Only in the recommendations YAML (not counted)")):
         if groups.get(rel):
@@ -710,7 +775,8 @@ def render_threat_card(status, ix, th, n):
         ("spec mitigation (text, not a level)", dash(th.get("spec_mitigation"))),
         ("Relies on", "<ul>" + "".join(relies) + "</ul>" if relies else "—"),
     ]
-    rows += links_block(status, ix, th.get("links"))
+    empty = outside_html(status, th) if threat_coverage(status, th) == "outside_scope" else None
+    rows += links_block(status, ix, th.get("links"), empty)
     if th.get("link_drift"):
         tids = sorted({ln.get("target") for ln in th.get("links") or [] if ln.get("drift")})
         rows.append(("Link drift", '<span class="drift">drift</span> the register and the recommendations '
@@ -719,7 +785,8 @@ def render_threat_card(status, ix, th, n):
     if th.get("notes"):
         rows.append(("Notes", esc(th.get("notes"))))
     rows.append(("Source", esc(th.get("source"))))
-    oos = ' <span class="oos">out of scope</span>' if th.get("scope") == "out_of_scope" else ""
+    oos = (f' <span class="outside">{esc(outside_label(status))}</span>'
+           if th.get("outside_components") or threat_coverage(status, th) == "outside_scope" else "")
     return (f'<div class="card fi" id="th-{esc(th["id"])}" data-ord="{n}" '
             f'data-comps="{attrs_comps(th.get("components"))}" data-tbs="{attrs_comps(ix.threat_boundaries(th))}">'
             f'<h4>{esc(th["id"])} {esc(th.get("title"))}{oos}</h4>{kv(rows)}</div>')
@@ -773,7 +840,7 @@ def render_threats(status, ix):
         + '<h3 id="h3-adv">Adversary models</h3>' + render_adversaries(status)
         + '<h3 id="h3-actors">Threat actors</h3>' + render_actors(status)
         + '<h3 id="h3-trees">Attack trees</h3>' + render_attack_trees(status, ix)
-        + '<h3 id="h3-stride">STRIDE register</h3>' + render_stride(status, ix)
+        + '<h3 id="h3-stride">STRIDE register</h3>' + coverage_summary_html(status) + render_stride(status, ix)
         + '<h3 id="h3-targets">Targets and the threats they trace to</h3>' + render_target_subview(status, ix)
         + "</section>"
     )
@@ -820,6 +887,7 @@ h2{margin:18px 0 8px} h3{margin:22px 0 8px} h4{margin:14px 0 6px}
 .origin.thr{background:#e7edf5;color:#2f6fb0} .origin.cap{background:#eef3e7;color:#4d7a1a}
 .drift{background:#fde8e8;color:#9a3b3b;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px}
 .oos{background:#eee;color:#555;border-radius:4px;padding:1px 6px;font-size:12px}
+.outside{background:#e7eef7;color:#2b4a6f;border-radius:4px;padding:1px 6px;font-size:12px;font-weight:600}
 .nogap{color:#9a3b3b;font-weight:600} .nospec{color:#9a3b3b;font-weight:600}
 .missing{background:#fff4e5;border:1px solid #f0c36d;padding:6px 10px;border-radius:6px}
 .muted{color:#777;font-size:12px} .mono{font:11px monospace;color:#555;word-break:break-word}

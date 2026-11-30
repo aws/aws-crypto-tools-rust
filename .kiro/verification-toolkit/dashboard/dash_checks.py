@@ -6,8 +6,8 @@ import os
 import re
 import tomllib
 
-from dash_sources import (as_list, entries_with_ids, is_claim_link, link_relation, node_id,
-                          norm_path, related)
+from dash_sources import (as_list, entries_with_ids, external_only, is_claim_link,
+                          is_external_component, link_relation, node_id, norm_path, related)
 
 MD_ID_RE = re.compile(r"^(A\d+|TB\d+|[STRIDE]\d+|RR\d+)$")
 ATTACK_TREE_RE = re.compile(r"^###\s+Attack Tree\s+(\d+)\b")
@@ -230,6 +230,30 @@ def check_tags_known(ctx):
     return result(cid, "fail" if bad else "ok", bad)
 
 
+def check_scope_vs_tags(ctx):
+    """A threat's `scope` in the register vs its component tags. The tags decide
+    the label; this reports a `scope` that says otherwise."""
+    cid = "scope-vs-tags"
+    if ctx["register"] is None:
+        return skipped(cid, "threat register missing")
+    nodes, detail = ctx["nodes"], []
+    for t in as_list(ctx["register"].get("threats")):
+        if not isinstance(t, dict) or t.get("scope") is None:
+            continue
+        tid, scope = str(t.get("id")), t.get("scope")
+        tags = [str(c) for c in as_list(t.get("components"))]
+        if scope == "out_of_scope" and not external_only(tags, nodes):
+            inside = [c for c in tags if not is_external_component(c, nodes)]
+            detail.append(f"{tid}: scope out_of_scope, but tagged with in-scope component(s) "
+                          f"{', '.join(inside) or 'none (no tags)'}; not labelled outside")
+        elif scope == "in_scope" and external_only(tags, nodes):
+            detail.append(f"{tid}: scope in_scope, but every tag is external ({', '.join(tags)}); "
+                          "not labelled outside")
+        elif scope not in ("in_scope", "out_of_scope"):
+            detail.append(f"{tid}: unknown scope value {scope!r} (in_scope or out_of_scope)")
+    return warn_if(cid, detail)
+
+
 def check_target_components(ctx):
     cid = "target-components"
     detail = [f"{t['id']} ({p['label'] or '-'}): where {p['where']!r} maps to no component"
@@ -432,7 +456,8 @@ def check_sources_present(ctx):
 ALL_CHECKS = [
     check_sources_present, check_ids_markdown_register, check_register_baseline,
     check_threat_links_agree, check_link_targets_exist, check_components_exist,
-    check_modules_covered, check_tags_known, check_target_components, check_tag_vs_target,
+    check_modules_covered, check_tags_known, check_scope_vs_tags, check_target_components,
+    check_tag_vs_target,
     check_diagram_nodes, check_gate_tokens_in_code, check_levels_vs_oracle,
     check_yaml_status_drift, check_direct_deps,
 ]

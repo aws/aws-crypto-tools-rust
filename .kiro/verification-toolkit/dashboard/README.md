@@ -57,7 +57,7 @@ Profile fields it reads:
 
 | Field | Used for |
 |---|---|
-| `library.short_name` | page title and JSON `profile` |
+| `library.short_name` | page title, JSON `profile`, and the "Outside the <name>" label |
 | `artifacts.dashboard` | `generator`, `output_json`, `output_html`, `threat_register`, `components`, `target_descriptions`, `diagrams_dir`, `module_files` |
 | `crates[]` | crate nodes, `verify_cmd`, `feature_sets`, `cache_bust`, `role`, `verus_enabled`, `unsafe` |
 | `models` | `verify_cmd` and `files[]` for the model counts |
@@ -92,7 +92,10 @@ shows "source missing" with the path.
 text after the generator adds level classes, its nodes, gates and check), `assets[]`,
 `adversary_models[]`, `threat_actors[]`, `attack_trees[]`, `threats[]` (each link carries the
 target's parts and levels copied from the status data, and a `level_summary`) and
-`residual_risks[]`. The authoritative field list is the design doc's schema section.
+`residual_risks[]`. Each threat also has `coverage` (`mitigated` / `none` / `outside_scope`),
+`outside_components[]`, and a `level_summary` whose `reason` names the external components when
+it is outside; the top-level `threat_coverage` holds the three counts (`total`, `mitigated`,
+`none`, `outside_scope`, `outside_label`). These are additions within v2. The authoritative field list is the design doc's schema section.
 
 **HTML.** One file: inline CSS, the status JSON in a `<script type="application/json">` block
 (`<`, `>` and `&` written as `\u003c`, `\u003e`, `\u0026`), the vendored Mermaid inlined after
@@ -111,7 +114,8 @@ scripts off, the three panels show one after another, with each diagram's Mermai
   panel of the selected node, and the diagrams (architecture always, the per-crate module diagram
   when a crate or one of its modules is selected, both dataflows).
 - Tab 3 Threat model: assets, adversary models, threat actors (legitimate actors collapsed), attack
-  trees, the STRIDE register as cards, and a Targets sub-view listing each target with its threats.
+  trees, a line with the three threat counts (mitigated / no verification target / outside the
+  library), the STRIDE register as cards, and a Targets sub-view listing each target with its threats.
 
 The page rejects itself (exit 2) when, outside the Mermaid script and its licence comment, it
 contains `http://`, `https://`, `<script src`, `<link`, `@import`, `fetch(`, `XMLHttpRequest` or
@@ -132,6 +136,7 @@ written and the generator exits 1. A `warn` shows in the warning bar.
 | `components-exist` | every component path in the profile and the components source exists | fail |
 | `modules-covered` | every `mod` in the module files is a component or in `no_spec` | warn |
 | `tags-known` | every register component tag is a known component, and none is a module of an external crate | fail |
+| `scope-vs-tags` | a threat's register `scope` vs its tags: `out_of_scope` with an in-scope tag, `in_scope` with only external tags, or another value. The tags decide the label | warn |
 | `target-components` | every target part's `where` maps to a component | warn |
 | `tag-vs-target` | a threat linked by a `mitigates` link to a target part that lives in a component the threat is not tagged with (`limits` and `related` links are skipped) | warn |
 | `diagram-nodes` | every crate, profile component and boundary is in the architecture diagram; every profile gate token is in a dataflow diagram; no node names an unknown id | warn for missing, fail for unknown |
@@ -150,7 +155,16 @@ written and the generator exits 1. A `warn` shows in the warning bar.
   never "Verus-proven" alone.
 - A threat's level summary is the set of levels over its `mitigates` links only. `limits` and
   `related` links are shown on their own lines and not counted. No `mitigates` link shows
-  "no verification target"; an out-of-scope threat shows "out of scope: <reason>". A spec
+  "no verification target", except for a threat outside the library.
+- A threat is outside the library when it has at least one component tag and every tag is an
+  external node (a profile crate with `verus_enabled: false` or a components-source
+  `externals` entry), never from a list of threat ids. With no `mitigates` link it shows
+  "Outside the <library.short_name>" (for the ESDK, "Outside the ESDK") and the external
+  components, in a badge distinct from the red gap text. One in-scope tag (or an unknown tag)
+  keeps it in the gap group. The register's `scope` does not override the tags; `scope: in_scope`
+  on an all-external threat keeps it in the gap group, and a disagreement warns
+  (`scope-vs-tags`). An outside threat with a `mitigates` link shows the link and counts as
+  mitigated. The page and the JSON count the three groups separately. A spec
   mitigation is labelled as text, not a level. Reliance on a dependency shows the boundary's
   `ladder_level`.
 - A link the register and the recommendations YAML disagree on shows a drift marker with both lists.

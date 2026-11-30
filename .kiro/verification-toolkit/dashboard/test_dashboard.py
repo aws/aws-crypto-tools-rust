@@ -220,11 +220,88 @@ class PathTest(unittest.TestCase):
                                                       {"label": "b", "level": "verus_in_crate"}]},
                  {"relation": "limits", "parts": [{"label": "", "level": "compiler_lint"}]},
                  {"relation": "related", "parts": [{"label": "", "level": "model_only"}]}]
-        s = ds.level_summary(links, "in_scope", None)
+        s = ds.level_summary(links)
         self.assertEqual(s["levels"], ["verus_in_crate", "trusted"])
-        self.assertEqual(ds.level_summary(links[1:], "in_scope", None)["text"], "no verification target")
-        out = ds.level_summary(links, "out_of_scope", "dependency")
-        self.assertEqual((out["text"], out["scope_reason"]), ("out of scope", "dependency"))
+        self.assertEqual(ds.level_summary(links[1:])["text"], "no verification target")
+
+
+class ThreatCoverageTest(unittest.TestCase):
+    """Outside the library: every component tag is an external node (design §8)."""
+    NODES = {
+        "lib-a": {"id": "lib-a", "kind": "crate", "parent": None, "name": "lib-a"},
+        "lib-a::m": {"id": "lib-a::m", "kind": "module", "parent": "lib-a", "name": "m"},
+        "dep-x": {"id": "dep-x", "kind": "external", "parent": None, "name": "Dep X"},
+        "ext::svc": {"id": "ext::svc", "kind": "external", "parent": None, "name": "Service"},
+    }
+    MIT = [{"relation": "mitigates", "parts": [{"label": "", "level": "verus_in_crate"}]}]
+
+    def threat(self, tid, comps, links=()):
+        return {"id": tid, "components": list(comps), "links": list(links)}
+
+    def run_coverage(self, threats, register=None):
+        return ds.apply_threat_coverage(threats, register or {"threats": []}, self.NODES, "LIB")
+
+    def test_all_external_threat_is_outside(self):
+        th = self.threat("S1", ["dep-x", "ext::svc"])
+        self.run_coverage([th])
+        self.assertEqual(th["coverage"], "outside_scope")
+        self.assertEqual(th["outside_components"], ["dep-x", "ext::svc"])
+        self.assertEqual(th["level_summary"],
+                         {"levels": [], "text": "Outside the LIB", "reason": "Dep X, Service"})
+
+    def test_mixed_tags_keep_no_verification_target(self):
+        # Like ESDK D4: one library module and one external node.
+        th = self.threat("D4", ["lib-a::m", "dep-x"])
+        self.run_coverage([th], {"threats": [{"id": "D4", "scope": "out_of_scope"}]})
+        self.assertEqual(th["coverage"], "none")
+        self.assertEqual(th["outside_components"], [])
+        self.assertEqual(th["level_summary"]["text"], "no verification target")
+
+    def test_unknown_or_missing_tags_are_not_outside(self):
+        a, b = self.threat("X1", ["nope"]), self.threat("X2", [])
+        self.run_coverage([a, b])
+        self.assertEqual((a["coverage"], b["coverage"]), ("none", "none"))
+
+    def test_mitigates_link_wins_and_keeps_outside_components(self):
+        th = self.threat("E2", ["dep-x"], self.MIT)
+        self.run_coverage([th])
+        self.assertEqual(th["coverage"], "mitigated")
+        self.assertEqual(th["outside_components"], ["dep-x"])
+        self.assertEqual(th["level_summary"]["levels"], ["verus_in_crate"])
+
+    def test_explicit_in_scope_is_not_outside(self):
+        th = self.threat("S4", ["dep-x"])
+        self.run_coverage([th], {"threats": [{"id": "S4", "scope": "in_scope"}]})
+        self.assertEqual(th["coverage"], "none")
+
+    def test_summary_counts(self):
+        threats = [self.threat("T1", ["lib-a"], self.MIT), self.threat("T2", ["lib-a"]),
+                   self.threat("D4", ["lib-a::m", "dep-x"]), self.threat("S1", ["dep-x"]),
+                   self.threat("S4", ["ext::svc"])]
+        self.assertEqual(self.run_coverage(threats),
+                         {"total": 5, "mitigated": 1, "none": 2, "outside_scope": 2,
+                          "outside_label": "Outside the LIB"})
+
+    def test_label_comes_from_library_name(self):
+        self.assertEqual(ds.outside_label("MPL"), "Outside the MPL")
+        self.assertEqual(ds.outside_label(None), "Outside the library")
+
+    def test_scope_override_disagreeing_with_tags_warns(self):
+        register = {"threats": [
+            {"id": "D4", "components": ["lib-a::m", "dep-x"], "scope": "out_of_scope"},
+            {"id": "S4", "components": ["dep-x"], "scope": "in_scope"},
+            {"id": "S1", "components": ["dep-x", "ext::svc"], "scope": "out_of_scope"},
+            {"id": "T1", "components": ["lib-a"], "scope": "in_scope"},
+            {"id": "T2", "components": ["lib-a"]}]}
+        c = dash_checks.check_scope_vs_tags({"register": register, "nodes": self.NODES})
+        self.assertEqual(c["status"], "warn")
+        self.assertEqual(len(c["detail"]), 2, c["detail"])
+        self.assertIn("D4: scope out_of_scope, but tagged with in-scope component(s) lib-a::m",
+                      c["detail"][0])
+        self.assertIn("S4: scope in_scope, but every tag is external (dep-x)", c["detail"][1])
+        ok = dash_checks.check_scope_vs_tags({"register": {"threats": register["threats"][2:]},
+                                              "nodes": self.NODES})
+        self.assertEqual(ok["status"], "ok")
 
 
 # ---------------------------------------------------------------- checks fixture
@@ -331,6 +408,8 @@ FILES = {
           - {id: A1, name: data, components: [lib-a]}
         threats:
           - {id: S1, stride: S, title: spoof, components: [lib-a::other, ext-b::inner, nope]}
+          - {id: S2, stride: S, title: dep only, components: [ext-b], scope: out_of_scope}
+          - {id: S3, stride: S, title: mixed, components: [lib-a, ext-b], scope: out_of_scope}
         target_links:
           - {target: XT-001, threat: S1, relation: mitigates, source: "docs/tm.md §14"}
           - {target: XT-002, threat: S1, relation: related}
@@ -420,6 +499,17 @@ class ChecksTest(unittest.TestCase):
 
     def test_direct_deps(self):
         self.assertCheck("direct-deps", "warn", "lib-a: a/Cargo.toml [dependencies] names dep-c")
+
+    def test_scope_vs_tags(self):
+        self.assertCheck("scope-vs-tags", "warn", "S3: scope out_of_scope, but tagged with in-scope")
+        self.assertEqual(len(self.checks["scope-vs-tags"]["detail"]), 1)
+
+    def test_threat_coverage_counts(self):
+        cov = {t["id"]: t["coverage"] for t in self.status["threats"]}
+        self.assertEqual(cov, {"S1": "mitigated", "S2": "outside_scope", "S3": "none"})
+        self.assertEqual(self.status["threat_coverage"],
+                         {"total": 3, "mitigated": 1, "none": 1, "outside_scope": 1,
+                          "outside_label": "Outside the LIB"})
 
     def test_threat_links_and_summary(self):
         th = self.status["threats"][0]

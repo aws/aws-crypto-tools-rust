@@ -430,7 +430,7 @@ def where_components(where, roots, nodes, aliases):
 
 # ---------------------------------------------------------------- register
 
-def level_summary(links, scope, scope_reason):
+def level_summary(links):
     levels = []
     for link in links:
         if link.get("relation") != "mitigates":
@@ -440,12 +440,68 @@ def level_summary(links, scope, scope_reason):
                 levels.append(p.get("level"))
     order = list(LEVELS)
     levels.sort(key=lambda x: order.index(x) if x in order else len(order))
-    if scope == "out_of_scope":
-        return {"levels": levels, "text": "out of scope", "scope_reason": scope_reason}
     if not levels:
         return {"levels": [], "text": "no verification target"}
     return {"levels": levels,
             "text": " · ".join(LEVELS[x][0].split(" ", 1)[1] if x in LEVELS else str(x) for x in levels)}
+
+
+# Threat coverage groups (design §5.4, §8): at least one `mitigates` link; no
+# `mitigates` link; or no `mitigates` link and every component tag outside the
+# library.
+COVERAGE = ("mitigated", "none", "outside_scope")
+
+
+def outside_label(library):
+    """The label for a threat outside the library, from profile library.short_name."""
+    return f"Outside the {library}" if library else "Outside the library"
+
+
+def is_external_component(cid, nodes):
+    """The tag names an external node (or, defensively, a node under one). An
+    unknown tag is not external: it never makes a threat look outside."""
+    n, seen = nodes.get(cid), set()
+    while n and n.get("parent") in nodes and n["id"] not in seen:
+        seen.add(n["id"])
+        n = nodes[n["parent"]]
+    return bool(n) and n.get("kind") == "external"
+
+
+def external_only(tags, nodes):
+    """Every tag is an external node, and there is at least one tag."""
+    return bool(tags) and all(is_external_component(c, nodes) for c in tags)
+
+
+def declared_scopes(register):
+    """Threat id -> the register's `scope` value as written (None when absent)."""
+    return {str(t.get("id")): t.get("scope") for t in as_list((register or {}).get("threats"))
+            if isinstance(t, dict)}
+
+
+def apply_threat_coverage(threats, register, nodes, library):
+    """Set each threat's `coverage`, `outside_components` and `level_summary`,
+    and return the three-way counts. A threat is outside when every component
+    tag is an external node and the register does not say `scope: in_scope`.
+    A `mitigates` link always wins: such a threat counts as mitigated (and
+    keeps its outside_components)."""
+    declared = declared_scopes(register)
+    label = outside_label(library)
+    counts = {k: 0 for k in COVERAGE}
+    for th in threats:
+        outside = external_only(th["components"], nodes) and declared.get(th["id"]) != "in_scope"
+        th["outside_components"] = list(th["components"]) if outside else []
+        summary = level_summary(th["links"])
+        if summary["levels"]:
+            th["coverage"] = "mitigated"
+        elif outside:
+            th["coverage"] = "outside_scope"
+            names = [(nodes.get(c) or {}).get("name") or c for c in th["components"]]
+            summary = {"levels": [], "text": label, "reason": ", ".join(names)}
+        else:
+            th["coverage"] = "none"
+        th["level_summary"] = summary
+        counts[th["coverage"]] += 1
+    return {"total": len(threats), **counts, "outside_label": label}
 
 
 # Link relations that claim the target acts on the threat; these are compared
@@ -559,7 +615,7 @@ def process_register(reg, profile, targets_by_id, recs, threat_doc):
             "likelihood": t.get("likelihood"), "residual_risks": rrs,
             "spec_mitigation": t.get("spec_mitigation"), "relies_on": relies,
             "links": links, "link_drift": any(l["drift"] for l in links),
-            "level_summary": level_summary(links, scope, t.get("scope_reason")),
+            "level_summary": level_summary(links),
             "notes": t.get("notes"), "source": src(t, threat_doc),
         })
     residual = [{"id": r.get("id"), "risk": r.get("risk"), "severity": r.get("severity"),
