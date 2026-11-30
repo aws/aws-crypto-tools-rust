@@ -91,7 +91,7 @@ and 11 proof fns, a number no tool prints). `make -C prim verus` stays at 18 and
   is unverified glue (code reading). No behavior or API change; no finding.
 **Update at branch `verus-encrypt-signing-key-presence`:** `make -C esdk verus` reports **`97
 verified, 0 errors`** on both feature sets (54 exec fns, 11 proof fns; up from 94).
-- **VR-019 (new, threat-driven, R3):** in `esdk/src/encrypt_gate.rs`, `signing_key_gate` returns a
+- **VR-019 (new, threat-driven from R3; limits R1, related to R3):** in `esdk/src/encrypt_gate.rs`, `signing_key_gate` returns a
   `SigningKeyPresent` token, which holds the key, iff the suite signs and the encryption materials
   have a signing key. The signing call in `step_construct_signature` reads the key only through
   `signing_key(&token)`. Same error, message, order and place as before. **Finding VR-019 F1:** esdk
@@ -558,10 +558,9 @@ recommendation:
   tool: Verus
   agent: verus-header-parsing-proofs
   estimated_effort: 2 engineer-weeks
-  threat_references:
-    - { id: D3, category: Denial of Service, description: "Malformed header → parser panic/loop" }
-    - { id: D1, category: Denial of Service, description: "Over-large length field → allocation/DoS" }
-    - { id: T1, category: Tampering, description: "Version/content-type downgrade via a bogus byte" }
+  threat_references:   # T1 is related, not mitigated: a header changed to other valid values is stopped by the header auth tag (VR-002)
+    - { id: D3, category: Denial of Service, description: "Malformed header → parser panic/loop; over-large length fields rejected before sizing a read" }
+    - { id: D1, category: Denial of Service, description: "EDK count 0 or above the configured max rejected while parsing (check shared with VR-007; EDK list loop model only)" }
   trace_to_spec: "spec/data-format/message-header.md#supported-versions, #supported-content-types, #supported-types; spec/client-apis/decrypt.md (parse-the-header)"
   coverage_gap: 0.1   # was 1.0 -> 0.5 -> 0.3 -> 0.2 -> 0.1; ALL header parsing verified in model
   verified:
@@ -609,10 +608,8 @@ recommendation:
   tool: Verus
   agent: verus-header-parsing-proofs
   estimated_effort: 2 engineer-weeks
-  threat_references:
+  threat_references:   # T3 related (a same-position splice passes the sequence check; the body AAD message ID, VR-005, stops it); D2 related (format bound, not a memory limit)
     - { id: T2, category: Tampering, description: "Frame reordering or deletion" }
-    - { id: T3, category: Tampering, description: "Cross-message splicing (sequence half; AAD message-id binding is the other half — VR-005)" }
-    - { id: D2, category: Denial of Service, description: "Frame-count bounds (<= 2^32 - 1)" }
   trace_to_spec: "spec/client-apis/decrypt.md#decrypt-the-message-body (first frame == 1; each == previous + 1); spec/data-format/message-body.md#framed-data"
   coverage_gap: 0.25   # was 1.0 -> 0.4 -> 0.25; state machine AND end-to-end read loop now verified (in model)
   verified:
@@ -627,7 +624,7 @@ recommendation:
   rationale: |
     The sequence-number checks — strictly sequential from 1, no gaps/repeats/reordering, and an
     overflow-free counter — are verified in shipped code, covering the core of the frame-reordering
-    and deletion defenses (T2). Cross-message splicing (T3) is additionally defended by the AAD
+    and deletion defenses (T2). Cross-message splicing (T3) is defended by the AAD
     message-id binding, verified in-crate by body_aad_core (VR-005). The residual gap is the async
     loop that threads expected_frame. The verified list above is the model-work record.
   scoring: { severity: 3, coverage_gap: 0.4, feasibility: 0.8, blast_radius: 4 }
@@ -656,10 +653,9 @@ recommendation:
   tool: Verus
   agent: verus-zero-panic
   estimated_effort: 1 engineer-week
-  threat_references:
-    - { id: T2, category: Tampering, description: "Frame reordering/deletion (seq field + final-frame sentinel)" }
+  threat_references:   # D2 related: frame layout and no panic on encrypt do not bound frame count or memory (RR7)
+    - { id: T2, category: Tampering, description: "Frame reordering/deletion: AAD binds the frame's sequence number and the final-frame marker (with VR-004's sequence check)" }
     - { id: T3, category: Tampering, description: "Cross-message frame splicing (AAD binds message id)" }
-    - { id: D2, category: Denial of Service, description: "Frame count/size bounds" }
   trace_to_spec: "spec/data-format/message-body.md#regular-frame, #final-frame; spec/data-format/message-body-aad.md; spec/client-apis/encrypt.md#construct-a-frame"
   coverage_gap: 0.15   # was 1.0 -> 0.6 -> 0.25 -> 0.15; layout + end-to-end read loop verified (in model)
   verified:
@@ -692,8 +688,8 @@ recommendation:
   tool: Verus
   agent: verus-zero-panic
   estimated_effort: 1 engineer-week
-  threat_references:
-    - { id: D1, category: Denial of Service, description: "Crafted input causing a crash during crypto" }
+  threat_references:   # D1 related, not mitigated: D1 is excessive EDKs forcing many KMS Decrypt calls; AES-GCM buffer bounds do not touch the EDK count
+    - { id: "(none)", category: "panic freedom", description: "No threat mitigated; AES-GCM wrapper slicing and the length guard never panic (D1 is related only)" }
   trace_to_spec: "spec/framework/algorithm-suites.md (IV/tag/key lengths)"
   coverage_gap: 0.5   # was 1.0; the non-FFI buffer bookkeeping now verified in the model
   status: model_only_non_ffi   # at 5ea2a804; buffer slicing + length guard proven in the model; the AES-GCM crypto is FFI, out of scope
@@ -730,7 +726,7 @@ recommendation:
   tool: Verus
   agent: verus-header-parsing-proofs
   estimated_effort: 3 days
-  threat_references:
+  threat_references:   # mitigates D1; the "before any KMS call" ordering is code reading, not proven (caller-side part not started)
     - { id: D1, category: Denial of Service, description: "Excessive EDKs → KMS-call flood" }
   trace_to_spec: "spec/data-format/message-header.md#encrypted-data-key-count; spec/client-apis/decrypt.md §Parse the header"
   coverage_gap: 0.3   # was 1.0; count-check correctness now Verus-verified
@@ -799,9 +795,8 @@ recommendation:
   tool: Verus
   agent: verus-unsafe-ffi-safety
   estimated_effort: 1 engineer-week
-  threat_references:
-    - { id: I1, category: Information Disclosure, description: "Plaintext data key leaked from memory" }
-    - { id: I5, category: Information Disclosure, description: "Key material persists after use" }
+  threat_references:   # I1, I5 related, not mitigated, until the zeroization work is redone: the model covers the removed write_volatile loop, not the current derive
+    - { id: "(none)", category: "deferred", description: "No threat mitigated for current code; I1 (data key leaked from memory) and I5 (key material persists after use) are related only" }
   trace_to_spec: "spec/framework/structures.md §Plaintext Data Key"
   coverage_gap: 0.3   # historical (for the removed loop); does not apply to the current derive-based code
   verified_in_model_of_removed_loop:
@@ -1237,8 +1232,8 @@ recommendation:
   tool: Verus
   agent: verus-header-parsing-proofs
   estimated_effort: ~2 hours
-  threat_references:
-    - { id: R3, category: Repudiation, description: "signature handling; encrypt counterpart of the VR-015 (b) presence check" }
+  threat_references:   # R3 related: decrypt-side release, mitigated by VR-015; VR-019 is its encrypt counterpart
+    - { id: R1, category: Repudiation, description: "limits: for a signing suite esdk signs only with the materials' signing key and fails without one (one direction, late; VR-019 F1); does not cover suites without ECDSA" }
   coverage_gap: 0.1
   quick_win: true
   dependencies: [ "VR-015 (b) (decrypt counterpart)" ]
@@ -1283,7 +1278,7 @@ end to end.
 |----------|---------|--------------------|------------|
 | Elevation of Privilege | 5 | **0** | Key commitment verification (VR-001: the decision (a) is Verus-proven in-crate; the ordering (b) is in-crate, with the token Verus-proven to be created only on success and the order compiler-enforced; constant time (c) is trusted) |
 | Tampering | 8 | **2** | Frame sequence checks (VR-004, in-crate) and body AAD binding (VR-005, in-crate); header auth ordering (VR-002, in-crate: token Verus-proven, order compiler-enforced) |
-| Denial of Service | 5 | **3** | Header-field decisions and bounded readers (VR-003, in-crate) + EDK count (VR-007, in-crate); AES-GCM buffer bounds (VR-006, in-crate in `prim`) |
+| Denial of Service | 5 | **2** | Header-field decisions and bounded readers (VR-003, in-crate) + EDK count (VR-007, in-crate). AES-GCM buffer bounds (VR-006, in-crate in `prim`) are related to D1, not a mitigation; no target limits memory use for D2 (RR7) |
 | Information Disclosure | 6 | **0** | Zeroization (VR-010): the model covers removed code and is deferred. VR-011: esdk confines the data key and message key to `esdk/src/secret.rs` (compiler/lint-checked, not Verus; branch `vr011-confinement`) |
 | Spoofing | 4 | **0** | Frame sequence / ECDSA signature (VR-004, VR-008) |
 | Repudiation | 3 | **0** | ECDSA signature (VR-008) |
@@ -1372,7 +1367,7 @@ end to end.
   and frame sequence numbers, and the suite-data and data-key length checks, are verified in-crate
   (`make -C esdk verus`: 94 verified, 0 errors on both feature sets, 52 exec fns and 10 proof fns;
   mutation-tested). The async body loop and the header builders are unverified adapters.
-- VR-019 (branch `verus-encrypt-signing-key-presence`, threat R3): the encrypt signing-key check
+- VR-019 (branch `verus-encrypt-signing-key-presence`; limits R1, related to R3): the encrypt signing-key check
   is a verified gate and a `SigningKeyPresent` token that the signing call needs (`make -C esdk
   verus`: 97 verified, 0 errors on both feature sets, 54 exec fns and 11 proof fns;
   mutation-tested). One direction only, in step 4; the reverse direction and early rejection rely

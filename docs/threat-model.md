@@ -673,7 +673,7 @@ encrypt signing step gets the signing key only through a `SigningKeyPresent` tok
 (`esdk/src/encrypt_gate.rs`). Verus proves that `signing_key_gate` makes the token iff the suite
 signs and the encryption materials have a signing key, and that the token holds exactly that key.
 The compiler enforces that `ecdsa_sign_digest` cannot get the key any other way. This is the
-counterpart of VR-015 (b), but it covers one direction only (finding F3). esdk rejects a signing
+counterpart of VR-015 (b), but it covers one direction only (finding VR-019 F1). esdk rejects a signing
 suite with no signing key only in `step_construct_signature`, after the header and body are
 written, and it does not reject a non-signing suite whose materials have a signing key. Both the
 reverse direction and early rejection rely on the MPL (`GetEncryptionMaterials::send` /
@@ -887,14 +887,14 @@ things:
   VR-016, 94 after VR-017 / VR-018, 97 after VR-019). This
   covers parts of VR-003 (big-endian decoding, bounded readers, header-field decisions, the 0x41
   Base64 hint), VR-004 (regular- and final-frame sequence checks, frames-start-at-1 lemmas),
-  VR-005 (body AAD, IV, frame prefix layout), VR-007 (EDK count check), the esdk half of VR-009
+  VR-005 (body AAD, IV, frame prefix layout), VR-007 (EDK count check; threat D1), the esdk half of VR-009
   (key-derivation length checks), the secret-type accessors of VR-011, the VR-012 codec lemmas, and
   the decrypt-order tokens of VR-001 (b) and VR-002, the VR-015 signature release gate
   (threat R3) with its presence check (VR-015 (b)), and VR-016 (every esdk AES-GCM decryption
   gets a plaintext buffer as long as its ciphertext, so BUG-07(b) is unreachable from esdk),
   VR-017 (encrypt-side MAX_DATA budget and frame sequence numbers; Attack Tree 1) and VR-018
   (encrypt-side suite-data and data-key length checks), and VR-019 (the encrypt signing-key
-  check, one direction only; threat R3/R1), and VR-020 (on decrypt, the encryption context to
+  check, one direction only; limits R1, related to R3), and VR-020 (on decrypt, the encryption context to
   only authenticate is the materials' encryption context restricted to the required keys,
   relative to the trusted row T-cmp; capability-driven, no threat entry, but it bears on T1 and
   T5). The async readers and loops around these
@@ -936,15 +936,42 @@ The fn-by-fn list and the reasons each model-only property is not in-crate are i
 | 1 | 16.0 | Key commitment check | Derived commit key == stored commit key (constant-time) before any decryption | Verus | E3, T8 | `verus-header-parsing-proofs` | `esdk/src/message/header.rs` (`validate_suite_data`), `esdk/src/key_derivation.rs` (`derive_key_v2`) |
 | 2 | 12.0 | Header auth tag ordering | Header tag verified before any frame is processed, in all paths | Verus | T1, T6 | `verus-header-parsing-proofs` | `esdk/src/decrypt.rs`, `esdk/src/message/header_auth.rs` |
 | 3 | 10.8 | Header/EDK parsing safety | Malformed input returns `Err`, never panics; EDK count > 0 and ≤ max before KMS calls | Verus | D1, D3 | `verus-header-parsing-proofs` | `esdk/src/message/header.rs` (`read_header_body`, `validate_max_encrypted_data_keys`), `encrypted_data_keys.rs` |
-| 4 | 9.6 | Frame sequence validation | Sequential frame numbers enforced (no gaps/reordering); final-frame handling correct | Verus | T2, T3 | `verus-header-parsing-proofs` | `esdk/src/message/body/body_decrypt.rs` |
-| 5 | 9.0 | Frame construction / body serialization | Frame iteration and slicing never exceed buffer bounds; no panic | Verus | D2 | `verus-zero-panic` | `esdk/src/message/body/body_encrypt.rs` |
-| 6 | 9.0 | AES-GCM panic freedom | All slice accesses (nonce, tag, ciphertext) in-bounds; wrappers never panic | Verus | D1 | `verus-zero-panic` | `prim/src/lib.rs` (`aes_encrypt`, `aes_decrypt`) |
-| 7 | 6.0 | Key-material zeroization | `PlaintextDataKey` (and the other secret key types) bytes are zeroed on drop. Zeroization now comes from `#[derive(Zeroize, ZeroizeOnDrop)]`; the existing model covers the removed `write_volatile` loop and is deferred | Verus | I1, I5 | `verus-unsafe-ffi-safety` | `mpl/src/structures/algorithm_suite.rs` |
+| 4 | 9.6 | Frame sequence validation | Sequential frame numbers enforced (no gaps/reordering); final-frame handling correct | Verus | T2 | `verus-header-parsing-proofs` | `esdk/src/message/body/body_decrypt.rs` |
+| 5 | 9.0 | Frame construction / body serialization | Frame iteration and slicing never exceed buffer bounds; no panic | Verus | T2, T3 | `verus-zero-panic` | `esdk/src/message/body/body_encrypt.rs` |
+| 6 | 9.0 | AES-GCM panic freedom | All slice accesses (nonce, tag, ciphertext) in-bounds; wrappers never panic | Verus | (none; D1 related) | `verus-zero-panic` | `prim/src/lib.rs` (`aes_encrypt`, `aes_decrypt`) |
+| 7 | 6.0 | Key-material zeroization | `PlaintextDataKey` (and the other secret key types) bytes are zeroed on drop. Zeroization now comes from `#[derive(Zeroize, ZeroizeOnDrop)]`; the existing model covers the removed `write_volatile` loop and is deferred | Verus | (none; I1, I5 related) | `verus-unsafe-ffi-safety` | `mpl/src/structures/algorithm_suite.rs` |
 | 8 | 4.8 | Data-key non-disclosure (VR-011, information flow) | The plaintext data key and the derived message encryption key are never written directly to the output stream or returned to the caller; they reach output only through AES-GCM or, for the data key, as an EDK from the keyring. The V2 commitment value is derived from the data key but public by spec (header suite data), so it is a declassification. **Status (branch `vr011-confinement`):** confined to `esdk/src/secret.rs`, checked by the compiler (privacy) and clippy (`esdk/clippy.toml`), not by Verus. Verus covers only the secret types' accessors and the commitment declassification. Trusted: the TB-A adapters (`data_key_from_encryption_materials`, `data_key_from_decryption_materials`, `identity_copy`, `hkdf_v1`, `hkdf_v2_extract`, `hkdf_v2_expand_key`, `hkdf_v2_expand_commitment`, `seal`, `open`), aws-lc-rs, keyrings/CMMs. Out of scope: mpl key types and accessors, the ECDSA signing key, the `test-internals` feature. Not done: a verified encrypt/decrypt flow | Rust compiler + clippy; Verus (secret-type API only) | I1, I5, S3 | unassigned | `esdk/src/secret.rs`, `esdk/clippy.toml`; callers in `esdk/src/encrypt.rs`, `esdk/src/decrypt.rs`, `esdk/src/key_derivation.rs`, `esdk/src/message/body/*` |
 
 Row 1 (VR-001) lists E3 and T8. E1 (algorithm suite downgrade) is related but is not mitigated
 by VR-001: the commitment-policy checks (`CommitmentPolicy::allows_for_decrypt`) stop a
 downgrade. Those checks are not yet proven and are outside VR-001's scope.
+
+Row 3 covers VR-003 and VR-007 (the EDK count check `edk_count_check` is VR-007), and both
+mitigate D1 through that shared check. That the check runs before any KMS call is code reading,
+not proven (VR-007's caller-side part is not started), and with no maximum configured (the
+default) the check rejects only a count of zero. T1 is related to VR-003 but not mitigated by it:
+VR-003 rejects unsupported version, content-type and message-type bytes, while a header changed
+to other valid values is stopped by the header auth tag (row 2, VR-002).
+
+Row 4 (VR-004) lists T2. A frame spliced from another message at the same position has the
+expected sequence number, so T3 is stopped by the body AAD message ID (row 5), and T3 is related
+to row 4. Row 5 (VR-005) lists T2 and T3: the body AAD binds the message ID, the frame's sequence
+number and the final-frame marker, so with the AES-GCM tag a spliced, renumbered or re-marked
+frame fails. D2 is related to rows 4 and 5 but mitigated by neither: row 4 bounds the frame
+counter by the format (2^32 − 1) and row 5 proves frame layout and no panic on encrypt; no target
+limits memory use (residual risk RR7).
+
+Row 6 (VR-006) lists no threat. D1 (excessive EDKs forcing many KMS Decrypt calls) is related,
+not mitigated: VR-006 proves the AES-GCM wrappers' slice bounds and length guard, which do not
+touch the EDK count. Row 7 (VR-010) lists no threat until the zeroization work is redone. I1 and
+I5 are related, not mitigated: zeroization now comes from `#[derive(Zeroize, ZeroizeOnDrop)]`,
+and the only VR-010 model covers the removed `write_volatile` loop, so it proves nothing about
+the current code. Row 8 (VR-011) still lists I1 and I5.
+
+VR-019 limits R1: for a signing suite esdk signs only with the materials' signing key and fails
+without one, one direction only (finding VR-019 F1); it does nothing for a suite without ECDSA.
+R3 (decrypt-side release) is mitigated by VR-015; VR-019 is its encrypt counterpart, so R3 is
+related.
 
 ### Verification Target Format (per recommendation)
 

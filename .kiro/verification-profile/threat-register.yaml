@@ -813,7 +813,7 @@ target_links:
     relation: mitigates
     relies_on_text: "aws-lc-rs AES-GCM accepts only a valid tag"
     source: "docs/threat-model.md §14"
-  # §14 row 3 (Header/EDK parsing safety), "D1, D3".
+  # §14 row 3 (Header/EDK parsing safety), "D1, D3"; T1 is related (note under the table).
   - target: VR-003
     threat: D1
     relation: mitigates
@@ -824,7 +824,13 @@ target_links:
     relation: mitigates
     relies_on_text: "async readers over dyn Source are unverified glue"
     source: "docs/threat-model.md §14"
-  # §14 row 4 (Frame sequence validation), "T2, T3".
+  - target: VR-003
+    threat: T1
+    relation: related
+    relies_on_text: "header auth tag (VR-002) and the commitment policy, not the byte checks"
+    note: "approved: VR-003 rejects unsupported version/content-type/message-type bytes; a header changed to other valid values is stopped by the header auth tag (VR-002), so T1 is related, not mitigated"
+    source: "docs/threat-model.md §14"
+  # §14 row 4 (Frame sequence validation), "T2"; T3 and D2 are related (note under the table).
   - target: VR-004
     threat: T2
     relation: mitigates
@@ -832,31 +838,52 @@ target_links:
     source: "docs/threat-model.md §14"
   - target: VR-004
     threat: T3
-    relation: mitigates
-    relies_on_text: "the async loop that threads expected_frame is unverified glue"
+    relation: related
+    relies_on_text: "the body AAD message-ID binding (VR-005) and the AES-GCM tag"
+    note: "approved, was mitigates: a frame spliced from another message at the same position has the expected sequence number, so VR-004 accepts it; the body AAD message ID (VR-005) stops it"
     source: "docs/threat-model.md §14"
-  # §14 row 5 (Frame construction / body serialization), "D2".
+  - target: VR-004
+    threat: D2
+    relation: related
+    relies_on_text: "no maximum message size in the SDK (RR7)"
+    note: "approved: the frame counter is bounded by the format (2^32 - 1); that is not a memory limit (RR7)"
+    source: "docs/threat-model.md §14"
+  # §14 row 5 (Frame construction / body serialization), "T2, T3"; D2 is related (note under the table).
+  - target: VR-005
+    threat: T2
+    relation: mitigates
+    relies_on_text: "aws-lc-rs AES-GCM tag check; the frame's sequence number and marker are passed to body_aad (code reading); with VR-004's sequence check"
+    source: "docs/threat-model.md §14"
+  - target: VR-005
+    threat: T3
+    relation: mitigates
+    relies_on_text: "aws-lc-rs AES-GCM tag check; the header's message ID is passed to body_aad (code reading); message IDs are random (trusted)"
+    source: "docs/threat-model.md §14"
   - target: VR-005
     threat: D2
-    relation: mitigates
+    relation: related
     relies_on_text: "aes_encrypt output and the Sink / DigestWriter release"
+    note: "approved, was mitigates: VR-005 proves frame layout and no panic on encrypt; it does not bound frame count or memory (RR7)"
     source: "docs/threat-model.md §14"
-  # §14 row 6 (AES-GCM panic freedom), "D1".
+  # §14 row 6 (AES-GCM panic freedom), "(none; D1 related)".
   - target: VR-006
     threat: D1
-    relation: mitigates
+    relation: related
+    note: "approved, was mitigates: D1 is excessive EDKs forcing many KMS Decrypt calls; VR-006 proves AES-GCM wrapper slice bounds and the length guard, which do not touch the EDK count"
     relies_on_text: "AES key length and IV validity enforced inside aws-lc-rs"
     source: "docs/threat-model.md §14"
-  # §14 row 7 (Key-material zeroization), "I1, I5".
+  # §14 row 7 (Key-material zeroization), "(none; I1, I5 related)" until the zeroization work is redone.
   - target: VR-010
     threat: I1
-    relation: mitigates
+    relation: related
     relies_on_text: "the zeroize derive (trusted); the model covers removed code"
+    note: "approved, was mitigates: related until the zeroization work is redone; the only VR-010 model covers the removed write_volatile loop and proves nothing about the current derive"
     source: "docs/threat-model.md §14"
   - target: VR-010
     threat: I5
-    relation: mitigates
+    relation: related
     relies_on_text: "the zeroize derive (trusted); the model covers removed code"
+    note: "approved, was mitigates: related until the zeroization work is redone; the only VR-010 model covers the removed write_volatile loop and proves nothing about the current derive"
     source: "docs/threat-model.md §14"
   # §14 row 8 (Data-key non-disclosure), "I1, I5, S3".
   - target: VR-011
@@ -876,6 +903,12 @@ target_links:
     note: "VR-011 keeps esdk from leaking the data key; it cannot protect against a malicious keyring (recommendations YAML VR-2026-011)."
     source: "docs/threat-model.md §14"
   # §14 verification-status bullets.
+  - target: VR-007
+    threat: D1
+    relation: mitigates
+    relies_on_text: "order before KMS calls not proven (caller side); only rejects zero when no maximum is configured (the default)"
+    note: "approved: the 'before any KMS call' ordering is code reading, not proven; the count decision itself is proven (check shared with VR-003, §14 row 3)"
+    source: "docs/threat-model.md §14 verification status"
   - target: VR-015
     threat: R3
     relation: mitigates
@@ -888,13 +921,15 @@ target_links:
     source: "docs/threat-model.md §14 verification status"
   - target: VR-019
     threat: R3
-    relation: mitigates
+    relation: related
     relies_on_text: "one direction only (finding VR-019 F1); the reverse direction rests on MPL checks"
+    note: "approved, was mitigates: R3 is a decrypt-side threat mitigated by VR-015; VR-019 is the encrypt counterpart and does not change what a decryptor releases or when"
     source: "docs/threat-model.md §14 verification status"
   - target: VR-019
     threat: R1
-    relation: mitigates
+    relation: limits
     relies_on_text: "one direction only (finding VR-019 F1); the reverse direction rests on MPL checks"
+    note: "approved, was mitigates: for a signing suite esdk signs only with the materials' key and fails without one (one direction, late, VR-019 F1); R1's 'suite without ECDSA' case is by design, so VR-019 narrows R1 but does not stop it"
     source: "docs/threat-model.md §14 verification status"
   - target: VR-020
     threat: T1
