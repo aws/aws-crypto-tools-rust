@@ -968,6 +968,12 @@ target_links:
     relies_on_text: "aws-lc-rs ECDSA verification; callers pass the real valid value, suite flag and key-present flag; read_footer fails on a missing or short footer (code reading); the suite ID is under the header tag (VR-002), so a switch to an unsigned suite fails there"
     note: "approved: for a signed suite the presence gate (VR-015 (b)) requires a verification key and step 5 must verify the footer; a removed, truncated or replaced footer makes decrypt fail before the final plaintext is released; regular frames streamed earlier are AES-GCM authenticated"
     source: "docs/threat-model.md §14 verification status"
+  - target: VR-015
+    threat: S2
+    relation: limits
+    relies_on_text: "aws-lc-rs ECDSA verification; callers pass the real valid value, suite flag and key-present flag; the keyring binds the encryption context (and so the aws-crypto-public-key verification key) to the EDK (MPL/KMS, trusted)"
+    note: "approved (limits, recommended): a TB4 attacker without key material is stopped by the AES-GCM tags, with the header tag ordered by VR-002; VR-015 covers only a data-key holder forging under a signed suite, whose forged footer fails before the final plaintext is released; the decryptor cannot require signed suites under the default policy, and unsigned suites can be forged by anyone with the data key"
+    source: "docs/threat-model.md §10.1 S2; §14 verification status"
   - target: VR-017
     threat: AT1
     relation: mitigates

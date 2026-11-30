@@ -1117,6 +1117,7 @@ recommendation:
   threat_references:
     - { id: R3, category: Repudiation, description: "Streaming plaintext consumed before signature verified" }
     - { id: T7, category: Tampering, description: "Footer signature removal: a signed suite needs a key and a verified footer before the final plaintext is released (VR-015 (b))" }
+    - { id: S2, category: Spoofing, description: "limits: for a signed suite, a forgery by a data-key holder fails the footer signature before the final plaintext is released; nothing for unsigned suites, which the decryptor cannot refuse; a no-key attacker is stopped by the AES-GCM tags (VR-002 orders the header tag)" }
   coverage_gap: 0.3
   quick_win: false
   dependencies: [ "VR-001 (b) / VR-002 tokens in esdk/src/decrypt_gate.rs" ]
