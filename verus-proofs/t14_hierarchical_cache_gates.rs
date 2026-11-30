@@ -36,7 +36,7 @@
 //        Usage counters, and the quality of the entropy source.
 //        SHA-384 beyond A_DIGEST_CR, and which BranchKey entry a keyring gets (T13).
 //        The builder checks on the TTL: a zero TTL is rejected (:547-551), and with a storm-tracking
-//        cache a grace period that is not below the TTL is rejected (:583-592). The model takes the
+//        cache a grace period that is not below the TTL is rejected (:584-593). The model takes the
 //        TTL as an input and does not model what `build()` accepts.
 //        Every early `Err` return at the two call sites: the cache read
 //        `get_cache_entry(..).send().await.map_err(..)?` (:673-681, :916-924), the key store
@@ -168,7 +168,7 @@
 // =============================================================================
 //   mpl/src/aws_kms/hierarchical_keyring.rs
 //     :547-551   build: a zero TTL is rejected
-//     :583-592   build: with a storm-tracking cache, a grace period >= ttl is rejected
+//     :584-593   build: with a storm-tracking cache, a grace period >= ttl is rejected
 //     :595-598   partition id: caller string `.into_bytes()`, else `generate_partition_id()?`
 //     :626-639   generate_partition_id: 16 bytes from `generate_random_bytes`, then
 //                `uuid::Builder::from_random_bytes(bytes).into_uuid().as_bytes().to_vec()`
@@ -351,7 +351,7 @@
 //    concrete case: clock 1_700_000_000 s, creation 1_700_003_600 s (one hour later), TTL 1 s,
 //    accepted; the same with TTL 1 ns. The builder accepts 1 ns for a cache without a grace period
 //    (test :225-239 builds keyrings with a `LocalCmc` and TTLs down to 1 ns). A zero TTL is
-//    rejected (:547), and so is a grace period >= ttl (:583-592). The obligation claims
+//    rejected (:547), and so is a grace period >= ttl (:584-593). The obligation claims
 //    `within_limits ==> tn(creation) <= tn(now)`. It fails on exactly that example.
 //    What F1 is not. It is not a violation of a spec sentence (section 3) and it is not shown to be
 //    exploitable here.
