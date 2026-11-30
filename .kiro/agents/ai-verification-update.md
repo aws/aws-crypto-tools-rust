@@ -111,9 +111,17 @@ are the recurring drift sources (examples for this library: profile appendix
    capability-driven lens (see `verus-capabilities.md`).
 8. **Dashboard sources drifted.** Run the dashboard generator with
    `--no-verify` (the script is profile `artifacts.dashboard.generator`; setup
-   and the check list are in the README in its folder). Report every check in
-   `checks[]` of the JSON it writes whose result is not `ok`, by check id, in
-   `verification-drift.md`. A `fail` makes the generator exit non-zero.
+   and the check list are in the README in its folder), and pass
+   `--out-json` and `--out-html` paths inside profile `artifacts.task_notes_dir`
+   (for example `dashboard-drift.json` and `dashboard-drift.html` there). A
+   `--no-verify` build has no counts, so it must never replace the committed
+   files in profile `artifacts.dashboard.output_json` / `output_html`; the
+   generator refuses to write those paths with `--no-verify`. Only the full
+   run in Step 3 (live counts) updates the committed files. Report every check
+   in `checks[]` of the JSON it writes whose result is not `ok`, by check id,
+   in `verification-drift.md`. A `fail` makes the generator exit non-zero
+   without writing any output; then report the `FAIL` and `WARN` lines it
+   prints instead.
 
 A change that touches none of these (comments, formatting, unrelated features)
 is recorded as "no verification impact" so the report accounts for the whole

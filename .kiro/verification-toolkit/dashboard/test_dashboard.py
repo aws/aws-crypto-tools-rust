@@ -4,6 +4,8 @@ Run from the repo root:
   .kiro/verification-toolkit/dashboard/.venv/bin/python -m unittest discover \
       -s .kiro/verification-toolkit/dashboard -p 'test_*.py' -v
 """
+import contextlib
+import io
 import os
 import re
 import sys
@@ -13,6 +15,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import dash_checks  # noqa: E402
 import dash_counts  # noqa: E402
 import dash_oracle  # noqa: E402
 import dash_sources as ds  # noqa: E402
@@ -442,12 +445,160 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(comp["lib-a::gate"]["gates"], ["Tok", "Missing"])
 
 
+def clean_files():
+    """The fixture without the structured sources and the failing entries: no `fail` check."""
+    files = {k: v for k, v in FILES.items()
+             if k not in ("reg.yaml", "comp.yaml", "desc.yaml") and not k.startswith("diagrams/")}
+    files["profile.yaml"] = re.sub(r"^.*ghost.*\n", "", files["profile.yaml"], flags=re.M).replace(
+        "tokens: [Tok, Missing]", "tokens: [Tok]")
+    return files
+
+
+def run_main(args):
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+        code = gen_dashboard.main(args)
+    return code, err.getvalue()
+
+
+class MainWriteTest(unittest.TestCase):
+    """main(): what is written for a `fail` check and for --no-verify."""
+
+    def test_fail_check_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            write_fixture(d, FILES)
+            out = [os.path.join(d, "notes", "s.json"), os.path.join(d, "notes", "p.html")]
+            code, err = run_main(["--repo", d, "--profile", "profile.yaml", "--no-verify",
+                                  "--out-json", out[0], "--out-html", out[1]])
+            self.assertEqual(code, 1)
+            self.assertIn("nothing written", err)
+            self.assertFalse(any(os.path.exists(p) for p in out))
+
+    def test_no_verify_refuses_profile_outputs(self):
+        with tempfile.TemporaryDirectory() as d:
+            write_fixture(d, clean_files())
+            committed = [os.path.join(d, "out", "status.json"), os.path.join(d, "out", "page.html")]
+            code, err = run_main(["--repo", d, "--profile", "profile.yaml", "--no-verify"])
+            self.assertEqual(code, 2)
+            self.assertIn("--write-default-outputs", err)
+            self.assertFalse(any(os.path.exists(p) for p in committed))
+            # Naming a profile output path explicitly is refused too.
+            code, _ = run_main(["--repo", d, "--profile", "profile.yaml", "--no-verify",
+                                "--out-json", "out/status.json", "--out-html", "notes/p.html"])
+            self.assertEqual(code, 2)
+            self.assertFalse(os.path.exists(os.path.join(d, "notes", "p.html")))
+
+    def test_no_verify_writes_elsewhere_or_when_allowed(self):
+        with tempfile.TemporaryDirectory() as d:
+            write_fixture(d, clean_files())
+            code, _ = run_main(["--repo", d, "--profile", "profile.yaml", "--no-verify",
+                                "--out-json", "notes/s.json", "--out-html", "notes/p.html"])
+            self.assertEqual(code, 0)
+            self.assertTrue(os.path.exists(os.path.join(d, "notes", "s.json")))
+            self.assertFalse(os.path.exists(os.path.join(d, "out", "status.json")))
+            code, _ = run_main(["--repo", d, "--profile", "profile.yaml", "--no-verify",
+                                "--write-default-outputs"])
+            self.assertEqual(code, 0)
+            self.assertTrue(os.path.exists(os.path.join(d, "out", "status.json")))
+
+
+class OracleKeywordTest(unittest.TestCase):
+    """levels-vs-oracle wording: real rows from the ESDK status oracle (VR-009, VR-011)."""
+    VR009 = ("**both halves in-crate**. esdk half ... | **prim half trust boundary**: the aws-lc-rs "
+             "HKDF crypto and the extract/expand/fill results")
+    VR011 = ("**confinement** to `esdk/src/secret.rs`, compiler- and clippy-checked (not Verus); "
+             "**Verus**: the secret types' accessors and the commitment-value declassification | "
+             "not Verus-proven overall")
+
+    def mismatches(self, level, row_text):
+        prof = {"targets": [{"id": "XT-001", "parts": [{"part": "p", "level": level, "where": ""}]}]}
+        rows = {"XT-001": {"title_text": "", "status_text": row_text, "residual_text": ""}}
+        return dash_oracle.build_targets(prof, {}, rows, [], "src")[1]
+
+    def test_trust_boundary_supports_trusted(self):
+        self.assertTrue(dash_oracle.level_supported("trusted", self.VR009))
+        self.assertEqual(self.mismatches("trusted", self.VR009), [])
+
+    def test_bold_verus_label_supports_in_crate(self):
+        self.assertTrue(dash_oracle.level_supported("verus_in_crate", self.VR011))
+        self.assertEqual(self.mismatches("verus_in_crate", self.VR011), [])
+
+    def test_real_level_mismatch_still_warns(self):
+        # "not Verus" / "not Verus-proven" alone must not count as a Verus claim.
+        row = "compiler- and clippy-checked (not Verus) | not Verus-proven overall"
+        self.assertFalse(dash_oracle.level_supported("verus_in_crate", row))
+        self.assertEqual(self.mismatches("verus_in_crate", row),
+                         ["XT-001: part (-) level verus_in_crate has no matching keyword in the oracle row"])
+        self.assertTrue(self.mismatches("model_only", self.VR011))
+
+
+class RelationChecksTest(unittest.TestCase):
+    """tag-vs-target and threat-links-agree look at claim links only."""
+
+    def ctx(self, relation):
+        links = [{"target": "XT-001", "threat": "S1", "relation": relation}]
+        return {
+            "register": {"threats": [{"id": "S1", "components": ["lib-a::other"]}]},
+            "reg": {"reg_links": links},
+            "targets": [{"id": "XT-001", "threats": [],
+                         "parts": [{"label": "a", "components": ["lib-a::gate"]}]}],
+            "nodes": {"lib-a::gate": {"kind": "module"}},
+            "recs": {"XT-001": {"yaml_id": "XT-2026-001"}},
+            "threat_doc": "docs/tm.md",
+        }
+
+    def test_tag_vs_target_skips_non_mitigates(self):
+        self.assertEqual(dash_checks.check_tag_vs_target(self.ctx("related"))["status"], "ok")
+        self.assertEqual(dash_checks.check_tag_vs_target(self.ctx("limits"))["status"], "ok")
+        warn = dash_checks.check_tag_vs_target(self.ctx("mitigates"))
+        self.assertEqual(warn["status"], "warn")
+        self.assertIn("S1 -> XT-001 (a): part lives in lib-a::gate", warn["detail"][0])
+
+    def test_threat_links_agree_skips_related(self):
+        self.assertEqual(dash_checks.check_threat_links_agree(self.ctx("related"))["status"], "ok")
+        warn = dash_checks.check_threat_links_agree(self.ctx("mitigates"))
+        self.assertEqual(warn["status"], "warn")
+        self.assertIn("XT-001: register lists S1", warn["detail"][0])
+
+
+class DirectDepsTest(unittest.TestCase):
+    """direct-deps compares the code with the boundary text, not with direct_uses."""
+    FILES = {
+        "a/Cargo.toml": '[package]\nname = "lib-a"\n[dependencies]\ndep-c = "1"\n',
+        "a/src/lib.rs": "mod h;\nmod q;\n",
+        "a/src/h.rs": "use dep_c::constant_time;\n",
+        "a/src/q.rs": "// dep-c with a hyphen is not a use\n",
+        "b/Cargo.toml": '[package]\nname = "ext-b"\n[dependencies]\ndep-c = "1"\n',
+        "b/src/lib.rs": "use dep_c::x;\n",
+    }
+
+    def check(self, what):
+        prof = {"crates": [{"name": "lib-a", "path": "a/"}, {"name": "ext-b", "path": "b/"}],
+                "trust_boundaries": [{"id": "TB-x", "what": what}]}
+        with tempfile.TemporaryDirectory() as d:
+            write_fixture(d, self.FILES)
+            return dash_checks.check_direct_deps({"profile": prof, "reader": ds.Reader(d),
+                                                  "direct_uses": [{"from": "lib-a", "to": "dep-c"}]})
+
+    def test_listed_direct_use_passes(self):
+        c = self.check("dep-c safe API, reached through b, and directly from a/src/h.rs")
+        self.assertEqual(c, {"id": "direct-deps", "status": "ok", "detail": []})
+
+    def test_only_through_warns_despite_direct_uses_entry(self):
+        c = self.check("dep-c safe API, reached only through b")
+        self.assertEqual(c["status"], "warn")
+        self.assertEqual(len(c["detail"]), 1)
+        self.assertIn("a/src/h.rs names dep_c", c["detail"][0])
+
+    def test_listed_file_without_use_warns(self):
+        c = self.check("dep-c safe API, reached through b, and directly from a/src/h.rs and a/src/q.rs")
+        self.assertEqual(c["status"], "warn")
+        self.assertIn("lists a/src/q.rs as a direct use of dep-c; a/src/q.rs does not name dep_c",
+                      c["detail"][0])
+
+
 class MissingSourcesTest(unittest.TestCase):
     def test_missing_sources_warn_not_fail(self):
-        files = {k: v for k, v in FILES.items()
-                 if k not in ("reg.yaml", "comp.yaml", "desc.yaml") and not k.startswith("diagrams/")}
-        files["profile.yaml"] = re.sub(r"^.*ghost.*\n", "", files["profile.yaml"], flags=re.M).replace(
-            "tokens: [Tok, Missing]", "tokens: [Tok]")
+        files = clean_files()
         with tempfile.TemporaryDirectory() as d:
             write_fixture(d, files)
             status, _, _ = gen_dashboard.build(d, "profile.yaml", True, log=lambda *_: None)

@@ -239,7 +239,9 @@ where_aliases:
   - {match: "verification/zeroize_proofs.rs", component: "aws-esdk::secret"}
   - {match: "esdk/clippy.toml", component: aws-esdk}
 
-# Direct uses that a profile trust boundary does not describe.
+# Direct uses of a dependency that bypass the usual crate (shown on the
+# Components tab). The profile trust-boundary text must name the same files;
+# the direct-deps check compares that text with the code, not with this list.
 direct_uses:
   - from: aws-esdk::message::header
     to: aws-lc-rs

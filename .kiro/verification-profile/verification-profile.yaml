@@ -276,12 +276,12 @@ components:
 trust_boundaries:
   - # Boundary id; read by: threat-model, spec-analyzer, ffi, capabilities
     id: "TB-aws-lc-rs"
-    # What is trusted at this boundary; read by: threat-model, spec-analyzer, ffi, capabilities
-    what: "aws-lc-rs safe API, reached only through prim"
+    # What is trusted at this boundary (for a dependency: "<crate> ..., reached through <crate>", naming every file that uses it directly; the dashboard direct-deps check compares this with the code); read by: threat-model, spec-analyzer, ffi, capabilities, dashboard
+    what: "aws-lc-rs safe API, reached through prim, and directly from esdk/src/message/header.rs for the constant-time commitment compare (aws_lc_rs::constant_time::verify_slices_are_equal)"
     # Where the boundary is in the code; read by: threat-model, ffi, capabilities
-    where: "prim/src/ (trusted specs in prim/src/aws_lc_specs.rs and prim/src/ecdsa.rs)"
+    where: "prim/src/ (trusted specs in prim/src/aws_lc_specs.rs and prim/src/ecdsa.rs); esdk/src/message/header.rs (the commitment compare)"
     # What the library trusts it for; read by: threat-model, ffi, capabilities
-    trusted_for: "the crypto; output lengths and no-panic as written in the TCB rows; AES key length and IV validity enforced inside aws-lc-rs"
+    trusted_for: "the crypto; output lengths and no-panic as written in the TCB rows; AES key length and IV validity enforced inside aws-lc-rs; the constant-time behaviour of verify_slices_are_equal in the commitment compare (trusted, not Verus-proven)"
     # Honesty-ladder level of facts that rest on this boundary; read by: threat-model, capabilities, ffi
     ladder_level: "trusted (TCB rows); A20 is assumed_labeled (A-OPEN)"
   - id: "TB-mpl"

@@ -162,7 +162,7 @@ components:
 trust_boundaries:
   - # Boundary id; read by: threat-model, spec-analyzer, ffi, capabilities
     id: ""
-    # What is trusted at this boundary; read by: threat-model, spec-analyzer, ffi, capabilities
+    # What is trusted at this boundary (for a dependency: "<crate> ..., reached through <crate>", naming every file that uses it directly; the dashboard direct-deps check compares this with the code); read by: threat-model, spec-analyzer, ffi, capabilities, dashboard
     what: ""
     # Where the boundary is in the code; read by: threat-model, ffi, capabilities
     where: ""

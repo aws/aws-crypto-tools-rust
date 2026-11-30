@@ -34,14 +34,15 @@ From the repository root:
 | Command | What it does |
 |---|---|
 | `.kiro/verification-toolkit/dashboard/.venv/bin/python .kiro/verification-toolkit/dashboard/gen_dashboard.py` | Full run: busts each crate's cache, runs every verify command once, then writes the JSON and the HTML. Takes minutes. |
-| `... gen_dashboard.py --no-verify` | Skips the verify commands. Every count is `available: false` with the reason `skipped (--no-verify)`; no number is shown, old numbers are never reused. |
+| `... gen_dashboard.py --no-verify --out-json <j> --out-html <h>` | Skips the verify commands. Every count is `available: false` with the reason `skipped (--no-verify)`; no number is shown, old numbers are never reused. Such a build must not replace the committed outputs, so with `--no-verify` the generator refuses (exit 2, nothing written) to write the profile's `output_json` / `output_html` unless `--write-default-outputs` is given; pass paths elsewhere, for example into profile `artifacts.task_notes_dir`. |
 | `... gen_dashboard.py --profile <path>` | Uses another profile (relative to the repo). Default `.kiro/verification-profile/verification-profile.yaml`. |
 | `... gen_dashboard.py --repo <dir>` | Uses another repository root. Default: the git toplevel of the current directory. |
 | `--out-json`, `--out-html` | Override the output paths from the profile. |
 
-Exit status: `0` written (warn checks allowed); `1` a `fail` check (both files still written);
-`2` a hard failure with nothing written (a missing count line or non-zero errors in a verify
-run, a vendored Mermaid checksum mismatch, or the offline guard below).
+Exit status: `0` written (warn checks allowed); `1` a `fail` check (nothing written; the
+`FAIL` and `WARN` lines are printed); `2` a hard failure with nothing written (a missing count
+line or non-zero errors in a verify run, a vendored Mermaid checksum mismatch, the offline guard
+below, or `--no-verify` aimed at the profile's output paths without `--write-default-outputs`).
 
 Unit tests (temp files only, never run the verify commands):
 
@@ -118,26 +119,26 @@ contains `http://`, `https://`, `<script src`, `<link`, `@import`, `fetch(`, `XM
 
 ## Drift checks
 
-Each check writes `{id, status, detail[]}` to `checks[]`. A `fail` exits 1; a `warn` shows in the
-warning bar.
+Each check writes `{id, status, detail[]}` to `checks[]`. A `fail` stops the run: nothing is
+written and the generator exits 1. A `warn` shows in the warning bar.
 
 | Id | Compares | Result on mismatch |
 |---|---|---|
 | `sources-present` | the four structured sources exist and parse | warn |
 | `ids-markdown-register` | id column of the threat model doc's tables (assets, boundaries, STRIDE, residual risks, attack-tree headings) vs the register ids | warn |
 | `register-baseline` | register `baseline` vs the last baseline sha on the threat model doc's baseline line | warn |
-| `threat-links-agree` | per target: register-linked threat ids vs the recommendations YAML `threat_references` | warn |
+| `threat-links-agree` | per target: threat ids of the register's `mitigates` and `limits` links vs the recommendations YAML `threat_references` (a `related` link is context, not a claim, and is not compared) | warn |
 | `link-targets-exist` | every linked target is in profile `targets[]` | fail |
 | `components-exist` | every component path in the profile and the components source exists | fail |
 | `modules-covered` | every `mod` in the module files is a component or in `no_spec` | warn |
 | `tags-known` | every register component tag is a known component, and none is a module of an external crate | fail |
 | `target-components` | every target part's `where` maps to a component | warn |
-| `tag-vs-target` | a threat linked to a target part that lives in a component the threat is not tagged with | warn |
+| `tag-vs-target` | a threat linked by a `mitigates` link to a target part that lives in a component the threat is not tagged with (`limits` and `related` links are skipped) | warn |
 | `diagram-nodes` | every crate, profile component and boundary is in the architecture diagram; every profile gate token is in a dataflow diagram; no node names an unknown id | warn for missing, fail for unknown |
 | `gate-tokens-in-code` | each gate token in a dataflow diagram has a `struct <Token>` in its module | fail |
-| `levels-vs-oracle` | each part level vs the keywords of its status-oracle row; targets missing on either side | warn |
+| `levels-vs-oracle` | each part level vs the keywords of its status-oracle row (`in-crate` or the bold label `**Verus**:` for levels 1-2, `trusted` or `trust boundary` for level 7, and so on; see `KEYWORD_LEVELS` in `dash_oracle.py`); targets missing on either side | warn |
 | `yaml-status-drift` | targets whose YAML `status` disagrees with their parts | warn |
-| `direct-deps` | a crate's `[dependencies]` naming a crate a boundary says is reached only through another crate, unless the components source records the direct use | warn |
+| `direct-deps` | for a boundary whose `what` reads "<dep> ..., reached (only) through <crate>": the `.rs` files under each other crate's `src/` that name the dependency (`<dep>` with `-` as `_`) vs the `.rs` files the boundary text names; also a `[dependencies]` entry with no use and no listed file. The components source's `direct_uses` is not consulted | warn |
 
 ## Honesty rules
 
@@ -183,6 +184,7 @@ and `diagrams/` (architecture, `esdk-modules`, `prim-modules`, `dataflow-decrypt
 `esdk/src/message/body/mod.rs` and `prim/src/lib.rs`, and writes
 `docs/verification-status.json` and `docs/verification-dashboard.html`. The module diagrams are
 keyed `modules_aws-esdk` and `modules_aws-mpl-primitives`. The MPL crate (`verus_enabled` false)
-is one external node and is never expanded. At this toolkit version the `threat-links-agree`
-check warns on VR-001 (register E1, E3, T8; recommendations YAML E3, T8), which the page shows
-as drift and does not fix.
+is one external node and is never expanded. `TB-aws-lc-rs` names `esdk/src/message/header.rs`
+as the one direct use of aws-lc-rs outside prim, so `direct-deps` passes. The register keeps
+VR-001 -> E1 as a `related` link (`docs/threat-model.md` §14 lists E3, T8 and notes E1 as related),
+so `threat-links-agree` no longer warns on VR-001.

@@ -1,11 +1,13 @@
 """Drift checks (design section 6.4). Each check returns
-{id, status: ok|warn|fail, detail[]}. A `fail` makes the generator exit 1
-after writing its output; a `warn` is shown in the page's warning bar.
+{id, status: ok|warn|fail, detail[]}. A `fail` stops the run: the generator
+writes nothing and exits 1. A `warn` is shown in the page's warning bar.
 """
+import os
 import re
 import tomllib
 
-from dash_sources import as_list, entries_with_ids, node_id, norm_path, related
+from dash_sources import (as_list, entries_with_ids, is_claim_link, link_relation, node_id,
+                          norm_path, related)
 
 MD_ID_RE = re.compile(r"^(A\d+|TB\d+|[STRIDE]\d+|RR\d+)$")
 ATTACK_TREE_RE = re.compile(r"^###\s+Attack Tree\s+(\d+)\b")
@@ -139,7 +141,8 @@ def check_threat_links_agree(ctx):
     cid = "threat-links-agree"
     if ctx["register"] is None:
         return skipped(cid, "threat register missing")
-    reg_links = ctx["reg"]["reg_links"]
+    # `related` links are context, not a claim, so they are not compared.
+    reg_links = [l for l in ctx["reg"]["reg_links"] if is_claim_link(l)]
     detail = []
     for t in ctx["targets"]:
         tid = t["id"]
@@ -246,6 +249,8 @@ def check_tag_vs_target(ctx):
     targets = {t["id"]: t for t in ctx["targets"]}
     detail = []
     for l in ctx["reg"]["reg_links"]:
+        if link_relation(l) != "mitigates":
+            continue
         th, tid = str(l.get("threat")), l.get("target")
         tags = items.get(th)
         if tags is None or tid not in targets:
@@ -361,34 +366,61 @@ def check_direct_deps(ctx):
     crates = profile.get("crates") or []
     rules = []
     for tb in profile.get("trust_boundaries") or []:
-        m = re.match(r"^\s*([\w-]+)\b.*?reached only through\s+([\w/.-]+)", tb.get("what") or "")
+        what = tb.get("what") or ""
+        m = re.match(r"^\s*([\w-]+)\b.*?reached (?:only )?through\s+([\w/.-]+)", what)
         if not m:
             continue
-        via = m.group(2).rstrip("/.")
+        via = m.group(2).rstrip("/.,")
         via_crate = next((c.get("name") for c in crates
                           if c.get("name") == via or norm_path(c.get("path")).rstrip("/") == via), via)
-        rules.append((tb.get("id"), m.group(1), via_crate, m.group(0).strip()))
-    uses = ctx["direct_uses"]
+        # Files the boundary text names as direct users of the dependency.
+        listed = {norm_path(f) for f in re.findall(r"[\w./-]+\.rs\b", what)}
+        rules.append((tb.get("id"), m.group(1), via_crate, listed))
     detail = []
     for c in crates:
-        rel = norm_path(c.get("path")).rstrip("/") + "/Cargo.toml"
+        root = norm_path(c.get("path")).rstrip("/")
+        rel = root + "/Cargo.toml"
         if not reader.exists(rel):
             continue
         try:
             deps = (tomllib.loads(reader.read_text(rel, "code")).get("dependencies") or {})
         except tomllib.TOMLDecodeError:
             continue
-        for tbid, dep, via, text in rules:
+        for tbid, dep, via, listed in rules:
             if c.get("name") == via or dep not in deps:
                 continue
-            rec = [u for u in uses if str(u.get("to")) == dep and
-                   (str(u.get("from")) == c.get("name") or str(u.get("from")).startswith(c.get("name") + "::"))]
-            if rec:
-                continue
-            detail.append(f"{c.get('name')}: {rel} [dependencies] names {dep}; profile trust_boundaries "
-                          f"{tbid} says {dep} is {text[len(dep):].strip()!r}; no direct use recorded "
-                          f"in components.yaml direct_uses")
+            ident = dep.replace("-", "_")
+            used = set(files_naming(reader, root + "/src", ident))
+            mine = {f for f in listed if f.startswith(root + "/")}
+            where = f"profile trust_boundaries {tbid}"
+            for f in sorted(used - mine):
+                detail.append(f"{c.get('name')}: {f} names {ident}; {where} says {dep} is reached "
+                              f"through {via} and does not list {f} as a direct use")
+            for f in sorted(mine - used):
+                detail.append(f"{c.get('name')}: {where} lists {f} as a direct use of {dep}; "
+                              f"{f} does not name {ident}")
+            if not used and not mine:
+                detail.append(f"{c.get('name')}: {rel} [dependencies] names {dep}; {where} says {dep} "
+                              f"is reached through {via}; no file in {root}/src names {ident}")
     return warn_if(cid, detail)
+
+
+def files_naming(reader, src_dir, ident):
+    """Repo-relative .rs files under src_dir that name the Rust crate `ident`."""
+    rx = re.compile(rf"(?<![\w]){re.escape(ident)}(?![\w])")
+    base = reader.abspath(src_dir)
+    out = []
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames.sort()
+        for name in sorted(filenames):
+            if not name.endswith(".rs"):
+                continue
+            rel = os.path.relpath(os.path.join(dirpath, name), reader.repo).replace(os.sep, "/")
+            with open(os.path.join(dirpath, name), encoding="utf-8", errors="replace") as f:
+                if rx.search(f.read()):
+                    reader.read_text(rel, "code")
+                    out.append(rel)
+    return out
 
 
 def check_sources_present(ctx):

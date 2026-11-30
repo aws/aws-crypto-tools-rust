@@ -24,10 +24,14 @@ VERUS_LEVELS = {"verus_in_crate", "verus_gate_compiler_order"}
 
 # Oracle keyword groups (case-insensitive) -> the levels each one supports.
 # A level not in any group (tested, not_started) is not cross-checked.
+# "**verus**:" is the oracle's bold label for a Verus-proven list ("**Verus**:
+# the secret types' accessors ..."); a bare "verus" is not a keyword, since rows
+# also say "not Verus-proven". "trust boundary" is how a row names a trusted
+# half ("**prim half trust boundary**: the aws-lc-rs HKDF crypto").
 KEYWORD_LEVELS = [
-    (("in-crate",), {"verus_in_crate", "verus_gate_compiler_order"}),
+    (("in-crate", "**verus**:"), {"verus_in_crate", "verus_gate_compiler_order"}),
     (("model only",), {"model_only"}),
-    (("trusted",), {"trusted"}),
+    (("trusted", "trust boundary"), {"trusted"}),
     (("code reading",), {"code_reading"}),
     (("a-open", "assumed"), {"assumed_labeled"}),
     (("deferred",), {"deferred"}),

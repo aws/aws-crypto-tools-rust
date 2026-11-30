@@ -6,13 +6,14 @@ commands for live counts, runs the drift checks, and writes the status JSON
 (schema v2) and the HTML page. Every library fact comes from the profile or
 the files it names. YAML is loaded with yaml.safe_load only.
 
-Exit status: 0 ok (warn checks allowed), 1 a `fail` check (output still
-written), 2 a hard failure, nothing written: a count failure (missing result
-line or non-zero errors), a vendored Mermaid checksum mismatch, or the
-renderer's offline guard.
+Exit status: 0 ok (warn checks allowed), 1 a `fail` check (nothing written),
+2 a hard failure, nothing written: a count failure (missing result line or
+non-zero errors), a vendored Mermaid checksum mismatch, the renderer's
+offline guard, or --no-verify aimed at the profile's output paths without
+--write-default-outputs.
 
 Run with the venv next to this file:
-  .venv/bin/python gen_dashboard.py [--no-verify] [--repo R] [--profile P]
+  .venv/bin/python gen_dashboard.py [--no-verify --out-json J --out-html H] [--repo R] [--profile P]
 """
 import argparse
 import datetime
@@ -218,6 +219,8 @@ def main(argv=None):
                     help="skip the verify commands; counts are marked unavailable")
     ap.add_argument("--out-json", help="output JSON path (default: profile artifacts.dashboard.output_json)")
     ap.add_argument("--out-html", help="output HTML path (default: profile artifacts.dashboard.output_html)")
+    ap.add_argument("--write-default-outputs", action="store_true",
+                    help="with --no-verify, allow writing the profile's output paths (a build with no counts)")
     args = ap.parse_args(argv)
 
     repo = args.repo or git(os.getcwd(), "rev-parse", "--show-toplevel")
@@ -236,6 +239,24 @@ def main(argv=None):
     if not out_json or not out_html:
         print("error: no output paths (profile artifacts.dashboard.output_json/output_html)", file=sys.stderr)
         return 2
+
+    def resolve(rel):
+        return os.path.normpath(rel if os.path.isabs(rel) else os.path.join(repo, rel))
+
+    committed = {resolve(p) for p in (dash.get("output_json"), dash.get("output_html")) if p}
+    if args.no_verify and not args.write_default_outputs and \
+            committed & {resolve(out_json), resolve(out_html)}:
+        print("error: --no-verify has no counts and would overwrite the profile's output files "
+              "(artifacts.dashboard.output_json/output_html); pass --out-json/--out-html "
+              "elsewhere (for example into artifacts.task_notes_dir), or --write-default-outputs; "
+              "nothing written", file=sys.stderr)
+        return 2
+
+    print_summary(status)
+    fails = [c for c in status["checks"] if c["status"] == "fail"]
+    if fails:
+        print(f"error: {len(fails)} check(s) failed, nothing written", file=sys.stderr)
+        return 1
     try:
         page = dash_render.render_html(status)
     except dash_render.RenderError as e:
@@ -248,20 +269,21 @@ def main(argv=None):
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
         print("wrote", rel)
+    return 0
 
+
+def print_summary(status):
     for c in status["counts"]:
         val = (f"{c['verified']}/{c['errors']}" if c.get("available", True) else f"unavailable ({c['reason']})")
         print(f"count {c['crate']} [{c['feature_args'] or 'default'}]: {val}")
     m = status["models"]
     print("models:", f"{m['verified']}/{m['errors']} over {m['files']} files" if m.get("available", True)
           else f"unavailable ({m['reason']})")
-    fails = [c for c in status["checks"] if c["status"] == "fail"]
     for c in status["checks"]:
         print(f"check {c['id']}: {c['status']}" + (f" ({len(c['detail'])} detail)" if c["detail"] else ""))
-        if c["status"] == "fail":
+        if c["status"] != "ok":
             for d in c["detail"]:
-                print(f"  FAIL {d}")
-    return 1 if fails else 0
+                print(f"  {c['status'].upper()} {d}")
 
 
 if __name__ == "__main__":

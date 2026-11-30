@@ -559,10 +559,11 @@ aws-lc-rs, `TB-mpl` between esdk and the MPL, `TB-kms` beyond the MPL,
 `TB-stream` at the caller's I/O). Edges are "uses" relations from the
 dependency sections of `esdk/Cargo.toml` and `prim/Cargo.toml` (esdk → prim,
 esdk → mpl, prim → aws-lc-rs, esdk → zeroize). `esdk/Cargo.toml` also lists
-aws-lc-rs directly, while profile `trust_boundaries` `TB-aws-lc-rs` says the
+aws-lc-rs directly, while profile `trust_boundaries` `TB-aws-lc-rs` said the
 safe API is reached only through prim; the diagram draws that esdk edge only if
 the spec-analyzer source names a direct use, and the generator warns when the
-two disagree.
+code and the boundary text disagree. (The dashboard follow-ups corrected the
+boundary text to name the direct use in `esdk/src/message/header.rs`.)
 
 **The Dataflow Diagram.** Two flows, encrypt and decrypt, from the caller's
 input to its output, with each verified gate as a marked node that names its

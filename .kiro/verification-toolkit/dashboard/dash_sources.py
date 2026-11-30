@@ -448,6 +448,20 @@ def level_summary(links, scope, scope_reason):
             "text": " · ".join(LEVELS[x][0].split(" ", 1)[1] if x in LEVELS else str(x) for x in levels)}
 
 
+# Link relations that claim the target acts on the threat; these are compared
+# with the recommendations YAML threat_references. A `related` link is context
+# only (the threat bears on the target but the target does not mitigate it).
+CLAIM_RELATIONS = ("mitigates", "limits")
+
+
+def link_relation(link):
+    return link.get("relation") or "mitigates"
+
+
+def is_claim_link(link):
+    return link_relation(link) in CLAIM_RELATIONS
+
+
 def link_parts(target):
     return [{"label": p["label"], "level": p["level"]} for p in (target or {}).get("parts") or []]
 
@@ -460,7 +474,8 @@ def process_register(reg, profile, targets_by_id, recs, threat_doc):
     reg_links = [dict(l) for l in as_list(reg.get("target_links")) if isinstance(l, dict)]
     reg_sets = {}
     for l in reg_links:
-        reg_sets.setdefault(l.get("target"), set()).add(str(l.get("threat")))
+        if is_claim_link(l):
+            reg_sets.setdefault(l.get("target"), set()).add(str(l.get("threat")))
     tb_levels = {tb.get("id"): tb.get("ladder_level") for tb in profile.get("trust_boundaries") or []}
 
     def target_drift(tid):
