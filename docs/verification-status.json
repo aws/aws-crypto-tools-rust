@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
-  "generated": "2026-11-24T15:33:24",
+  "generated": "2026-11-30T12:25:04",
   "toolkit_version": "1",
   "profile": "ESDK",
-  "repo_sha": "e32105c4",
+  "repo_sha": "ccf6d3d1",
   "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers.",
   "counts": [
     {
@@ -14,7 +14,7 @@
       "cmd": "make -C esdk verus",
       "cache_busted": true,
       "raw_line": "verification results:: 99 verified, 0 errors",
-      "line_index": 6
+      "line_index": 184
     },
     {
       "crate": "aws-esdk",
@@ -24,7 +24,7 @@
       "cmd": "make -C esdk verus",
       "cache_busted": true,
       "raw_line": "verification results:: 99 verified, 0 errors",
-      "line_index": 14
+      "line_index": 212
     },
     {
       "crate": "aws-mpl-primitives",
@@ -34,7 +34,7 @@
       "cmd": "make -C prim verus",
       "cache_busted": true,
       "raw_line": "verification results:: 18 verified, 0 errors",
-      "line_index": 3
+      "line_index": 30
     },
     {
       "crate": "aws-mpl-primitives",
@@ -44,7 +44,7 @@
       "cmd": "make -C prim verus",
       "cache_busted": true,
       "raw_line": "verification results:: 18 verified, 0 errors",
-      "line_index": 8
+      "line_index": 35
     }
   ],
   "models": {
@@ -725,9 +725,7 @@
         "status_text": "**both halves in-crate**. esdk half (`esdk/src/key_derivation.rs`): the V1 identity-KDF key-length check (`identity_kdf_key_len_ok`) and the V2 KDF / message-ID / key-length checks that size the derived encryption key (`check_v2_key_lengths`), total and accept iff the checks pass; `derive_keys` dispatches on the verified `msg_format_version_from_u8`. prim half (`prim/src/hkdf.rs`, T3): the `{16, 24, 32}` key-length decision (`hkdf_key_len_ok`), total and correct against `okm.len()`, and the no-salt slice bound (`salt_size_core` `<= MAX_SALT_SIZE`, `no_salt_slice_core` in bounds)",
         "residual_text": "**prim half trust boundary**: the aws-lc-rs HKDF crypto and the extract/expand/fill results (incl. their `Err`), reached through the adapters outside `verus!`. In esdk, unverified: buffer sizes read directly from MPL getters (V1 output, V2 commit key), the V1 salt table `digest_length`, the `debug_assert!`s"
       },
-      "oracle_mismatch": [
-        "part (c) level trusted has no matching keyword in the oracle row"
-      ],
+      "oracle_mismatch": [],
       "yaml_status": "both_halves_in_crate",
       "drift": false,
       "components": [
@@ -860,9 +858,7 @@
         "status_text": "**confinement** to `esdk/src/secret.rs`, compiler- and clippy-checked (not Verus); **Verus**: the secret types' accessors and the commitment-value declassification",
         "residual_text": "not Verus-proven overall: the encrypt/decrypt flow (plan step 7), the TB-A adapters, aws-lc-rs, keyrings/CMMs and mpl key types are trusted; the PRK hand-off in `key_derivation.rs` is grep-checked only"
       },
-      "oracle_mismatch": [
-        "part (b) level verus_in_crate has no matching keyword in the oracle row"
-      ],
+      "oracle_mismatch": [],
       "yaml_status": "confinement_in_crate",
       "drift": false,
       "components": [
@@ -1627,7 +1623,7 @@
     {
       "path": ".kiro/verification-profile/verification-profile.yaml",
       "role": "profile",
-      "sha256": "0a456f5e9953a3ce8883478fca8166183a0fbb51251a7160674878555985b06d"
+      "sha256": "33f77dd883b539cff5857abd501d048e3016a3a1a2b6c95da5a65833d9dafe57"
     },
     {
       "path": "docs/verification-recommendations.md",
@@ -1642,13 +1638,13 @@
     {
       "path": ".kiro/verification-profile/threat-register.yaml",
       "role": "threat_register",
-      "sha256": "0e5ebf094ce5c7e5c4c2396b6db34950d1c716edf843cffcc212e3a4acf41c03",
+      "sha256": "0ec7aff865d876f576b220976b1eff6c47850020d8556bedf4a1a1999b6b7493",
       "baseline": "9964b20b"
     },
     {
       "path": ".kiro/verification-profile/components.yaml",
       "role": "components",
-      "sha256": "0f2ebd428ac46c1983e2eabe705ecd578ad4e87844074e127e1f34fd785856f0"
+      "sha256": "8fa0419d8fa46ebbf7caab27866cf6292a3cc02299093f691cb65db5e624e9a8"
     },
     {
       "path": ".kiro/verification-profile/target-descriptions.yaml",
@@ -1708,7 +1704,7 @@
     {
       "path": "docs/threat-model.md",
       "role": "threat_model",
-      "sha256": "6af7346bd770584c69b5d55604ba2422e95b59e619eba479c422d7620ff73272"
+      "sha256": "22f771a8178e040e0155ae89852ab8fb8fbf852f86cdcf7f84dafbbf1e38a398"
     },
     {
       "path": "esdk/src/decrypt_gate.rs",
@@ -1734,6 +1730,11 @@
       "path": "esdk/Cargo.toml",
       "role": "code",
       "sha256": "798132042cba18391bb6197b0103dbed41eeaea309f87bab213006ce28c67632"
+    },
+    {
+      "path": "esdk/src/message/header.rs",
+      "role": "code",
+      "sha256": "cd7b4898d9cec95dab42310ef8c7c5f723cabb56918c8a5b32796b004433fa51"
     },
     {
       "path": "prim/Cargo.toml",
@@ -1788,13 +1789,11 @@
       "id": "threat-links-agree",
       "status": "warn",
       "detail": [
-        "VR-001: docs/threat-model.md §14 / register lists E1, E3, T8; the recommendations YAML VR-2026-001 lists E3, T8",
         "VR-003: docs/threat-model.md §14 / register lists D1, D3; the recommendations YAML VR-2026-003 lists D1, D3, T1",
         "VR-004: docs/threat-model.md §14 / register lists T2, T3; the recommendations YAML VR-2026-004 lists D2, T2, T3",
         "VR-005: docs/threat-model.md §14 / register lists D2; the recommendations YAML VR-2026-005 lists D2, T2, T3",
         "VR-007: register lists none; the recommendations YAML VR-2026-007 lists D1",
-        "VR-019: docs/threat-model.md §14 verification status / register lists R1, R3; the recommendations YAML VR-2026-019 lists R3",
-        "VR-020: docs/threat-model.md §14 verification status / register lists T1, T5; the recommendations YAML VR-2026-020 lists none"
+        "VR-019: docs/threat-model.md §14 verification status / register lists R1, R3; the recommendations YAML VR-2026-019 lists R3"
       ]
     },
     {
@@ -1826,8 +1825,6 @@
       "id": "tag-vs-target",
       "status": "warn",
       "detail": [
-        "E1 -> VR-001 (a): part lives in aws-esdk::message::header; E1 is tagged aws-esdk::decrypt, aws-esdk::encrypt, aws-esdk::materials, aws-crypto-mpl",
-        "E1 -> VR-001 (b): part lives in aws-esdk::decrypt_gate; E1 is tagged aws-esdk::decrypt, aws-esdk::encrypt, aws-esdk::materials, aws-crypto-mpl",
         "D1 -> VR-003 (a): part lives in aws-esdk::message::header_types; D1 is tagged aws-esdk::message::header, aws-esdk::message::encrypted_data_keys",
         "D1 -> VR-003 (a): part lives in aws-esdk::message::v1_header_body; D1 is tagged aws-esdk::message::header, aws-esdk::message::encrypted_data_keys",
         "D1 -> VR-003 (a): part lives in aws-esdk::message::serialize_functions; D1 is tagged aws-esdk::message::header, aws-esdk::message::encrypted_data_keys",
@@ -1846,11 +1843,8 @@
     },
     {
       "id": "levels-vs-oracle",
-      "status": "warn",
-      "detail": [
-        "VR-009: part (c) level trusted has no matching keyword in the oracle row",
-        "VR-011: part (b) level verus_in_crate has no matching keyword in the oracle row"
-      ]
+      "status": "ok",
+      "detail": []
     },
     {
       "id": "yaml-status-drift",
@@ -3667,9 +3661,9 @@
     {
       "id": "TB-aws-lc-rs",
       "set": "profile",
-      "what": "aws-lc-rs safe API, reached only through prim",
-      "where": "prim/src/ (trusted specs in prim/src/aws_lc_specs.rs and prim/src/ecdsa.rs)",
-      "trusted_for": "the crypto; output lengths and no-panic as written in the TCB rows; AES key length and IV validity enforced inside aws-lc-rs",
+      "what": "aws-lc-rs safe API, reached through prim, and directly from esdk/src/message/header.rs for the constant-time commitment compare (aws_lc_rs::constant_time::verify_slices_are_equal)",
+      "where": "prim/src/ (trusted specs in prim/src/aws_lc_specs.rs and prim/src/ecdsa.rs); esdk/src/message/header.rs (the commitment compare)",
+      "trusted_for": "the crypto; output lengths and no-panic as written in the TCB rows; AES key length and IV validity enforced inside aws-lc-rs; the constant-time behaviour of verify_slices_are_equal in the commitment compare (trusted, not Verus-proven)",
       "ladder_level": "trusted (TCB rows); A20 is assumed_labeled (A-OPEN)",
       "maps_to": [],
       "components": [
@@ -5102,7 +5096,7 @@
           ],
           "in_register": true,
           "in_recommendations": false,
-          "drift": true,
+          "drift": false,
           "note": "capability-driven, no threat entry; §14 says it bears on T1 and T5",
           "relies_on_text": "trusted row T-cmp; the adapter is code reading",
           "source": "docs/threat-model.md §14 verification status"
@@ -5359,13 +5353,13 @@
           ],
           "in_register": true,
           "in_recommendations": false,
-          "drift": true,
+          "drift": false,
           "note": "capability-driven, no threat entry; §14 says it bears on T1 and T5",
           "relies_on_text": "trusted row T-cmp; the adapter is code reading",
           "source": "docs/threat-model.md §14 verification status"
         }
       ],
-      "link_drift": true,
+      "link_drift": false,
       "level_summary": {
         "levels": [],
         "text": "no verification target"
@@ -5504,13 +5498,13 @@
           ],
           "in_register": true,
           "in_recommendations": true,
-          "drift": true,
+          "drift": false,
           "note": null,
           "relies_on_text": "constant-time compare trusted to aws-lc-rs; callers pass the real comparison result",
           "source": "docs/threat-model.md §14"
         }
       ],
-      "link_drift": true,
+      "link_drift": false,
       "level_summary": {
         "levels": [
           "verus_in_crate",
@@ -6344,13 +6338,13 @@
           ],
           "in_register": true,
           "in_recommendations": false,
-          "drift": true,
-          "note": "listed in docs/threat-model.md §14 as E1/E3; proposal (pending user confirmation): E1 (suite downgrade) is stopped by commitment-policy enforcement, not by VR-001, so the YAML E3, T8 is the correct mitigates list",
+          "drift": false,
+          "note": "proposal confirmed by the user: E1 (suite downgrade) is stopped by the commitment-policy checks (CommitmentPolicy::allows_for_decrypt, not yet proven), not by VR-001; docs/threat-model.md §14 now lists E3, T8 and notes E1 as related",
           "relies_on_text": "commitment-policy enforcement, not the commit-key check",
           "source": "docs/threat-model.md §14"
         }
       ],
-      "link_drift": true,
+      "link_drift": false,
       "level_summary": {
         "levels": [],
         "text": "no verification target"
@@ -6450,13 +6444,13 @@
           ],
           "in_register": true,
           "in_recommendations": true,
-          "drift": true,
+          "drift": false,
           "note": null,
           "relies_on_text": "constant-time compare trusted to aws-lc-rs; callers pass the real comparison result",
           "source": "docs/threat-model.md §14"
         }
       ],
-      "link_drift": true,
+      "link_drift": false,
       "level_summary": {
         "levels": [
           "verus_in_crate",
