@@ -1,11 +1,11 @@
 {
   "generated": {
-    "commit": "7cf05348c9c6e14d9a35e5ef0d69d3a0757f31fb",
-    "commit_short": "7cf0534",
+    "commit": "9ec580a7423605d85c8dc663519c01e4d27fe1dd",
+    "commit_short": "9ec580a",
     "branch": "MPL-Verus",
     "sources_clean": true,
     "dirty_paths": [],
-    "timestamp_utc": "2026-11-24T23:26:11Z",
+    "timestamp_utc": "2026-11-30T20:18:38Z",
     "generator": "dashboard/generate_dashboard.py",
     "schema_version": 1,
     "commit_meaning": "the commit whose docs/ and verus-proofs/ were read; the dashboard files are committed after it"
@@ -16,8 +16,8 @@
   "verus": {
     "version": "0.2026.07.12.0b42f4c",
     "platform": "release, macos_aarch64, 1.96.0-aarch64-apple-darwin",
-    "runs_recorded_at": "2026-11-24T23:25:49Z",
-    "runs_recorded_on_commit": "7cf0534",
+    "runs_recorded_at": "2026-11-30T20:18:18Z",
+    "runs_recorded_on_commit": "9ec580a",
     "command": "~/verus/verus verus-proofs/<file>.rs, run from the repo root"
   },
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
@@ -553,17 +553,20 @@
         "state": "current"
       },
       "card": {
-        "area": "The materials checks in materials_checks.rs and the send() calls on keyrings and on materials managers (CMMs). The checks are check_encryption_transition, check_decryption_transition, check_encryption_materials_complete and check_decryption_materials_complete. The last two are completeness checks: the output must have a plaintext data key, and on encrypt at least one encrypted data key. A keyring adds the data keys. A materials manager asks the keyring for them. send() is the library method that calls a keyring or a materials manager and then runs the check on the result. Materials are the bundle of suite, encryption context and keys that is passed along.",
+        "area": "The materials checks in materials_checks.rs and the send() calls on keyrings and on materials managers (CMMs). The checks are check_encryption_transition, check_decryption_transition, check_encryption_materials_complete and check_decryption_materials_complete. The last two are completeness checks: the output must have a plaintext data key, and on encrypt at least one encrypted data key. A keyring adds the data keys. A materials manager asks the keyring for them. The algorithm suite is the set of algorithms and key sizes chosen for a message. send() is the library method that calls a keyring or a materials manager and then runs the check on the result. Materials are the bundle of suite, encryption context and keys that is passed along.",
         "risk": "A keyring, including one that a user wrote, could change the algorithm suite or the encryption context while it adds keys, and nobody would notice. The targets doc cites no threat for this target.",
         "checks_label": "What the proof checks",
-        "checks": "This is partly a consistency check against the target text. Eight of the nine encryption rules and all eight decryption rules are plain field comparisons. The model copies them from the code. The proof restates them in the words of the target. Verus checks that the two wordings agree. It does not check that the code does what the model says. The parts that are more than that follow. The transition checks compare the materials before and after a keyring call. They accept a pair only if the suite, the encryption context, the required keys and the signing key (on encrypt) or the verification key (on decrypt) are unchanged. The required keys are the encryption context keys that the caller must supply again on decrypt. They also require that the plaintext data key (PDK, the unencrypted key that protects the message) is only added. The encrypted data keys (EDKs, the locked copies of that key) may only be added. Repeats count: a key listed twice before must be listed twice after. Order does not matter. An accepted pair differs only in the PDK and the EDK list on encrypt, and only in the PDK on decrypt. This covers all 7 fields of the encryption materials and all 6 of the decryption materials. This holds under two assumptions that a person checked by reading the code. First, the builders (the build() functions that make materials) keep the shared-key signing keys empty for all 11 suites. Second, every materials value comes from build(), from a copy (Clone) or from the add methods. A keyring that changes the materials only through add_data_key and add_encrypted_data_key is accepted, if the materials it received passed the basic validity check. Accepted encrypt steps can be chained. After one accepted decrypt step, no second one is accepted. The proof also checks a model of the four send() calls, written as the docs describe them. In that model, a keyring returns success only after the transition check passed. A materials manager returns success only after the completeness check passed. That follows from how the model is written. It shows the property is well formed. It does not show that the real send() has it. No check was written to fail.",
-        "not_shown": "It does not show that the real code has these properties. A person compared the model with the code by reading. It does not show that every call reaches a send() that runs the check. That comes from searching and reading the code only. The model does not contain the list of call paths. Anyone who writes their own keyring or manager type can call its method directly and skip the check. No such call was found in the library, the ESDK, the examples or the tests. Five scratch bug-reproduction programs outside any crate do call a keyring directly. A new call would break that finding. The send() of a materials manager runs only the completeness check, on the output alone. It has no earlier copy to compare with. That is target T09 and is not proved. It does not show that a keyring is correct. That the key is random is not covered by any proof. The key length is target C04. That an encrypted key decrypts to the plaintext key is not covered. It does not show that any threat is handled, because C07 cites none. The 27 existing tests were read, not run.",
-        "result": "Verus reports 65 passing checks and 0 failing checks on a model of this code, not on the shipped code; no check fails, and one latent finding (F1, a field the checks do not read) is recorded; part of the result is a consistency check of the rules against the target text, and that every send() path runs the check rests on code reading.",
+        "checks": "This is partly a consistency check against the target text. Eight of the nine encryption rules and all eight decryption rules are plain field comparisons, copied from the code. Verus checks that the model and the target's wording agree. It does not check that the code does what the model says. The transition checks compare the materials before and after a keyring call. They accept a pair only if the suite, the encryption context and the required keys are unchanged. The signing key (on encrypt) or the verification key (on decrypt) must also be unchanged. The required keys are the encryption context keys that the caller must supply again on decrypt. The plaintext data key (PDK, the unencrypted key that protects the message) and the encrypted data keys (EDKs, the locked copies of that key) may only be added. Repeats count, order does not. This covers all 7 fields of the encryption materials and all 6 of the decryption materials.",
+        "not_shown": "It does not show that the real code has these properties. A person compared the model with the code by reading. It does not show that every call reaches a send() that runs the check. That comes from searching and reading the code only. The model does not contain the list of call paths. Anyone who writes their own keyring or manager type can call its method directly and skip the check. No such call was found in the library, the AWS Encryption SDK (ESDK), the examples or the tests. Five scratch bug-reproduction programs outside any crate do call a keyring directly. A new call would break that finding. The send() of a materials manager runs only the completeness check, on the output alone. It has no earlier copy to compare with. That is target T09 and is not proved. It does not show that a keyring is correct. That the key is random is not covered by any proof. The key length is target C04. That an encrypted key decrypts to the plaintext key is not covered. It does not show that any threat is handled, because C07 cites none. The 27 existing tests were read, not run.",
+        "result": "Verus reports 65 passing checks and 0 failing checks on a model of this code, not on the shipped code; no check fails, part of it is a consistency check of the rules against the target text, and that every send() path runs the check rests on code reading.",
         "notes": [
-          "Latent finding F1 (present in the check but not reachable today), not a defect today: neither transition check reads the symmetric signing keys (keys for signing with a shared secret). With all 11 suites, the builders (the build() functions that make materials) keep that field empty, so no real pair can differ there. The protection is in the builders, not in the check. A future suite with that kind of signing would remove it. The proof states this as a fact about the check. It is not a failing check.",
+          "Latent finding F1, not a defect today: neither transition check reads the symmetric signing keys (keys for signing with a shared secret). No real pair can differ there, because the builders (the build() functions that make materials) keep that field empty for all 11 suites. The protection is in the builders, not in the check. A future suite with that kind of signing would remove it. The proof states this as a fact about the check. It is not a failing check.",
           "Observation, not a gap: the target text writes the EDK rule as a subset test. The code counts repeats, and so does the proof.",
           "Observation, for the owner: if the old materials already hold a PDK, an unchanged copy is accepted. The spec (keyring-interface.md lines 126 to 127) says a keyring that attempted neither behavior must fail. The check does not enforce that. It is not a failing check, because the check's own comment says what a keyring may do.",
-          "Observation: neither transition check looks at the length of the PDK. That is target C04."
+          "Observation: neither transition check looks at the length of the PDK. That is target C04.",
+          "An accepted pair differs only in the PDK and the EDK list on encrypt, and only in the PDK on decrypt. Accepted encrypt steps can be chained. After one accepted decrypt step, no second one is accepted.",
+          "These results hold under two assumptions that a person checked by reading the code. First, the builders (the build() functions that make materials) keep the shared-key signing keys empty for all 11 suites. Second, every materials value comes from build(), from a copy (Clone) or from the add methods. A keyring that changes the materials only through add_data_key and add_encrypted_data_key is accepted. This needs the materials it received to pass the basic check. In that check, a signing suite has a signing key, and the public key is in the context exactly when the suite signs.",
+          "The proof also checks a model of the four send() calls, written as the docs describe them. In that model, a keyring returns success only after the transition check passed. A materials manager returns success only after the completeness check passed. That follows from how the model is written. It shows the property is well formed. It does not show that the real send() has it."
         ],
         "expected_failure_explanation": "",
         "sources": [
@@ -852,17 +855,17 @@
         "state": "current"
       },
       "card": {
-        "area": "The raw AES keyring, where the caller supplies an AES key that wraps (encrypts) the data key, the key that protects the message. Wrapping uses AES-GCM, a standard way to encrypt and check data in one step. AES-GCM needs an IV, a 12-byte one-time value that must be new for each wrap under one key. It also produces a 16-byte tag, a check value that detects changes. The keyring draws the IV from the random generator. It stores the IV in the provider info of the encrypted data key (EDK). Provider info tells the keyring how the key was wrapped. The code is wrap_data_key in raw_aes_keyring.rs. It calls aes_encrypt and aes_decrypt in the primitives crate (prim).",
+        "area": "The raw AES keyring, where the caller supplies an AES key that wraps (encrypts) the data key, the key that protects the message. Wrapping uses AES-GCM, a standard way to encrypt and check data in one step. AES-GCM needs an IV, a 12-byte one-time value that must be new for each wrap under one key. It also produces a 16-byte tag, a check value that detects changes. The keyring draws the IV from the random generator. It stores the IV in the provider info of the encrypted data key (EDK). Provider info tells the keyring how the key was wrapped. The code is wrap_data_key in raw_aes_keyring.rs. It calls aes_encrypt in the primitives crate (prim). The decrypt side, in on_decrypt, calls aes_decrypt.",
         "risk": "Reusing an IV with the same AES-GCM key breaks the protection of the data. The threat model lists this as TM-MPL-011 (AES-GCM IV reuse in the raw AES keyring). An AES call given a key or IV of the wrong length would return an error.",
         "checks_label": "What the proof checks",
         "checks": "The model covers the key length check in build, wrap_data_key and the EDK step of on_decrypt. On a successful wrap, the model makes exactly one random call, for 12 bytes. Those bytes are the IV given to AES-GCM and the IV written into the provider info. The same keyring's parser reads back exactly those bytes. The encrypt call gets a key of the right length (16, 24 or 32 bytes) and a 12-byte IV. The decrypt call gets the same, a 16-byte tag, and a plaintext buffer of the ciphertext's length. On decrypt, the keyring reads the layout that the wrap wrote. It calls AES with the wrap's IV, key, ciphertext and tag. One claim is conditional: if the IVs of two wraps differ, their provider infos differ. The condition is not proved.",
-        "not_shown": "It does not show that the IV is random or unique. The model takes freshness from the random generator in aws-lc-rs (the cryptographic library under the primitives crate) and does not prove it. It assumes only that a call keeps the buffer length. It also assumes the model records each successful call once, in a list that exists only in the proof. It assumes nothing about the values. A generator that returns zeros every time meets this. It does not show that TM-MPL-011 is handled. The chance of a repeated IV, the limit on wraps per key and the advice to rotate keys are not touched. It does not show that AES-GCM works as intended. It does not show that the shipped code has these properties. A person compared the model with the code by reading. It does not cover the decrypt loop, the encryption context (extra data that AES-GCM checks along with the key), or wiping of key bytes.",
-        "result": "Verus reports 55 passing checks and 0 failing checks on a model of this code, not on the shipped code; no gap was found, and IV freshness is assumed, not proved.",
+        "not_shown": "It does not show that the IV is random or unique. The model takes freshness from the random generator in aws-lc-rs (the cryptographic library under the primitives crate) and does not prove it. It assumes only that a call keeps the buffer length. It also assumes the model records each successful call once, in a list that exists only in the proof. It assumes nothing about the values. A generator that returns zeros every time meets this. It does not show that TM-MPL-011 is handled. The chance of a repeated IV, the limit on wraps per key and the advice to rotate keys are not touched. It does not show that AES-GCM works as intended. It does not show that the shipped code has these properties. A person compared the model with the code by reading. It does not cover the decrypt loop or the encryption context (extra data that AES-GCM checks along with the key). It does not cover wiping (overwriting in memory after use) of key bytes.",
+        "result": "Verus reports 53 passing checks and 0 failing checks on a model of this code, not on the shipped code; no gap was found, and IV freshness is assumed, not proved.",
         "notes": [
-          "Observation, not a gap: a plaintext data key can stay un-wiped in a buffer after an AES error. These are BUG-07(a) and BUG-10. The model has no memory contents, so it cannot state them. T26 owns them.",
-          "Observation, not a gap: prim does not check the tag length or the plaintext buffer length of aes_decrypt. The keyring meets both by how it splits and sizes its buffers. A second caller would have to do the same.",
+          "Observation, not a gap: a plaintext data key can stay in a buffer without being overwritten after an AES error. These are BUG-07(a) and BUG-10. The model has no memory contents, so it cannot state them. T26 owns them.",
+          "Observation, not a gap: prim does not check the tag length of aes_decrypt. It checks only that the plaintext buffer is not shorter than the ciphertext, not that the lengths are equal. The keyring meets both by how it splits and sizes its buffers. A second caller would have to do the same.",
           "The key length is checked once, in build, and relied on at both AES calls. This holds in the model if the key never changes after build and every keyring comes from build. Both are code reading.",
-          "The model leaves out two branches that cannot fire on its path. One is the debug_assert! on the IV length, a check that runs in debug builds only. The other is the error arm of EncryptedDataKey::build."
+          "The model leaves out three branches. The debug_assert! on the IV length (a check that runs in debug builds only) and the error arm of EncryptedDataKey::build cannot fire on the modeled path. The third is an early error in on_decrypt when the materials already hold a plaintext data key. It runs before the modeled part."
         ],
         "expected_failure_explanation": "",
         "sources": [
@@ -888,7 +891,7 @@
           }
         ]
       },
-      "docs_proof_status": "Proved (model level, not the shipped code, under stated hypotheses): 55 verified, 0 errors"
+      "docs_proof_status": "Proved (model level, not the shipped code, under stated hypotheses): 53 verified, 0 errors"
     },
     {
       "id": "T14",
@@ -915,18 +918,18 @@
         "state": "current"
       },
       "card": {
-        "area": "The hierarchical keyring, which keeps branch keys (keys that protect other keys) in a cache so it need not fetch them on every call. Each cache entry has a creation time and a kind, such as branch key materials or other cached materials. The TTL (time to live) is how long an entry may be used. The function cache_entry_within_limits compares an entry's age with the TTL. The function as_branch_key_materials accepts only an entry of the branch-key kind. The function generate_partition_id makes the default partition id, a random 16-byte identifier. It uses the UUID format, a standard identifier layout. In version 4, 6 fixed bits mark the version and variant and 122 bits are random. All three are in hierarchical_keyring.rs.",
+        "area": "The hierarchical keyring, which keeps branch keys (keys that protect other keys) in a cache so it need not fetch them on every call. Each cache entry has a creation time and a kind, such as branch key materials or other cached materials. The TTL (time to live) is how long an entry may be used. The function cache_entry_within_limits compares an entry's age with the TTL. The function as_branch_key_materials accepts only an entry of the branch-key kind. The function generate_partition_id makes the default partition id, a random 16-byte identifier. It keeps one keyring's entries apart from another's in a shared cache. Each entry is stored under a cache identifier built from the partition id and the keyring's other settings. The id uses the UUID format, a standard identifier layout. In version 4, 6 fixed bits mark the version and variant and 122 bits are random. All three are in hierarchical_keyring.rs.",
         "risk": "A cache shared between keyrings could return the wrong kind of entry, or an entry could be used after its lifetime. The threat model lists TM-MPL-010 (shared-cache confusion serves branch-key materials to a keyring that should not access them), rated High. An older bug, BUG-09, let an entry live up to one second past its TTL. It is fixed.",
         "checks_label": "What the proof checks",
-        "checks": "The model covers the three functions and the code around them at the two cache reads. The age check accepts an entry exactly when its age is at most the TTL, compared in nanoseconds. An entry exactly at the TTL is accepted. One nanosecond older is rejected. The kind check accepts only a branch-key entry. For every value of the random source, the default partition id has 16 bytes and the version 4 UUID bits. This assumes the uuid library sets only the version and variant bits (as read) and the random call fills all 16 bytes. The proof also states that the age check accepts an entry only if its creation time is not later than the clock reading. That check fails on purpose. The failing check is the evidence that a creation time in the future counts as fresh, not a broken proof.",
+        "checks": "The model covers the three functions and the code around them at the two cache reads. The age check accepts an entry exactly when its age is at most the TTL, compared in nanoseconds. An entry exactly at the TTL is accepted. One nanosecond older is rejected. The kind check accepts only a branch-key entry. For every value of the random source, the default partition id has 16 bytes and the version 4 UUID bits. This assumes the uuid library sets only the version and variant bits (as read) and the random call fills all 16 bytes. The proof also states that the age check accepts an entry only if its creation time is not later than the clock reading. Verus rejects that statement on purpose. The failing check is the evidence that a creation time in the future counts as fresh, not a broken proof.",
         "not_shown": "It does not show that the shipped code has these properties. A person compared the model with the code by reading. It does not show that TM-MPL-010 is handled or open. A user-supplied cache can return anything. It does not show that the age check and the cache write use the same clock reading. It does not show that the uuid library behaves as read (code reading). It does not cover errors at the two call sites, the cache's own expiry or the quality of the random source. It does not show which entry a keyring gets (BUG-06, T13) or that the clock never goes backward. That cached entries carry no suite or commitment state is code reading, not proved.",
         "result": "Verus reports 48 passing checks and 1 failing check on a model of this code, not on the shipped code; the one failing check is intentional (F1, a future creation time counts as fresh).",
         "notes": [
           "Finding F1: the code turns a failed duration_since into a zero age. So a creation time in the future is accepted for every TTL. Example: clock reading 1,700,000,000 s, creation one hour later, TTL 1 s. Whether to reject such an entry is an owner decision. The spec is silent on it.",
           "The keyring never writes a future creation time against its own clock. One arises after the wall clock is set back, or from an entry that other code puts into a shared cache. If the clock is set back by N seconds, an older entry is accepted for the TTL plus N seconds (proved in the model). F1 is not shown to be exploitable.",
           "The BUG-09 regression test runs the shipped code at two ages on the encrypt path. The proof covers every age and TTL at model level and compares a model of the old check with the current one. Only the test detects a later edit to the code. BUG-09 stays fixed.",
-          "Observation, not a gap: a wrong-kind entry inside the TTL window makes the call fail until the window ends. The kind check fails closed and does not repair. It needs another writer at a keyring's identifier.",
-          "Observation, not a gap: the kind check looks at the kind only. Two keyrings that share an identifier because of BUG-06 both write branch keys, so the check passes. The default partition id can contain a zero byte. The T13 result on identifiers (BUG-06) needs fields without zero bytes. It does not apply to this id in general."
+          "Observation, not a gap: a wrong-kind entry inside the TTL window makes the call fail until the window ends. The kind check fails closed and does not repair. It needs another writer at a keyring's cache identifier.",
+          "Observation, not a gap: the kind check looks at the kind only. Two keyrings that share a cache identifier because of BUG-06 both write branch keys, so the check passes. The default partition id can contain a zero byte. The T13 result on identifiers (BUG-06) needs fields without zero bytes. It does not apply to this id in general."
         ],
         "expected_failure_explanation": "The failing check states a rule: an entry is accepted only if its creation time is not later than the clock reading. That claim is false for the age check. duration_since returns an error when the creation time is later than now. The code turns that error into a zero age, and a zero age is within every TTL. The proof has a concrete case: clock reading 1,700,000,000 s, creation one hour later, TTL 1 s. The entry is accepted. Verus rejects the claim. The check was left failing and was not weakened. It does not contradict a spec sentence, because the spec formula is also true for a negative difference. Whether to reject such an entry is an owner decision. It is not a broken proof.",
         "sources": [
@@ -1072,17 +1075,18 @@
         "area": "The branch key store's wrapping code. compute_aad (in branch_key_wrap.rs) builds the AAD, the extra data that AES-GCM authenticates with each wrapped branch key. A branch key is wrapped (encrypted) with AES-GCM, a standard way to encrypt and check data in one step. Wrap is the function that does this. Unwrap is the function that undoes it. The key version is a UUID, a 36-character text identifier such as 41424344-4546-4748-494a-4b4c4d4e4f50. uuid_str_to_16_bytes turns it into 16 bytes. uuid_16_bytes_to_str, in the hierarchical keyring, turns 16 bytes back into text.",
         "risk": "The threat is that wrap and unwrap build the AAD differently, which breaks the binding of a wrapped key to its context. This is threat TM-MPL-013. The proof also found that the layout can give the same AAD for ids of different length (finding F1). Whether that matters is not shown. No severity is assigned and no exploit is claimed.",
         "checks_label": "What the proof checks",
-        "checks": "That compute_aad succeeds exactly when the version is a 36-character hyphenated UUID and the encryption context can be written out. The version is checked first. That the result is the fixed label aws-kms-hierarchy (17 bytes), the branch key id, the version (16 bytes) and the written-out context, joined in that order. This part is a consistency check. The model is written as that joined sequence. The proof reads back the position of each field and checks the 17 and 16 byte sizes against the spec table. That for one branch key id, different (version, context) pairs give different AAD. That for ids of equal length, different (id, version, context) triples give different AAD. That two different inputs can share an AAD only if their ids differ in length, with the exact condition. That converting 16 bytes to text and back returns the same 16 bytes, for every input. That the UUID check accepts the hex digits (0 to 9 and a to f) in upper and lower case. So turning text into bytes and back gives the same text only for lowercase text. That if wrap accepted a version string and decrypt rebuilds the string from the version bytes, both sides build the same AAD. This relies on a code-reading assumption about where the version string comes from. One check fails on purpose. It claims that the AAD is unique for all inputs, which is false.",
+        "checks": "That compute_aad succeeds exactly when the version is a 36-character hyphenated UUID and the encryption context can be written out. The result is the fixed label aws-kms-hierarchy (17 bytes), the branch key id, the version (16 bytes) and the written-out context, joined in that order. This part is a consistency check: the model is written as that joined sequence. For one branch key id, different (version, context) pairs give different AAD. For ids of equal length, different (id, version, context) triples give different AAD. Two different inputs can share an AAD only if their ids differ in length. The shorter id must be the start of the longer id. The bytes after the shorter id must equal the rest of the longer id followed by its version and context. One check fails on purpose. It claims that the AAD is unique for all inputs, which is false.",
         "not_shown": "It does not show that the real code has these properties. The collision was also run once on the real compute_aad, with one pair of inputs, in a scratch program outside the repository. The two outputs were identical. That is one run, not a proof. It does not show that TM-MPL-013 is handled. It does not show whether the collision matters. That depends on whether different branch key ids and versions always give different AES-GCM keys. The target text relies on that. The proof neither uses nor proves it. It does not cover AES-GCM, crashes, error text, reading an encryption context back from bytes (T15), or the less common UUID text forms. It does not cover the key derivation either, which is the step that turns a branch key into an AES-GCM key. The 17 label bytes are typed twice and compared only with each other. So the proof does not show that they spell aws-kms-hierarchy. A person compared them with the real constant.",
         "result": "Verus reports 55 passing checks and 1 failing check on a model of this code, not on the shipped code; the one failing check is the intentional one for finding F1 (the AAD can be equal for ids of different length), not a broken proof.",
         "notes": [
           "The failing check is the evidence for finding F1. Concrete pair: id b, version 41424344-4546-4748-494a-4b4c4d4e4f50 and context {\"k\": \"v\"}, against id bABCDEFGH, version 494a4b4c-4d4e-4f50-0001-00016b000176 and an empty context. Both give the same 42 bytes.",
-          "The spec fixes this layout (aws-kms-hierarchical-keyring.md lines 337 to 342 list the id with no length prefix). So the code follows the spec. This is not a mismatch between code and spec.",
+          "The spec fixes this layout (aws-kms-hierarchical-keyring.md lines 337 to 342 list the id with no field that gives its length). So the code follows the spec. This is not a mismatch between code and spec.",
           "The same kind of weakness, no separator between variable fields, is BUG-06 in target T13, in a different structure. The two are not duplicates. No bug report was changed.",
           "Observations, not gaps: two version strings that differ only in letter case give the same AAD. What the key store does with an uppercase string was not examined. The UUID check looks at the shape and not at the UUID version digit. Yet structures.md line 406 says the stored version must be a version 4 UUID (a randomly generated one). unwrap reads the version bytes from the ciphertext and discards them.",
-          "For T04: T04 took the results of compute_aad and uuid_str_to_16_bytes as given values. T10 gives the value each returns for all inputs. The T04 assumption H_AAD_PURE is not proved by this. It is reduced to code reading."
+          "For T04: T04 took the results of compute_aad and uuid_str_to_16_bytes as given values. T10 gives the value each returns for all inputs. The T04 assumption H_AAD_PURE is not proved by this. It is reduced to code reading.",
+          "The proof also shows that converting 16 bytes to text and back returns the same 16 bytes, for every input. The UUID check accepts the hex digits (0 to 9 and a to f) in upper and lower case. So turning text into bytes and back gives the same text only for lowercase text. If wrap accepted a version string and decrypt rebuilds the string from the version bytes, both sides build the same AAD. This relies on a code-reading assumption about where the version string comes from."
         ],
-        "expected_failure_explanation": "The failing check claims that two different (branch key id, version, context) inputs never give the same AAD. That claim is false. A longer id can absorb the first bytes of the version and context that follow a shorter id, and the proof gives a concrete pair with the same 42 bytes. Verus rejects the claim. A second check shows that the claim is false and not only unproved. The check was left failing and was not weakened. It is a finding about the layout, which the spec fixes. It is not a broken proof and not a mismatch between code and spec.",
+        "expected_failure_explanation": "The failing check claims that two different (branch key id, version, context) inputs never give the same AAD. That claim is false. A longer id can absorb the first bytes of the version and context that follow a shorter id. The proof gives a concrete pair with the same 42 bytes. Verus rejects the claim. A second check shows that the claim is false and not only unproved. The check was left failing and was not weakened. It is a finding about the layout, which the spec fixes. It is not a broken proof and not a mismatch between code and spec.",
         "sources": [
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
@@ -1177,12 +1181,14 @@
         "area": "The default materials manager (CMM), in the step that merges the encryption context stored in the message with the reproduced encryption context. That is an extra context the caller supplies when decrypting. The function is merge_reproduced_encryption_context in default_cmm.rs. An encryption context is a set of labelled text values that is bound to the message.",
         "risk": "A merge that dropped or changed a value could make decryption use a different context than the one bound at encryption. This is threat TM-MPL-017. The proof finds no gap in the model.",
         "checks_label": "What the proof checks",
-        "checks": "The function is one loop. This is partly a consistency check against the spec text (cmm-interface.md). The proof restates the spec sentences without the loop and shows that the model of the loop equals them. The proof for the loop is a proof step repeated over the list of entries (an induction). The merge succeeds exactly when both contexts agree on every key they share. A conflicting key at any position makes it fail, and the error names a real conflict. On success, the result holds every message entry unchanged and every reproduced entry with its value, and nothing else. That is all entries of both contexts together, whichever one is listed first. The required keys are exactly the reproduced keys that the message context does not have. The required keys are the encryption context keys that the caller must supply again on decrypt. The verdict, the merged context and the required keys do not depend on the order in which the reproduced context is walked. Merging again with the same reproduced context changes nothing. The check in DecryptionMaterials::build that every required key is in the context cannot fail on the merge output. Three parts are more than the spec text. First, the loop never overwrites a message entry. The code throws away the result of the insert, so an overwrite would be silent. Second, the exact set of required keys. Third, the order independence. No check was written to fail, because no gap was found.",
-        "not_shown": "It does not show that the real code has these properties. A person compared the model with the code by reading. It does not show that TM-MPL-017 is handled. The model of the merge loses nothing of either input. That does not show that the decryptor's authenticated data equals the encryptor's. That also needs the encrypt side, the context the caller passes, the keyring's authenticated data, the ESDK header parse (T15) and the C07 checks. None of these is modeled. It does not cover how the sorted map and sorted set types that the code uses (BTreeMap and BTreeSet) behave, string comparison, error text or the rest of decrypt_materials. The spec has one optional sentence (it says MAY, which means optional, at cmm-interface.md lines 161 to 163). The code does not implement it. That is not a gap.",
+        "checks": "The function is one loop. This is partly a consistency check against the spec text (cmm-interface.md). The proof restates the spec sentences without the loop and shows that the model of the loop equals them, by induction over the entries. The merge succeeds exactly when both contexts agree on every key they share, and the error names a real conflict. On success, the result holds every message entry unchanged and every reproduced entry with its value, and nothing else, whichever context is listed first. The required keys are the encryption context keys that the caller must supply again on decrypt. They are exactly the reproduced keys that the message context does not have. The verdict, the merged context and the required keys do not depend on the order in which the reproduced context is walked. No check was written to fail, because no gap was found.",
+        "not_shown": "It does not show that the real code has these properties. A person compared the model with the code by reading. It does not show that TM-MPL-017 is handled. The model of the merge loses nothing of either input. That does not show that the decryptor's authenticated data equals the encryptor's. That also needs the encrypt side, the context the caller passes and the keyring's authenticated data. It also needs the header parse in the AWS Encryption SDK (ESDK) (T15) and the C07 checks. None of these is modeled. It does not cover string comparison, error text or the rest of decrypt_materials. It does not cover how the code's sorted map and sorted set types (BTreeMap and BTreeSet) behave. The spec has one optional sentence (it says MAY, which means optional, at cmm-interface.md lines 161 to 163). The code does not implement it. That is not a gap.",
         "result": "Verus reports 20 passing checks and 0 failing checks on a model of this code, not on the shipped code; no gap was found, and part of the result is a consistency check against the spec text.",
         "notes": [
           "Observation, not a gap: the code does not claim order independence. The proof shows the verdict and the result do not depend on the order, but the key named in the error does. The shipped code walks the keys in ascending order, so it names the smallest conflicting key.",
-          "Observation, not a gap, no exploit claimed: for a signing suite, decrypt_materials reads the key aws-crypto-public-key from the merged context. If the message context lacks it and the reproduced context (the caller's own input) has it, the verification key comes from the reproduced context. The spec says only that the encryption context includes this key. It does not say which context. This follows from taking all entries of both contexts together."
+          "Observation, not a gap, no exploit claimed: for a signing suite, decrypt_materials reads the key aws-crypto-public-key from the merged context. If the message context lacks it and the reproduced context (the caller's own input) has it, the verification key comes from the reproduced context. The spec says only that the encryption context includes this key. It does not say which context. This follows from taking all entries of both contexts together.",
+          "Merging again with the same reproduced context changes nothing. The check in DecryptionMaterials::build that every required key is in the context cannot fail on the merge output.",
+          "Three parts are more than the spec text. First, the loop never overwrites a message entry. The code throws away the result of the insert, so an overwrite would be silent. Second, the exact set of required keys. Third, the order independence."
         ],
         "expected_failure_explanation": "",
         "sources": [
@@ -1294,12 +1300,12 @@
         "state": "current"
       },
       "card": {
-        "area": "The commitment policy is a setting that says whether messages must use an algorithm suite that commits to its key. A committing suite binds the ciphertext to one key. An algorithm suite is a named set of cipher, key derivation and signing choices. Each has a two-byte id such as 05 78. allows_for_encrypt and allows_for_decrypt in commitment_policy.rs say which suites a policy accepts. The default cryptographic materials manager (CMM) applies them in get_encryption_materials and decrypt_materials in default_cmm.rs. A CMM chooses the suite and keys for a message. The fluent builders call a CMM through SharedCmm::send(). There are three policies. Forbid encrypts only with a non-committing suite and decrypts with any suite. Require-Allow encrypts only with a committing suite and decrypts with any suite. Require-Require needs a committing suite for both.",
+        "area": "The commitment policy is a setting that says whether messages must use an algorithm suite that commits to its key. A committing suite binds the ciphertext to one key. An algorithm suite is a named set of cipher, key derivation and signing choices. Each has a two-byte id such as 05 78. allows_for_encrypt and allows_for_decrypt in commitment_policy.rs say which suites a policy accepts. The default cryptographic materials manager (CMM) applies them in get_encryption_materials and decrypt_materials in default_cmm.rs. A CMM chooses the suite and keys for a message. It asks a keyring, the part that protects the data key, to do the key work. The builder methods that callers use call a CMM through SharedCmm::send(). There are three policies. Forbid encrypts only with a non-committing suite and decrypts with any suite. Require-Allow encrypts only with a committing suite and decrypts with any suite. Require-Require needs a committing suite for both.",
         "risk": "A non-committing suite could be accepted where commitment is required, or a policy could be bypassed. The threat model lists TM-MPL-006 (algorithm-suite downgrade, commitment-policy bypass) and TM-MPL-008 (a non-committing suite reused where commitment is expected).",
         "checks_label": "What the proof checks",
-        "checks": "Part of this is a consistency check of two hand-typed tables. The code's allow rules and the spec's sentences are each typed into the proof. Verus checks that the two typings agree for all 33 pairs of 3 policies and 11 suites. A mistake typed into both would not be seen. In the default CMM model, the encrypt gate fails exactly when the requested suite is not allowed. The decrypt gate fails exactly when the suite is not allowed for decryption. A rejected decrypt never reaches the keyring. An Ok result carries an allowed suite. The proof also states that the code's default suite equals the spec's default for every policy. That check fails on purpose. The failing check is the evidence of a difference between code and spec text, not a broken proof.",
-        "not_shown": "It does not show that the shipped code has these properties. People typed both tables and compared the model with the code by reading. A script compared the typed text with the files once, and Verus did not. It does not show that TM-MPL-006 or TM-MPL-008 is handled. Equal tables do not show that a message is genuine, that the configured policy is the right one, or that key commitment works. It does not show that every call path reaches the default CMM gates. A custom CMM does not run them, and SharedCmm::send() has no policy input. The AWS Encryption SDK (ESDK) re-checks the policy after the CMM returns. That is code reading.",
-        "result": "Verus reports 30 passing checks and 1 failing check on a model of this code, not on the shipped code; intentional failure F1 (Forbid default differs from spec text); partly a consistency check.",
+        "checks": "Part of this is a consistency check of two hand-typed tables. The code's allow rules and the spec's sentences are each typed into the proof. Verus checks that the two typings agree for all 33 pairs of 3 policies and 11 suites. A mistake typed into both would not be seen. In the default CMM model, the encrypt gate fails exactly when the requested suite is not allowed. The decrypt gate fails exactly when the suite is not allowed for decryption. A rejected decrypt never reaches the keyring. An Ok result carries an allowed suite. The proof also states that the code's default suite equals the spec's default for every policy. Verus rejects that statement on purpose. The failing check is the evidence of a difference between code and spec text, not a broken proof.",
+        "not_shown": "It does not show that the shipped code has these properties. People typed both tables and compared the model with the code by reading. A script compared the typed text with the files once, and Verus did not. It does not show that TM-MPL-006 or TM-MPL-008 is handled. Equal tables do not show that a message is genuine, that the configured policy is the right one, or that key commitment works. It does not show that every call path reaches the default CMM gates. A custom CMM does not run them, and SharedCmm::send() does not read the policy. The ESDK also checks the policy before it calls the CMM. That check is not modeled. The AWS Encryption SDK (ESDK) re-checks the policy after the CMM returns. That is code reading.",
+        "result": "Verus reports 29 passing checks and 1 failing check on a model of this code, not on the shipped code; intentional failure F1 (Forbid default differs from spec text); partly a consistency check.",
         "notes": [
           "The boundary: SharedCmm::send() checks only that the result is complete. A custom CMM can return a complete result with a disallowed suite, and send() passes it. A caller of the MPL alone gets no policy check from send(). This is an observation, not a failing check.",
           "C07 proves, for its model, the completeness checks that SharedCmm::send() runs and the rule that a keyring may not change the suite. T09 uses that rule as one line of its model and does not prove it.",
@@ -1336,7 +1342,7 @@
           }
         ]
       },
-      "docs_proof_status": "Partly proved (model level, not the shipped code, under stated hypotheses): 30 verified, 1 errors"
+      "docs_proof_status": "Partly proved (model level, not the shipped code, under stated hypotheses): 29 verified, 1 errors"
     },
     {
       "id": "C05",
@@ -1568,10 +1574,10 @@
         "not_shown": "It does not show that the shipped code has these properties. A person compared the model with kms_ops.rs by reading. It does not show that TM-MPL-007 is handled. Whether a record is genuine and what KMS does with the ARN are not modeled. It does not show that the fix proposed in BUG-04 is the right fix. It does not show that the returned ARN is the key id that KMS receives.",
         "result": "Verus reports 47 passing checks and 1 failing check on a model of this code, not on the shipped code; the one failing check is the intentional one for BUG-04, not a broken proof.",
         "notes": [
-          "The code has no multi-Region test on this arm. rewrite_arn_region rebuilds the ARN with the new Region for every ARN that passes the alias check. The only starts_with(\"key/mrk-\") test is in is_multi_region_arn (mrk_match.rs). The key store does not call it for the two discovery modes.",
-          "A model of the first fix in the BUG-04 report passes the same claim. That fix tests for mrk- before the rewrite. The counterexample goes away. The fix model is not code in the repository.",
+          "The code has no multi-Region check on this arm. rewrite_arn_region rebuilds the ARN with the new Region for every ARN that passes the alias check. The only check for a key id that starts with mrk- is in is_multi_region_arn (mrk_match.rs). The key store does not call it for the two discovery modes.",
+          "A model of the first fix in the BUG-04 report proves the same claim. That fix checks for mrk- before the rewrite. The counterexample goes away. The fix model is not code in the repository.",
           "Spec conflict: the intended rule comes from two spec sentences that have no MUST, in branch-key-store.md. It also comes from the Dafny version of the library. Dafny is the language of the other implementation. The one sentence with a MUST has no multi-Region condition, and the code follows it literally.",
-          "Observation, not a gap: the fix test would miss a multi-Region key id that contains a colon, which the code rewrites today. Whether a real key id can look like that was not examined. Neither shipped discovery arm rejects an ARN whose service is not KMS. An s3 ARN is accepted, and MRDiscovery rewrites its Region."
+          "Observation, not a gap: the fix's mrk- check would miss a multi-Region key id that contains a colon, which the code rewrites today. Whether a real key id can look like that was not examined. Neither shipped discovery arm rejects an ARN whose service is not KMS. An s3 ARN is accepted, and MRDiscovery rewrites its Region."
         ],
         "expected_failure_explanation": "The failing check states the intended rule. A record that parses, is not an alias and is not a multi-Region key ARN should come back from MRDiscovery unchanged. That claim is false for the shipped arm. A single-Region key ARN in us-east-1 comes back with us-west-2. Verus rejects the claim and the proof gives this counterexample. A second check shows the claim is false and not only unproved. The check was left failing and was not weakened. It is the evidence of BUG-04. It is not a broken proof.",
         "sources": [
@@ -1631,7 +1637,7 @@
         "notes": [
           "Observation, not a gap: attributes that the format does not name are copied unchanged into both new records. The spec is silent on this.",
           "Observation, not a gap: hierarchy-version is the stored value. The spec writes the literal 1. They are equal for every record that create_key writes.",
-          "Observation, not a gap: one spec line says the KMS ARN is the configured KMS key. An earlier sentence says the stored ARN must not change. The code follows the second. They differ only when a multi-Region key (a KMS key with copies in other Regions) is configured under a different ARN.",
+          "Observation, not a gap: one spec line says the KMS ARN is the configured KMS key. An earlier sentence says the stored ARN must not change. The code follows that earlier sentence. The two lines differ only when a multi-Region key (a KMS key with copies in other Regions) is configured under a different ARN.",
           "Observation, not a gap: version_key does not check the old context, so a malformed old record is rotated as it is."
         ],
         "expected_failure_explanation": "",
@@ -1716,7 +1722,7 @@
       "effort": "1 week",
       "agent": "mpl-verus-header-parsing-proofs",
       "technical_name": "raw-AES provider-info codec (:129, :191)",
-      "title": "In the model, the raw AES provider info can be written and read back, and its parser handles any input without going out of range",
+      "title": "In the model, the raw AES provider info can be written and read back, and its parser handles any input without an out-of-range read",
       "threats": [
         "TM-MPL-001",
         "TM-MPL-011",
@@ -2020,7 +2026,7 @@
       "state": "current",
       "file_sha256_now": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
       "file_sha256_at_run": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
-      "run_at": "2026-11-24T23:25:55Z",
+      "run_at": "2026-11-30T20:18:23Z",
       "verified": 52,
       "errors": 0,
       "exit_code": 0,
@@ -2097,7 +2103,7 @@
       "state": "current",
       "file_sha256_now": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
       "file_sha256_at_run": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
-      "run_at": "2026-11-24T23:25:56Z",
+      "run_at": "2026-11-30T20:18:24Z",
       "verified": 21,
       "errors": 1,
       "exit_code": 1,
@@ -2131,7 +2137,7 @@
       "state": "current",
       "file_sha256_now": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
       "file_sha256_at_run": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
-      "run_at": "2026-11-24T23:25:50Z",
+      "run_at": "2026-11-30T20:18:19Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -2178,7 +2184,7 @@
       "state": "current",
       "file_sha256_now": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
       "file_sha256_at_run": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
-      "run_at": "2026-11-24T23:25:51Z",
+      "run_at": "2026-11-30T20:18:19Z",
       "verified": 21,
       "errors": 0,
       "exit_code": 0,
@@ -2220,7 +2226,7 @@
       "state": "current",
       "file_sha256_now": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
       "file_sha256_at_run": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
-      "run_at": "2026-11-24T23:25:57Z",
+      "run_at": "2026-11-30T20:18:24Z",
       "verified": 39,
       "errors": 0,
       "exit_code": 0,
@@ -2267,7 +2273,7 @@
       "state": "current",
       "file_sha256_now": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
       "file_sha256_at_run": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
-      "run_at": "2026-11-24T23:25:53Z",
+      "run_at": "2026-11-30T20:18:21Z",
       "verified": 65,
       "errors": 0,
       "exit_code": 0,
@@ -2374,7 +2380,7 @@
       "state": "current",
       "file_sha256_now": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
       "file_sha256_at_run": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
-      "run_at": "2026-11-24T23:25:58Z",
+      "run_at": "2026-11-30T20:18:25Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -2461,7 +2467,7 @@
       "state": "current",
       "file_sha256_now": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
       "file_sha256_at_run": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
-      "run_at": "2026-11-24T23:26:04Z",
+      "run_at": "2026-11-30T20:18:32Z",
       "verified": 42,
       "errors": 1,
       "exit_code": 1,
@@ -2525,7 +2531,7 @@
       "state": "current",
       "file_sha256_now": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
       "file_sha256_at_run": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
-      "run_at": "2026-11-24T23:25:59Z",
+      "run_at": "2026-11-30T20:18:26Z",
       "verified": 33,
       "errors": 0,
       "exit_code": 0,
@@ -2572,7 +2578,7 @@
       "state": "current",
       "file_sha256_now": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
       "file_sha256_at_run": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
-      "run_at": "2026-11-24T23:25:59Z",
+      "run_at": "2026-11-30T20:18:27Z",
       "verified": 28,
       "errors": 4,
       "exit_code": 1,
@@ -2684,18 +2690,18 @@
       "target": "T07",
       "file": "verus-proofs/t07_raw_aes_wrap.rs",
       "state": "current",
-      "file_sha256_now": "f191b421247872ec41dc6658a52efa8359043e62758e5adb7a96b4abc971bff2",
-      "file_sha256_at_run": "f191b421247872ec41dc6658a52efa8359043e62758e5adb7a96b4abc971bff2",
-      "run_at": "2026-11-24T23:26:00Z",
-      "verified": 55,
+      "file_sha256_now": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
+      "file_sha256_at_run": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
+      "run_at": "2026-11-30T20:18:28Z",
+      "verified": 53,
       "errors": 0,
       "exit_code": 0,
-      "verus_output_line": "verification results:: 55 verified, 0 errors",
+      "verus_output_line": "verification results:: 53 verified, 0 errors",
       "failing_obligations": [],
       "expected_failures": [],
       "unexpected_failures": [],
       "expected_failures_not_seen": [],
-      "docs_result_line": "verification results:: 55 verified, 0 errors",
+      "docs_result_line": "verification results:: 53 verified, 0 errors",
       "docs_match_run": true,
       "level": "model_proved",
       "failure_explanation": "",
@@ -2791,9 +2797,9 @@
       "target": "T14",
       "file": "verus-proofs/t14_hierarchical_cache_gates.rs",
       "state": "current",
-      "file_sha256_now": "af7695406fe468929708f51bb9aa5b73eab80542d93ccd6473b7c4dd20172725",
-      "file_sha256_at_run": "af7695406fe468929708f51bb9aa5b73eab80542d93ccd6473b7c4dd20172725",
-      "run_at": "2026-11-24T23:26:05Z",
+      "file_sha256_now": "ee62a59033a3f0fbdeca502b192d76b78301f04498630cac49231444fa6c99b6",
+      "file_sha256_at_run": "ee62a59033a3f0fbdeca502b192d76b78301f04498630cac49231444fa6c99b6",
+      "run_at": "2026-11-30T20:18:33Z",
       "verified": 48,
       "errors": 1,
       "exit_code": 1,
@@ -2801,7 +2807,7 @@
       "failing_obligations": [
         {
           "function": "lemma_future_creation_rejected_EXPECTED_FAIL",
-          "line": 708
+          "line": 736
         }
       ],
       "expected_failures": [
@@ -2865,6 +2871,11 @@
           "text": "unwrap_or(Duration::ZERO) turns an error into zero and leaves a value unchanged."
         },
         {
+          "name": "H_DUR_WF",
+          "kind": "code_reading",
+          "text": "A Duration always has fewer than one billion nanoseconds, because the standard library normalizes it. A person read this in the standard library."
+        },
+        {
           "name": "H_DUR_ORD",
           "kind": "code_reading",
           "text": "Durations compare by seconds first and then nanoseconds. A person read this in the standard library."
@@ -2902,7 +2913,7 @@
       "state": "current",
       "file_sha256_now": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
       "file_sha256_at_run": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
-      "run_at": "2026-11-24T23:26:02Z",
+      "run_at": "2026-11-30T20:18:30Z",
       "verified": 55,
       "errors": 1,
       "exit_code": 1,
@@ -2921,7 +2932,7 @@
       "docs_result_line": "verification results:: 55 verified, 1 errors",
       "docs_match_run": true,
       "level": "model_partly",
-      "failure_explanation": "The failing check claims that two different (branch key id, version, context) inputs never give the same AAD. That claim is false. A longer id can absorb the first bytes of the version and context that follow a shorter id, and the proof gives a concrete pair with the same 42 bytes. Verus rejects the claim. A second check shows that the claim is false and not only unproved. The check was left failing and was not weakened. It is a finding about the layout, which the spec fixes. It is not a broken proof and not a mismatch between code and spec.",
+      "failure_explanation": "The failing check claims that two different (branch key id, version, context) inputs never give the same AAD. That claim is false. A longer id can absorb the first bytes of the version and context that follow a shorter id. The proof gives a concrete pair with the same 42 bytes. Verus rejects the claim. A second check shows that the claim is false and not only unproved. The check was left failing and was not weakened. It is a finding about the layout, which the spec fixes. It is not a broken proof and not a mismatch between code and spec.",
       "hypotheses": [
         {
           "name": "A_ALLOC",
@@ -2981,7 +2992,7 @@
       "state": "current",
       "file_sha256_now": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
       "file_sha256_at_run": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
-      "run_at": "2026-11-24T23:26:03Z",
+      "run_at": "2026-11-30T20:18:30Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -3048,7 +3059,7 @@
       "state": "current",
       "file_sha256_now": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
       "file_sha256_at_run": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
-      "run_at": "2026-11-24T23:25:52Z",
+      "run_at": "2026-11-30T20:18:20Z",
       "verified": 24,
       "errors": 0,
       "exit_code": 0,
@@ -3178,17 +3189,17 @@
       "target": "T09",
       "file": "verus-proofs/t09_commitment_policy_gates.rs",
       "state": "current",
-      "file_sha256_now": "8aff1192abe20dcc0cf04c1ca822918f9ace5af343391da826d59d340462c70a",
-      "file_sha256_at_run": "8aff1192abe20dcc0cf04c1ca822918f9ace5af343391da826d59d340462c70a",
-      "run_at": "2026-11-24T23:26:01Z",
-      "verified": 30,
+      "file_sha256_now": "84d28aa43c29e0c10fac81f168cf74a18d5e7a871ffea682db9cbdd56652b1d5",
+      "file_sha256_at_run": "84d28aa43c29e0c10fac81f168cf74a18d5e7a871ffea682db9cbdd56652b1d5",
+      "run_at": "2026-11-30T20:18:28Z",
+      "verified": 29,
       "errors": 1,
       "exit_code": 1,
-      "verus_output_line": "verification results:: 30 verified, 1 errors",
+      "verus_output_line": "verification results:: 29 verified, 1 errors",
       "failing_obligations": [
         {
           "function": "lemma_default_suite_equals_spec_default_EXPECTED_FAIL",
-          "line": 1281
+          "line": 1309
         }
       ],
       "expected_failures": [
@@ -3196,7 +3207,7 @@
       ],
       "unexpected_failures": [],
       "expected_failures_not_seen": [],
-      "docs_result_line": "verification results:: 30 verified, 1 errors",
+      "docs_result_line": "verification results:: 29 verified, 1 errors",
       "docs_match_run": true,
       "level": "model_partly",
       "failure_explanation": "The failing check states that for every commitment policy, the code's default suite is the default the spec text names. That is false for the Forbid policy (ESDK.FORBID_ENCRYPT_ALLOW_DECRYPT). The code returns suite 03 78. The spec text names suite 00 78. A code comment says the spec text is out of date, and a test checks that the code returns 03 78. Both suites are non-committing and both pass the Forbid encrypt gate, so the allow tables are not affected. Verus rejects the claim. A second check shows the claim is false and not only unproved. The check was left failing and was not weakened. It records a known difference between code and spec text. It is not a broken proof. Whether to change the spec text or the code is an owner decision.",
@@ -3214,12 +3225,17 @@
         {
           "name": "A_ID_LISTS",
           "kind": "assumed",
-          "text": "The list of the nine non-committing ids and the list of the two committing ids were typed by hand from the Key Commitment column of the spec."
+          "text": "The nine non-committing ids and the two committing ids were typed by hand. They come from the Key Commitment column of the spec."
         },
         {
           "name": "A_SPEC_DEFAULTS",
           "kind": "assumed",
           "text": "The spec default suite of each policy was typed by hand from commitment-policy.md."
+        },
+        {
+          "name": "A_ONLY_EXACT",
+          "kind": "assumed",
+          "text": "The spec says Get Encryption Materials MUST only support suites whose Key Commitment is False (or True). The proof reads that as the exact set of those suites. The sentence itself only sets an upper limit."
         },
         {
           "name": "A_ABSTRACT_STEPS",
@@ -3254,7 +3270,7 @@
         {
           "name": "H_NO_POLICY_IN_MATERIALS",
           "kind": "code_reading",
-          "text": "The materials have no policy field, and the completeness checks take the materials only. So SharedCmm::send() cannot check a policy."
+          "text": "The materials have no policy field, and the completeness checks take the materials only. So those checks cannot test a policy. SharedCmm::send() has the request but its body does not read the policy."
         },
         {
           "name": "H_ESDK_REGATE",
@@ -3274,7 +3290,7 @@
       "state": "current",
       "file_sha256_now": "f4ac8ddd77869ef116bfcc2c9c747463416f845aea39b6b2ae434a6c844aaa9f",
       "file_sha256_at_run": "f4ac8ddd77869ef116bfcc2c9c747463416f845aea39b6b2ae434a6c844aaa9f",
-      "run_at": "2026-11-24T23:25:52Z",
+      "run_at": "2026-11-30T20:18:20Z",
       "verified": 22,
       "errors": 0,
       "exit_code": 0,
@@ -3376,7 +3392,7 @@
       "state": "current",
       "file_sha256_now": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
       "file_sha256_at_run": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
-      "run_at": "2026-11-24T23:26:08Z",
+      "run_at": "2026-11-30T20:18:35Z",
       "verified": 47,
       "errors": 1,
       "exit_code": 1,
@@ -3450,7 +3466,7 @@
       "state": "current",
       "file_sha256_now": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
       "file_sha256_at_run": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
-      "run_at": "2026-11-24T23:26:09Z",
+      "run_at": "2026-11-30T20:18:36Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -3527,7 +3543,7 @@
       "state": "current",
       "file_sha256_now": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
       "file_sha256_at_run": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
-      "run_at": "2026-11-24T23:26:10Z",
+      "run_at": "2026-11-30T20:18:37Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -3599,7 +3615,7 @@
       "state": "current",
       "file_sha256_now": "5079d2fa38e8ea851025fbff988566d00c23dbfa9f9efb4be0352724c2bca585",
       "file_sha256_at_run": "5079d2fa38e8ea851025fbff988566d00c23dbfa9f9efb4be0352724c2bca585",
-      "run_at": "2026-11-24T23:26:11Z",
+      "run_at": "2026-11-30T20:18:38Z",
       "verified": 19,
       "errors": 0,
       "exit_code": 0,
@@ -3681,7 +3697,7 @@
       "state": "current",
       "file_sha256_now": "898a969dcbd0eb033d17e0c695bf38125d2eeb73d8859724c59a4a2f6bbde2c6",
       "file_sha256_at_run": "898a969dcbd0eb033d17e0c695bf38125d2eeb73d8859724c59a4a2f6bbde2c6",
-      "run_at": "2026-11-24T23:25:53Z",
+      "run_at": "2026-11-30T20:18:21Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -4854,17 +4870,17 @@
     },
     {
       "term": "Cache entry and partition id",
-      "text": "A cache entry holds branch key materials, a creation time and an expiry time. A partition id keeps the entries of one keyring apart from another's in a shared cache. The default is 16 random bytes in the version 4 UUID format."
+      "text": "A cache entry holds cached materials of one kind (the keyring caches branch key materials), a creation time and an expiry time. A partition id keeps the entries of one keyring apart from another's in a shared cache. The default is 16 random bytes in the version 4 UUID format."
     }
   ],
   "sources": [
     {
       "path": "docs/mpl-verification-targets.md",
-      "sha256": "d1af5077030b0a9bea732548b5efa999bc432758d4cc3f6e69d379dd8dea73ec"
+      "sha256": "1729e92a7a377f5855b308ec4e0a0843f10a446771d4910b631b1371d1f7728c"
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
-      "sha256": "3fb0441769163be4515ed0421cab80985f931cbbf0bed2f16b8213d90567bde4"
+      "sha256": "0a063a0d6c99ce0158a38e4f8e1168bad9737404b30d2548685911a345cc78d7"
     },
     {
       "path": "docs/mpl-verification-targets/02-capability-driven.md",
@@ -4872,7 +4888,7 @@
     },
     {
       "path": "docs/mpl-threat-model.md",
-      "sha256": "5f3f16fa289b419ef4a4f75dcfb534d7f7fb1d904d0f307df20c15241f399f6c"
+      "sha256": "009089b21b9d4101e344d7b5a55c669e9f878b732d11fe75a58ae34be155baec"
     },
     {
       "path": "docs/mpl-bug-reports/README.md",
@@ -4880,7 +4896,7 @@
     },
     {
       "path": "verus-proofs/README.md",
-      "sha256": "fa04b1f6fdfc8bd903b8de1c22d9f8e01e1d07b49abafb8c0f7ea7558de0bbe7"
+      "sha256": "97ee72a1da97ee6dc5ee5d4285c4c3816b0f6e682e4c4b611c41ffca69fb0657"
     },
     {
       "path": "verus-proofs/README-t03-t05.md",
@@ -4928,11 +4944,11 @@
     },
     {
       "path": "verus-proofs/t07_raw_aes_wrap.rs",
-      "sha256": "f191b421247872ec41dc6658a52efa8359043e62758e5adb7a96b4abc971bff2"
+      "sha256": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4"
     },
     {
       "path": "verus-proofs/t14_hierarchical_cache_gates.rs",
-      "sha256": "af7695406fe468929708f51bb9aa5b73eab80542d93ccd6473b7c4dd20172725"
+      "sha256": "ee62a59033a3f0fbdeca502b192d76b78301f04498630cac49231444fa6c99b6"
     },
     {
       "path": "verus-proofs/t10_compute_aad_uuid.rs",
@@ -4948,7 +4964,7 @@
     },
     {
       "path": "verus-proofs/t09_commitment_policy_gates.rs",
-      "sha256": "8aff1192abe20dcc0cf04c1ca822918f9ace5af343391da826d59d340462c70a"
+      "sha256": "84d28aa43c29e0c10fac81f168cf74a18d5e7a871ffea682db9cbdd56652b1d5"
     },
     {
       "path": "verus-proofs/c05_algorithm_suite_table.rs",
@@ -4976,7 +4992,7 @@
     },
     {
       "path": "dashboard/plain-english.json",
-      "sha256": "ad46cfd99161cac15ec6df800acf57b39e4dbbf5c5a313311b7984e3e2cb3559"
+      "sha256": "2b956c5bedd153234582e38b30af3eeb2dfe77ee9acae7478202b0e703ffa61c"
     }
   ]
 }
