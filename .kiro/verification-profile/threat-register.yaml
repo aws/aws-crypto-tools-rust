@@ -785,12 +785,12 @@ residual_risks:
 # The register's side of target <-> threat links, from docs/threat-model.md only.
 # relation: mitigates (default), related, or limits.
 target_links:
-  # §14 table, row 1 (Key commitment check), Threat ID "E1/E3, T8".
+  # §14 table, row 1 (Key commitment check), Threat ID "E3, T8"; E1 is related (note under the table).
   - target: VR-001
     threat: E1
     relation: related
     relies_on_text: "commitment-policy enforcement, not the commit-key check"
-    note: "listed in docs/threat-model.md §14 as E1/E3; proposal (pending user confirmation): E1 (suite downgrade) is stopped by commitment-policy enforcement, not by VR-001, so the YAML E3, T8 is the correct mitigates list"
+    note: "proposal confirmed by the user: E1 (suite downgrade) is stopped by the commitment-policy checks (CommitmentPolicy::allows_for_decrypt, not yet proven), not by VR-001; docs/threat-model.md §14 now lists E3, T8 and notes E1 as related"
     source: "docs/threat-model.md §14"
   - target: VR-001
     threat: E3

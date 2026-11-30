@@ -933,7 +933,7 @@ The fn-by-fn list and the reasons each model-only property is not in-crate are i
 
 | Priority | Score | Target | Property to Verify | Tool | Threat ID | Agent | File |
 |----------|-------|--------|-------------------|------|-----------|-------|------|
-| 1 | 16.0 | Key commitment check | Derived commit key == stored commit key (constant-time) before any decryption | Verus | E1/E3, T8 | `verus-header-parsing-proofs` | `esdk/src/message/header.rs` (`validate_suite_data`), `esdk/src/key_derivation.rs` (`derive_key_v2`) |
+| 1 | 16.0 | Key commitment check | Derived commit key == stored commit key (constant-time) before any decryption | Verus | E3, T8 | `verus-header-parsing-proofs` | `esdk/src/message/header.rs` (`validate_suite_data`), `esdk/src/key_derivation.rs` (`derive_key_v2`) |
 | 2 | 12.0 | Header auth tag ordering | Header tag verified before any frame is processed, in all paths | Verus | T1, T6 | `verus-header-parsing-proofs` | `esdk/src/decrypt.rs`, `esdk/src/message/header_auth.rs` |
 | 3 | 10.8 | Header/EDK parsing safety | Malformed input returns `Err`, never panics; EDK count > 0 and ≤ max before KMS calls | Verus | D1, D3 | `verus-header-parsing-proofs` | `esdk/src/message/header.rs` (`read_header_body`, `validate_max_encrypted_data_keys`), `encrypted_data_keys.rs` |
 | 4 | 9.6 | Frame sequence validation | Sequential frame numbers enforced (no gaps/reordering); final-frame handling correct | Verus | T2, T3 | `verus-header-parsing-proofs` | `esdk/src/message/body/body_decrypt.rs` |
@@ -941,6 +941,10 @@ The fn-by-fn list and the reasons each model-only property is not in-crate are i
 | 6 | 9.0 | AES-GCM panic freedom | All slice accesses (nonce, tag, ciphertext) in-bounds; wrappers never panic | Verus | D1 | `verus-zero-panic` | `prim/src/lib.rs` (`aes_encrypt`, `aes_decrypt`) |
 | 7 | 6.0 | Key-material zeroization | `PlaintextDataKey` (and the other secret key types) bytes are zeroed on drop. Zeroization now comes from `#[derive(Zeroize, ZeroizeOnDrop)]`; the existing model covers the removed `write_volatile` loop and is deferred | Verus | I1, I5 | `verus-unsafe-ffi-safety` | `mpl/src/structures/algorithm_suite.rs` |
 | 8 | 4.8 | Data-key non-disclosure (VR-011, information flow) | The plaintext data key and the derived message encryption key are never written directly to the output stream or returned to the caller; they reach output only through AES-GCM or, for the data key, as an EDK from the keyring. The V2 commitment value is derived from the data key but public by spec (header suite data), so it is a declassification. **Status (branch `vr011-confinement`):** confined to `esdk/src/secret.rs`, checked by the compiler (privacy) and clippy (`esdk/clippy.toml`), not by Verus. Verus covers only the secret types' accessors and the commitment declassification. Trusted: the TB-A adapters (`data_key_from_encryption_materials`, `data_key_from_decryption_materials`, `identity_copy`, `hkdf_v1`, `hkdf_v2_extract`, `hkdf_v2_expand_key`, `hkdf_v2_expand_commitment`, `seal`, `open`), aws-lc-rs, keyrings/CMMs. Out of scope: mpl key types and accessors, the ECDSA signing key, the `test-internals` feature. Not done: a verified encrypt/decrypt flow | Rust compiler + clippy; Verus (secret-type API only) | I1, I5, S3 | unassigned | `esdk/src/secret.rs`, `esdk/clippy.toml`; callers in `esdk/src/encrypt.rs`, `esdk/src/decrypt.rs`, `esdk/src/key_derivation.rs`, `esdk/src/message/body/*` |
+
+Row 1 (VR-001) lists E3 and T8. E1 (algorithm suite downgrade) is related but is not mitigated
+by VR-001: the commitment-policy checks (`CommitmentPolicy::allows_for_decrypt`) stop a
+downgrade. Those checks are not yet proven and are outside VR-001's scope.
 
 ### Verification Target Format (per recommendation)
 
@@ -955,7 +959,7 @@ recommendation:
   formal_spec: "∀ msg: decrypt(msg) → verified_commit_key(msg.header.suite_data) = true"
   tool: Verus
   estimated_effort: 2 engineer-weeks
-  threat_reference: E1/E3, T8
+  threat_reference: E3, T8
   trace_to_spec: "spec/client-apis/decrypt.md §Get the decryption materials; spec/client-apis/key-derivation.md#hkdf-commit-key"
   priority_score: 16.0
   rationale: "Critical elevation-of-privilege threat (CVE-2020-8897 class) with no existing
