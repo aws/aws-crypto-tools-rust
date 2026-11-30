@@ -1,10 +1,10 @@
 {
   "schema_version": 2,
-  "generated": "2026-11-30T13:21:15",
+  "generated": "2026-11-30T13:50:31",
   "toolkit_version": "1",
   "profile": "ESDK",
-  "repo_sha": "257e35d2",
-  "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers. Working tree had uncommitted changes.",
+  "repo_sha": "76e07248",
+  "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers.",
   "counts": [
     {
       "crate": "aws-esdk",
@@ -14,7 +14,7 @@
       "cmd": "make -C esdk verus",
       "cache_busted": true,
       "raw_line": "verification results:: 99 verified, 0 errors",
-      "line_index": 6
+      "line_index": 184
     },
     {
       "crate": "aws-esdk",
@@ -24,7 +24,7 @@
       "cmd": "make -C esdk verus",
       "cache_busted": true,
       "raw_line": "verification results:: 99 verified, 0 errors",
-      "line_index": 14
+      "line_index": 212
     },
     {
       "crate": "aws-mpl-primitives",
@@ -34,7 +34,7 @@
       "cmd": "make -C prim verus",
       "cache_busted": true,
       "raw_line": "verification results:: 18 verified, 0 errors",
-      "line_index": 3
+      "line_index": 30
     },
     {
       "crate": "aws-mpl-primitives",
@@ -44,7 +44,7 @@
       "cmd": "make -C prim verus",
       "cache_busted": true,
       "raw_line": "verification results:: 18 verified, 0 errors",
-      "line_index": 8
+      "line_index": 35
     }
   ],
   "models": {
@@ -1798,6 +1798,11 @@
     },
     {
       "id": "tags-known",
+      "status": "ok",
+      "detail": []
+    },
+    {
+      "id": "scope-vs-tags",
       "status": "ok",
       "detail": []
     },
@@ -4888,11 +4893,16 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "out of scope",
-        "scope_reason": "profile scope.out_of_scope: 'Underlying KMS security'; docs/threat-model.md §2 puts network transport security (assumed TLS) out of scope"
+        "text": "Outside the ESDK",
+        "reason": "MPL (aws-crypto-mpl), AWS KMS"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.1; severity and likelihood from Appendix A"
+      "source": "docs/threat-model.md §8.1; severity and likelihood from Appendix A",
+      "outside_components": [
+        "aws-crypto-mpl",
+        "ext::aws-kms"
+      ],
+      "coverage": "outside_scope"
     },
     {
       "id": "S2",
@@ -4924,7 +4934,9 @@
         "text": "no verification target"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.1; §10.1 S2"
+      "source": "docs/threat-model.md §8.1; §10.1 S2",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "S3",
@@ -4978,7 +4990,9 @@
         "text": "no verification target"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.1; severity and likelihood from Appendix A"
+      "source": "docs/threat-model.md §8.1; severity and likelihood from Appendix A",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "S4",
@@ -5006,11 +5020,16 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "out of scope",
-        "scope_reason": "profile scope.out_of_scope: 'Underlying KMS security'; docs/threat-model.md §2 puts AWS IAM policy correctness out of scope"
+        "text": "Outside the ESDK",
+        "reason": "MPL (aws-crypto-mpl), AWS KMS"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.1"
+      "source": "docs/threat-model.md §8.1",
+      "outside_components": [
+        "aws-crypto-mpl",
+        "ext::aws-kms"
+      ],
+      "coverage": "outside_scope"
     },
     {
       "id": "T1",
@@ -5115,7 +5134,9 @@
         "text": "Verus gate + compiler order"
       },
       "notes": "Appendix A places T1 in the High-impact column; §10.1 says Severity Critical.",
-      "source": "docs/threat-model.md §8.2; §10.1 T1"
+      "source": "docs/threat-model.md §8.2; §10.1 T1",
+      "outside_components": [],
+      "coverage": "mitigated"
     },
     {
       "id": "T2",
@@ -5189,7 +5210,9 @@
         "text": "Verus-proven, shipped code · Model only"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.2; §10.1 T2/T3"
+      "source": "docs/threat-model.md §8.2; §10.1 T2/T3",
+      "outside_components": [],
+      "coverage": "mitigated"
     },
     {
       "id": "T3",
@@ -5263,7 +5286,9 @@
         "text": "Verus-proven, shipped code · Model only"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.2; §10.1 T2/T3"
+      "source": "docs/threat-model.md §8.2; §10.1 T2/T3",
+      "outside_components": [],
+      "coverage": "mitigated"
     },
     {
       "id": "T4",
@@ -5296,7 +5321,9 @@
         "text": "no verification target"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.2; severity and likelihood from Appendix A"
+      "source": "docs/threat-model.md §8.2; severity and likelihood from Appendix A",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "T5",
@@ -5354,7 +5381,9 @@
         "text": "no verification target"
       },
       "notes": "§8.2 note at 9964b20b: the encryption context is authenticated through the header AAD (T1); VR-020 bears on it.",
-      "source": "docs/threat-model.md §8.2 (table and the T5 status note)"
+      "source": "docs/threat-model.md §8.2 (table and the T5 status note)",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "T6",
@@ -5407,7 +5436,9 @@
         "text": "Verus gate + compiler order"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.2"
+      "source": "docs/threat-model.md §8.2",
+      "outside_components": [],
+      "coverage": "mitigated"
     },
     {
       "id": "T7",
@@ -5440,7 +5471,9 @@
         "text": "no verification target"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.2"
+      "source": "docs/threat-model.md §8.2",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "T8",
@@ -5503,7 +5536,9 @@
         "text": "Verus-proven, shipped code · Verus gate + compiler order · Trusted (TCB row)"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.2"
+      "source": "docs/threat-model.md §8.2",
+      "outside_components": [],
+      "coverage": "mitigated"
     },
     {
       "id": "R1",
@@ -5551,7 +5586,9 @@
         "text": "no verification target"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.3"
+      "source": "docs/threat-model.md §8.3",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "R2",
@@ -5581,7 +5618,9 @@
         "text": "no verification target"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.3"
+      "source": "docs/threat-model.md §8.3",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "R3",
@@ -5667,7 +5706,9 @@
         "text": "Verus gate + compiler order"
       },
       "notes": "Appendix A places R3 in the Medium-impact column; §10.2 says Severity High. §10.2 also puts the encrypt side (VR-019, encrypt_gate) under R3.",
-      "source": "docs/threat-model.md §8.3; §10.2 R3"
+      "source": "docs/threat-model.md §8.3; §10.2 R3",
+      "outside_components": [],
+      "coverage": "mitigated"
     },
     {
       "id": "I1",
@@ -5749,7 +5790,9 @@
         "text": "Verus-proven, shipped code · Compiler / clippy"
       },
       "notes": "Appendix A places I1 in the Medium-impact column; §10.2 says Severity Critical (if exploited).",
-      "source": "docs/threat-model.md §8.4; §10.2 I1"
+      "source": "docs/threat-model.md §8.4; §10.2 I1",
+      "outside_components": [],
+      "coverage": "mitigated"
     },
     {
       "id": "I2",
@@ -5779,7 +5822,9 @@
         "text": "no verification target"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.4"
+      "source": "docs/threat-model.md §8.4",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "I3",
@@ -5811,7 +5856,9 @@
         "text": "no verification target"
       },
       "notes": "Appendix A places I3 in the Medium-likelihood row; §10.3 says Likelihood High (always observable).",
-      "source": "docs/threat-model.md §8.4; §10.3 I3"
+      "source": "docs/threat-model.md §8.4; §10.3 I3",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "I4",
@@ -5853,7 +5900,9 @@
         "text": "no verification target"
       },
       "notes": "Appendix A places I4 in the Low-impact column; §10.3 says Severity Medium.",
-      "source": "docs/threat-model.md §8.4; §10.3 I4"
+      "source": "docs/threat-model.md §8.4; §10.3 I4",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "I5",
@@ -5936,7 +5985,9 @@
         "text": "Verus-proven, shipped code · Compiler / clippy"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.4"
+      "source": "docs/threat-model.md §8.4",
+      "outside_components": [],
+      "coverage": "mitigated"
     },
     {
       "id": "I6",
@@ -5966,7 +6017,9 @@
         "text": "no verification target"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.4"
+      "source": "docs/threat-model.md §8.4",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "D1",
@@ -6067,7 +6120,9 @@
         "text": "Verus-proven, shipped code · Model only · Not started"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.5; §10.1 D1"
+      "source": "docs/threat-model.md §8.5; §10.1 D1",
+      "outside_components": [],
+      "coverage": "mitigated"
     },
     {
       "id": "D2",
@@ -6136,7 +6191,9 @@
         "text": "no verification target"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.5"
+      "source": "docs/threat-model.md §8.5",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "D3",
@@ -6196,7 +6253,9 @@
         "text": "Verus-proven, shipped code · Model only"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.5; severity and likelihood from Appendix A"
+      "source": "docs/threat-model.md §8.5; severity and likelihood from Appendix A",
+      "outside_components": [],
+      "coverage": "mitigated"
     },
     {
       "id": "D4",
@@ -6227,7 +6286,9 @@
         "text": "no verification target"
       },
       "notes": "In scope: the ESDK's own control is the EDK count limit checked while parsing the header (§10.1 D1, §15.1); the KMS calls happen in the MPL keyrings.",
-      "source": "docs/threat-model.md §8.5"
+      "source": "docs/threat-model.md §8.5",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "D5",
@@ -6258,11 +6319,15 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "out of scope",
-        "scope_reason": "profile scope.out_of_scope: 'Internals of the MPL keyrings, CMMs, key stores and caches (trusted dependency)'"
+        "text": "Outside the ESDK",
+        "reason": "MPL (aws-crypto-mpl)"
       },
       "notes": "docs/threat-model.md §2 lists the Caching CMM in scope; this (ESDK) dashboard follows the profile scope, which treats MPL caches as a trusted dependency.",
-      "source": "docs/threat-model.md §8.5"
+      "source": "docs/threat-model.md §8.5",
+      "outside_components": [
+        "aws-crypto-mpl"
+      ],
+      "coverage": "outside_scope"
     },
     {
       "id": "E1",
@@ -6337,7 +6402,9 @@
         "text": "no verification target"
       },
       "notes": "Stopped by commitment-policy enforcement (§7.2 step 3: esdk/src/decrypt.rs, esdk/src/materials.rs, mpl/src/cmm/default_cmm.rs); §10.1 E3 says the policy checks remain unproven.",
-      "source": "docs/threat-model.md §8.6"
+      "source": "docs/threat-model.md §8.6",
+      "outside_components": [],
+      "coverage": "none"
     },
     {
       "id": "E2",
@@ -6367,11 +6434,16 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "out of scope",
-        "scope_reason": "profile scope.out_of_scope: 'Internals of the MPL keyrings, CMMs, key stores and caches (trusted dependency)'; §10.2 calls it a configuration choice"
+        "text": "Outside the ESDK",
+        "reason": "MPL (aws-crypto-mpl), AWS KMS"
       },
       "notes": null,
-      "source": "docs/threat-model.md §8.6; §10.2 E2"
+      "source": "docs/threat-model.md §8.6; §10.2 E2",
+      "outside_components": [
+        "aws-crypto-mpl",
+        "ext::aws-kms"
+      ],
+      "coverage": "outside_scope"
     },
     {
       "id": "E3",
@@ -6447,7 +6519,9 @@
         "text": "Verus-proven, shipped code · Verus gate + compiler order · Trusted (TCB row)"
       },
       "notes": "§10.1 says Likelihood Low; the Appendix A matrix puts E3 in the Medium-likelihood row.",
-      "source": "docs/threat-model.md §8.6; §10.1 E3"
+      "source": "docs/threat-model.md §8.6; §10.1 E3",
+      "outside_components": [],
+      "coverage": "mitigated"
     },
     {
       "id": "E4",
@@ -6476,11 +6550,15 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "out of scope",
-        "scope_reason": "profile scope.out_of_scope: 'Internals of the MPL keyrings, CMMs, key stores and caches (trusted dependency)'"
+        "text": "Outside the ESDK",
+        "reason": "MPL (aws-crypto-mpl)"
       },
       "notes": "docs/threat-model.md §2 lists the Caching CMM in scope; this (ESDK) dashboard follows the profile scope, which treats MPL caches as a trusted dependency.",
-      "source": "docs/threat-model.md §8.6"
+      "source": "docs/threat-model.md §8.6",
+      "outside_components": [
+        "aws-crypto-mpl"
+      ],
+      "coverage": "outside_scope"
     },
     {
       "id": "E5",
@@ -6513,9 +6591,18 @@
         "text": "no verification target"
       },
       "notes": "The Target column says A9 (AWS credentials) although the threat is about the EDK limit; kept as written.",
-      "source": "docs/threat-model.md §8.6"
+      "source": "docs/threat-model.md §8.6",
+      "outside_components": [],
+      "coverage": "none"
     }
   ],
+  "threat_coverage": {
+    "total": 31,
+    "mitigated": 11,
+    "none": 15,
+    "outside_scope": 5,
+    "outside_label": "Outside the ESDK"
+  },
   "residual_risks": [
     {
       "id": "RR1",
