@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
-  "generated": "2026-11-30T12:50:20",
+  "generated": "2026-11-30T13:01:18",
   "toolkit_version": "1",
   "profile": "ESDK",
-  "repo_sha": "9aec43e9",
+  "repo_sha": "b471b339",
   "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers.",
   "counts": [
     {
@@ -502,8 +502,8 @@
         "residual_text": "**not** Verus-proven: the AES-GCM key length (16/24/32) and the IV validity — enforced inside `aws-lc-rs` (`UnboundKey::new` / `Nonce::try_assume_unique_for_key` return `Err`), a trusted boundary; and the crypto itself (aws-lc-rs `seal`/`open`, FFI)"
       },
       "oracle_mismatch": [],
-      "yaml_status": "model_only_non_ffi",
-      "drift": true,
+      "yaml_status": "in_crate",
+      "drift": false,
       "components": [
         "aws-mpl-primitives",
         "aws-lc-rs"
@@ -1619,7 +1619,7 @@
     {
       "path": "docs/verification-recommendations.md",
       "role": "recommendations",
-      "sha256": "d980a295616cbe9a802b03fe3e35bf28e18164fb38d674c9480a0b8015181863"
+      "sha256": "799a1c8115a03a6d04403a9a732cd3b1a74b5ab0c2c5b1ad3539a3a01135ebb8"
     },
     {
       "path": "docs/verus-proofs-report.md",
@@ -1629,7 +1629,7 @@
     {
       "path": ".kiro/verification-profile/threat-register.yaml",
       "role": "threat_register",
-      "sha256": "2d3a037c41241d85ec5c4073467ae796ef5852b9a44b73aa3101b9c9855987c3",
+      "sha256": "17d86f82b14cf1820cb18807d26e06e4fd8c55ca7dc0511e4b5a95a5123148a6",
       "baseline": "9964b20b"
     },
     {
@@ -1808,17 +1808,8 @@
     },
     {
       "id": "tag-vs-target",
-      "status": "warn",
-      "detail": [
-        "D1 -> VR-003 (a): part lives in aws-esdk::message::header_types; D1 is tagged aws-esdk::message::header, aws-esdk::message::encrypted_data_keys",
-        "D1 -> VR-003 (a): part lives in aws-esdk::message::v1_header_body; D1 is tagged aws-esdk::message::header, aws-esdk::message::encrypted_data_keys",
-        "D1 -> VR-003 (a): part lives in aws-esdk::message::serialize_functions; D1 is tagged aws-esdk::message::header, aws-esdk::message::encrypted_data_keys",
-        "T2 -> VR-005 (a): part lives in aws-esdk::message::body::body_encrypt; T2 is tagged aws-esdk::message::body::body_decrypt, aws-esdk::message::body::body_aad",
-        "T2 -> VR-005 (b): part lives in aws-esdk::message::body::body_encrypt; T2 is tagged aws-esdk::message::body::body_decrypt, aws-esdk::message::body::body_aad",
-        "T3 -> VR-005 (a): part lives in aws-esdk::message::body::body_encrypt; T3 is tagged aws-esdk::message::body::body_decrypt, aws-esdk::message::body::body_aad",
-        "T3 -> VR-005 (b): part lives in aws-esdk::message::body::body_encrypt; T3 is tagged aws-esdk::message::body::body_decrypt, aws-esdk::message::body::body_aad",
-        "D1 -> VR-007 (b): part lives in aws-esdk::decrypt; D1 is tagged aws-esdk::message::header, aws-esdk::message::encrypted_data_keys"
-      ]
+      "status": "ok",
+      "detail": []
     },
     {
       "id": "diagram-nodes",
@@ -1837,10 +1828,8 @@
     },
     {
       "id": "yaml-status-drift",
-      "status": "warn",
-      "detail": [
-        "VR-006: recommendations YAML status 'model_only_non_ffi'; profile parts at verus_in_crate, trusted (status oracle docs/verus-proofs-report.md section 3)"
-      ]
+      "status": "ok",
+      "detail": []
     },
     {
       "id": "direct-deps",
@@ -2158,6 +2147,7 @@
       "threats": [
         "T1",
         "T5",
+        "D1",
         "E1"
       ],
       "assets": [],
@@ -2976,6 +2966,7 @@
         }
       ],
       "threats": [
+        "D1",
         "D3"
       ],
       "assets": [],
@@ -3057,6 +3048,7 @@
         }
       ],
       "threats": [
+        "D1",
         "D3"
       ],
       "assets": [],
@@ -3099,6 +3091,7 @@
         }
       ],
       "threats": [
+        "D1",
         "D3"
       ],
       "assets": [],
@@ -3135,6 +3128,7 @@
       "tcb_rows": [],
       "targets": [],
       "threats": [
+        "D1",
         "D3"
       ],
       "assets": [],
@@ -3278,6 +3272,8 @@
         }
       ],
       "threats": [
+        "T2",
+        "T3",
         "I3"
       ],
       "assets": [],
@@ -5136,7 +5132,8 @@
       "actors": null,
       "components": [
         "aws-esdk::message::body::body_decrypt",
-        "aws-esdk::message::body::body_aad"
+        "aws-esdk::message::body::body_aad",
+        "aws-esdk::message::body::body_encrypt"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -5209,7 +5206,8 @@
       "actors": null,
       "components": [
         "aws-esdk::message::body::body_decrypt",
-        "aws-esdk::message::body::body_aad"
+        "aws-esdk::message::body::body_aad",
+        "aws-esdk::message::body::body_encrypt"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -5983,7 +5981,12 @@
       "actors": null,
       "components": [
         "aws-esdk::message::header",
-        "aws-esdk::message::encrypted_data_keys"
+        "aws-esdk::message::encrypted_data_keys",
+        "aws-esdk::message::serialize_functions",
+        "aws-esdk::message::v1_header_body",
+        "aws-esdk::message::v2_header_body",
+        "aws-esdk::message::header_types",
+        "aws-esdk::decrypt"
       ],
       "scope": "in_scope",
       "scope_reason": null,
