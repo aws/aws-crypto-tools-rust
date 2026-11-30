@@ -1,9 +1,13 @@
 # ESDK Verification Dashboard — Design
 
-**Status:** proposed. A working throwaway prototype exists at
-`.agents/tasks/dashboard-proto/` (`gen_dashboard.py`, `verification-status.json`,
-`dashboard.html`); this doc describes the production version to build from it.
-The prototype renders only the per-target view (the Targets tab of §5).
+**Status:** built. The generator is
+`.kiro/verification-toolkit/dashboard/gen_dashboard.py` (setup, commands and
+checks in `.kiro/verification-toolkit/dashboard/README.md`). It reads the
+structured sources in `.kiro/verification-profile/` (`threat-register.yaml`,
+`components.yaml`, `target-descriptions.yaml`, `diagrams/*.mmd`) and writes the
+committed `docs/verification-dashboard.html` and `docs/verification-status.json`.
+The throwaway prototype in `.agents/tasks/dashboard-proto/` is superseded. This
+doc remains the design reference for the built version.
 **Revised:** November 2026: the ladder (§3) now follows the verus skill's nine
 levels, and §4.1 defines `verification-status.json` schema v1 (per-feature-set
 counts, `parts[]` per target, the drift flag, TCB rows), with counts read
@@ -852,6 +856,11 @@ New questions for the tabs (numbered Q1–Q9 in the text above):
 
 ## 10. Build plan
 
+*Done.* This plan has been carried out; it is kept as the record of what was
+planned. There is no `make dashboard` target: the generator is run directly
+(see `.kiro/verification-toolkit/dashboard/README.md`). The prototype is
+superseded.
+
 The prototype proves the shape of tab 1; the production version is a
 multi-file build (generator + status schema + HTML renderer + `make dashboard`
 target) and warrants the full plan → implement → review loop, run in a worktree
@@ -859,7 +868,7 @@ target) and warrants the full plan → implement → review loop, run in a workt
 `.agents/tasks/dashboard-proto/` is the reference for the rendered layout and
 the v1 JSON schema, and is discarded once the production version lands.
 
-What the tabs add (no implementation now; after the §9 answers):
+What the tabs add (built after the §9 answers):
 
 - **Generator.**
   - Schema v2 output (§4.1) with `sources[]` hashes and `checks[]`.

@@ -19,7 +19,7 @@ code. Never call them one.
 |----------|------|---------------------|
 | **(1) Changing ESDK code**, need existing proofs to keep passing | §1 (ladder), §2 (orientation), §3 (did-I-break-it), §4 (soundness rules) | §5–§7 |
 | **(2) Adding a proof** for code you wrote | §1–§4, then §5 (add-a-proof), §6 (agents), §10 (recipe R1) | §7 if you are not re-scoping a target |
-| **(3) Maintainer** deriving or re-syncing targets | all of it, especially §6 (agents), §7 (targets & drift), §9 (review/CI), §10 (toolkit) | — |
+| **(3) Maintainer** deriving or re-syncing targets | all of it, especially §6 (agents), §7 (targets & drift), §9 (review/CI), §10 (toolkit), §11 (dashboard) | — |
 
 A type-(1) reader gets the full value of this guide from §1–§4 alone.
 
@@ -562,6 +562,60 @@ if and only if no finding is `blocker` or `major`.
 `T-feasibility.md` (the step 1 note, `feasibility.md`), `T-mutations-log.md`
 (the step 3 log, `logs/mutations.md`) and `T-review.md` (the step 6 review,
 `review.md`, and the shape of `verdict.json`).
+
+---
+
+## 11. The verification dashboard
+
+`docs/verification-dashboard.html` is one self-contained page (no network, opens
+from `file://`) that shows the verification status in three tabs. It is built
+from `docs/verification-status.json`, which the generator writes next to it.
+The design is `docs/verification-dashboard-design.md`.
+
+- **Targets.** One row per target with a plain-language description of what it
+  protects and what is proven, its linked threats, and one chip per part at
+  that part's ladder level.
+- **Components.** The crate-to-module tree with each component's spec, and the
+  Mermaid architecture and dataflow diagrams. The MPL (`aws-crypto-mpl`) is
+  one external node; it is never expanded into modules.
+- **Threat model.** Assets, adversary models, threat actors, attack trees, the
+  STRIDE register, and the links between threats and targets with each
+  target's proof levels.
+
+**Regenerating it.** The generator is
+`.kiro/verification-toolkit/dashboard/gen_dashboard.py`; its README in the same
+folder has every option and check. One-time setup (Python 3.11 or later; PyYAML
+is pinned in `requirements.txt`):
+
+```sh
+cd .kiro/verification-toolkit/dashboard
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+Then the full run, from the repository root. It runs every verify command once
+for live counts and takes minutes:
+
+```sh
+.kiro/verification-toolkit/dashboard/.venv/bin/python .kiro/verification-toolkit/dashboard/gen_dashboard.py
+```
+
+Only a full run with live counts may update the committed HTML and JSON. A
+`--no-verify` run shows no counts, and the generator refuses (exit 2, nothing
+written) to write it to the committed paths; give it `--out-json` and
+`--out-html` paths elsewhere, for example under `.agents/tasks/`.
+
+**Where the facts come from.** Levels and targets come from the profile.
+The other facts come from the structured sources in `.kiro/verification-profile/`:
+`threat-register.yaml` (written by `threat-model-generator` with
+`docs/threat-model.md`), `components.yaml` and `diagrams/*.mmd` (written by
+`spec-analyzer`), and `target-descriptions.yaml`. `ai-verification-update`
+keeps all four in step with the docs in the same edit and then does a full
+run.
+
+**Drift warnings.** The warning bar at the top of the page lists every check
+that is not `ok`. Each one is a real disagreement between the sources, the
+docs, the profile or the code. Resolve it in the sources or the docs; do not
+silence the check.
 
 ---
 

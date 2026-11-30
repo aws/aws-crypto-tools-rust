@@ -5,6 +5,9 @@ AWS Encryption SDK Rust implementation, following the pipeline in
 `.kiro/agents/ai-verification-pipeline.md` and the target prioritization in
 `docs/verification-recommendations.md`.
 
+The status of every target, component and threat is shown in the dashboard
+`docs/verification-dashboard.html` (see `docs/esdk-verification-developers-guide.md` §11).
+
 ## In-crate proofs (shipped `esdk` code)
 
 Shipped `esdk` code is now verified in place with `cargo-verus`. Pure
