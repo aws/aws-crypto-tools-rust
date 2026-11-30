@@ -24,8 +24,10 @@
 // algorithm_suite.rs, with the sentences of commitment-policy.md, which read the "Key Commitment"
 // column of algorithm-suites.md. The domain is finite: 3 policies times 11 suites. Both sides are
 // typed in by hand and Verus checks that the two typings agree for all 33 pairs. The result is only
-// as good as the two copies. It does not show that the spec is right, that the code calls the tables
-// correctly, or that any threat is mitigated. The repository's tests check the same facts on
+// as good as the two copies. The spec sentences "MUST only support ... Key Commitment value of X" are
+// typed as exact sets, which is a reading of the spec (A_ONLY_EXACT, header section 4). The result
+// does not show that the spec is right, that the code calls the tables correctly, or that any threat
+// is mitigated. The repository's tests check the same facts on
 // four representative suites (two committing, 05 78 and 04 78; two non-committing, 00 78 and 01 78)
 // for each policy, and the defaults (mpl/tests/test_commitment_policy.rs :25-43), plus selected
 // DefaultCmm cases (mpl/tests/test_default_cmm.rs). Seven of the nine non-committing ids are never
@@ -47,8 +49,8 @@
 //
 // WHAT IS NEW HERE (not in C05 or C07): the policy model (code SECTION 3), the spec statements of
 // commitment-policy.md (code SECTION 4), the table theorems R1 to R5, the model of the two gates (R6 to
-// R10), the policy part of the `send()` boundary (R11 to R13; `cmm_send` and `lemma_send_shape` are a
-// copy of C07's model, see header section 5), the witnesses and the finding F1 (code SECTION 8).
+// R10), the policy part of the `send()` boundary (R11 to R13; `cmm_send` is a retyped copy of C07's
+// model of `send()`, see header section 5), the witnesses and the finding F1 (code SECTION 8).
 //
 // STATUS: PARTLY PROVED. Everything verifies except ONE obligation that Verus REJECTS ON PURPOSE
 // (EXPECTED_FAIL):
@@ -60,17 +62,17 @@
 // (mpl/tests/test_commitment_policy.rs :89). This is a known and documented difference between
 // the code and the spec text, not a hidden defect. Both suites are non-committing, so the allow-tables
 // are not affected (`lemma_forbid_default_stays_inside_the_policy`). The lemma is left failing:
-// not weakened, not assumed, not commented out. `lemma_forbid_default_differs_from_spec` proves the
+// not weakened, not assumed, not commented out. `lemma_forbid_default_differs_from_typed_spec` proves the
 // concrete difference as an ordinary lemma, `lemma_default_claim_is_false` shows the failing statement is
-// false and not merely unproved, and `lemma_default_equals_spec_iff_not_forbid` shows it fails for
+// false and not merely unproved, and `lemma_default_equals_typed_spec_iff_not_forbid` shows it fails for
 // Forbid and for no other policy.
-// Result line:  `verification results:: 30 verified, 1 errors`  (the 1 error is the lemma above)
+// Result line:  `verification results:: 29 verified, 1 errors`  (the 1 error is the lemma above)
 //
 // =============================================================================
 // WHAT IS PROVED (relative to the model, the hypotheses and the assumptions in header section 4)
 // =============================================================================
 // Every theorem name below is a statement about the MODEL and the TYPED spec sentences, not about the
-// shipped code or the spec file as such. Names with `agrees_with_typed_spec` or `model_` say so.
+// shipped code or the spec file as such. Names with `typed_spec` or `model_` say so.
 //   R1  theorem_commitment_flag_agrees   for each of the 11 suites, the key commitment flag of the
 //                                      code table equals the "Key Commitment" column of the spec table,
 //                                      both are True exactly for 04 78 and 05 78, and the two tables
@@ -78,10 +80,12 @@
 //   R2  theorem_encrypt_table_agrees_with_typed_spec   for all 3 policies and all 11 suites, the model of the code's
 //                                      `allows_for_encrypt` equals the typed form of "Get Encryption Materials MUST only
 //                                      support algorithm suites that have a Key Commitment value of
-//                                      False (Forbid) / True (both Require policies)".
+//                                      False (Forbid) / True (both Require policies)", read as an exact
+//                                      set (A_ONLY_EXACT).
 //   R3  theorem_decrypt_table_agrees_with_typed_spec   the same for the model of `allows_for_decrypt`: "MUST support all
-//                                      algorithm suites" (Forbid, Require-Allow) and "MUST only
-//                                      support ... True" (Require-Require).
+//                                      algorithm suites" (Forbid, Require-Allow; all 11 ESDK suites) and
+//                                      "MUST only support ... True" (Require-Require; exact set,
+//                                      A_ONLY_EXACT).
 //   R4  theorem_allowed_sets_by_id       the allowed and rejected sets by id. Encrypt: Forbid takes the
 //                                      nine non-committing ids and rejects 04 78 and 05 78; both
 //                                      Require policies take 04 78 and 05 78 and reject the nine.
@@ -92,8 +96,8 @@
 //                                      only on decrypt (strictest decrypt policy inside the others).
 //   R5  theorem_defaults_pass_the_gates  the default suite of each policy passes that policy's encrypt
 //                                      and decrypt gate, for the code defaults and for the spec defaults.
-//       lemma_spec_default_ids           the spec defaults have ids 00 78, 05 78, 05 78.
-//       theorem_require_defaults_match_spec   both Require defaults are 05 78, as the spec says.
+//       lemma_typed_spec_default_ids     the typed spec defaults have ids 00 78, 05 78, 05 78 (in `spec_row`).
+//       theorem_require_defaults_agree_with_typed_spec   both Require defaults equal the typed spec default, 05 78.
 //   R6  theorem_enc_gate_exact           `get_encryption_materials` fails at the gate exactly when the
 //                                      request names a suite the policy does not allow for encryption;
 //                                      with no requested suite the gate cannot fire. For every value of
@@ -113,25 +117,27 @@
 //   R9  theorem_dec_gate_before_keyring  a rejected suite gives the gate error and the keyring is not
 //                                      called, for every value of the other steps; the keyring is
 //                                      called only after the gate passed and after the merge, the
-//                                      verification key and the builder succeeded.
+//                                      verification key and the builder succeeded; and it is called
+//                                      whenever those four passed, also when the keyring itself fails
+//                                      or changes the suite (the `keyring_called` flag is a label of the
+//                                      model for "the keyring step was reached").
 //   R10 theorem_dec_success              an Ok result has the request's suite, which is allowed; the
 //                                      keyring was called; every other step succeeded.
 //       theorem_dec_ok_when_all_pass     the converse.
 //   R11 theorem_model_default_cmm_send_enc, theorem_model_default_cmm_send_dec   for the DefaultCmm model, an Ok
 //                                      result through the model of `send()` has an allowed suite. The
 //                                      policy part is new here (it follows from R7 and R10).
-//       cmm_send, lemma_send_shape       A COPY OF C07's model of `send()` (`cmm_send_enc`, `cmm_send_dec`)
-//                                      and of the shape that C07 proves in `theorem_cmm_send_ok_implies_
-//                                      complete` (an Ok result needs the completeness verdict, a CMM error
-//                                      comes back unchanged), retyped over this file's `Res`, with the
-//                                      completeness verdict `complete` as an abstract boolean in place of
-//                                      C07's `enc_complete` and `dec_complete`. It is kept so that R11 to
-//                                      R13 can be stated here. It is not new. C07 has the proof for its
-//                                      own model.
-//   R12 witness_model_send_has_no_policy_input   NEW (C07 has no policy). The model of `send()` has no
-//                                      policy input: a complete result with a disallowed suite passes it
-//                                      (a custom CMM, not the DefaultCmm). A fact about the model of
-//                                      `send()`, not a finding.
+//       cmm_send                         A COPY OF C07's model of `send()` (`cmm_send_enc`, `cmm_send_dec`),
+//                                      retyped over this file's `Res`, with the completeness verdict
+//                                      `complete` as an abstract boolean in place of C07's `enc_complete`
+//                                      and `dec_complete`. It is a definition, kept so that R11 to R13 can
+//                                      be stated here. It is not new. C07's shape theorems about it are
+//                                      not copied.
+//   R12 witness_model_send_has_no_policy_input   NEW (C07 has no policy). A complete result with a
+//                                      disallowed suite passes the model of `send()` (a custom CMM, not
+//                                      the DefaultCmm). This is true by the definition of `cmm_send`,
+//                                      which has no policy parameter. It restates H_SEND_BODY and is no
+//                                      evidence for it. A fact about the model, not a finding.
 //   R13 lemma_esdk_regate                NEW. After the model of the ESDK's own re-check (one `if` per side),
 //                                      an Ok result has an allowed suite for ANY result a CMM gave
 //                                      `send()`, and the R12 witness is refused. Restates two `if`
@@ -144,7 +150,7 @@
 //   witness_decrypt_cases. They show the premises are satisfiable and every outcome (gate error,
 //   later error, success) occurs.
 //   F1  lemma_default_suite_equals_spec_default_EXPECTED_FAIL   REJECTED ON PURPOSE (code SECTION 8).
-//       lemma_default_equals_spec_iff_not_forbid, lemma_forbid_default_differs_from_spec,
+//       lemma_default_equals_typed_spec_iff_not_forbid, lemma_forbid_default_differs_from_typed_spec,
 //       lemma_default_claim_is_false, lemma_forbid_default_stays_inside_the_policy   proved.
 //
 // =============================================================================
@@ -152,17 +158,20 @@
 // =============================================================================
 //   * That the shipped code has any of these properties (model level only; A_CODE_COPY, A_SPEC_COPY,
 //     H_MODEL_MATCH).
-//   * That TM-MPL-006 or TM-MPL-008 is mitigated. The model shows the allow-tables equal the spec
-//     sentences and that the DefaultCmm model returns only allowed suites. It does not show that a
+//   * That TM-MPL-006 or TM-MPL-008 is mitigated. The model shows the allow-tables equal the typed spec
+//     sentences (A_ONLY_EXACT) and that the DefaultCmm model returns only allowed suites. It does not show that a
 //     message with a given suite is authentic, that the policy configured on a client is the one the
 //     operator wants, that every caller passes the real policy, that a committing suite is secure, or
 //     anything about the cryptography of key commitment (TM-MPL-006 and TM-MPL-008 also cover the
 //     ESDK message checks and the future caching CMM, which are not modeled). This file is a
 //     regression guard for the tables, not a defense.
 //   * That the spec is right. The spec sentences are taken as given (A_SPEC_COPY, A_SPEC_DEFAULTS).
-//   * That every call path reaches the DefaultCmm gates. A custom CMM does not run them; `send()`
-//     does not run a policy check (R12, H_SEND_BODY, H_NO_POLICY_IN_MATERIALS). The ESDK re-check
-//     (R13) is code reading.
+//   * That every call path reaches the DefaultCmm gates. A custom CMM does not run them. `send()` does
+//     not read the policy and runs no policy check (code reading, H_SEND_BODY; R12 is true by the
+//     definition of `cmm_send`). The ESDK re-check after the CMM (R13) is code reading.
+//   * The ESDK's own gates on the requested or parsed suite before the CMM is called
+//     (esdk/src/encrypt.rs :340, esdk/src/decrypt.rs :413). They are not modeled and are not a
+//     statement of this file (H_ESDK_REGATE names them).
 //   * The keyring transition check, the completeness checks, the materials builders, the reserved
 //     encryption-context key, signing-key generation, the merge of the reproduced context (T12), the
 //     verification key, AAD and any keyring behavior. They are abstract inputs (A_ABSTRACT_STEPS). The
@@ -266,8 +275,9 @@
 // `spec_decrypt_supported`, `spec_default_suite`, the id lists (read off the Key Commitment column).
 // Code-derived: `code_row` (copied), `c_committing`, `c_default_suite`, `c_allows_encrypt`,
 // `c_allows_decrypt`, the step order of `get_enc` and `dec_model`, `cmm_send`, `esdk_*_accept`.
-// Model decisions that are interpretations (A_NAME_MAP, A_ABSTRACT_STEPS):
+// Model decisions that are interpretations (A_NAME_MAP, A_ONLY_EXACT, A_ABSTRACT_STEPS):
 //   * the spec name ESDK.ALG_AES_256_GCM_IV12_TAG16_NO_KDF is the variant `AlgAes256GcmIv12Tag16NoKdf`;
+//   * "MUST only support ... value of X" is the exact set of suites with Key Commitment X;
 //   * every step other than the gate and the keyring suite rule is an abstract boolean.
 //
 // =============================================================================
@@ -299,7 +309,16 @@
 //  A_ID_LISTS (ASSUMED, typed by hand). `id_non_committing` (nine ids) and `id_committing` (two ids) are
 //    typed from the same column. They are a third typing, used for R1 and R4.
 //  A_SPEC_DEFAULTS (ASSUMED, typed by hand). `spec_default_suite` is typed from commitment-policy.md
-//    :83, :91 and :99. The ids 00 78 and 05 78 are checked against `spec_row` (`lemma_spec_default_ids`).
+//    :83, :91 and :99. The ids 00 78 and 05 78 are checked against `spec_row` (`lemma_typed_spec_default_ids`).
+//  A_ONLY_EXACT (ASSUMED, a reading of the spec). "MUST only support algorithm suites that have a Key
+//    Commitment value of X" (commitment-policy.md :84, :92, :100, :101) bounds the supported set from
+//    above. The model types it as "supported exactly when the Key Commitment equals X" in
+//    `spec_encrypt_supported` and, for Require-Require, in `spec_decrypt_supported`. That also needs
+//    every suite with value X to be supported, which the sentence does not say. "MUST support all
+//    algorithm suites" (:85, :93) is typed as true for all 11 ESDK suites; the S3EC and DBE suites it
+//    also covers are not modeled (H_ONE_FORMAT). R2, R3 and R4 compare the code with these readings. A
+//    code table that also rejected some True suite under a Require policy would meet the upper bound
+//    and fail R2.
 //  A_NAME_MAP (ASSUMED). The spec name ESDK.ALG_AES_256_GCM_IV12_TAG16_NO_KDF is the C05 variant
 //    `AlgAes256GcmIv12Tag16NoKdf` (same name, spec id 00 78 in the spec table).
 //
@@ -348,7 +367,9 @@
 //    commitment policy field and the completeness checks take the materials only
 //    (materials_checks.rs :157-190). `grep -rli commitment_policy mpl/src` (it matches file content)
 //    lists exactly four files: `cmm/types.rs`, `cmm/fluent_builders.rs`, `cmm/default_cmm.rs` and
-//    `structures/mod.rs`. None is a materials file. So `send()` has no way to check a policy.
+//    `structures/mod.rs`. None is a materials file. So the completeness checks
+//    cannot test a policy. `send()` has the request, which holds the policy, and could read it before
+//    the call. Its body does not (H_SEND_BODY).
 //  H_ESDK_REGATE (CODE READING). The ESDK applies the same two predicates after the CMM returned
 //    (esdk/src/materials.rs :202 and :130) and before the call (esdk/src/encrypt.rs :340,
 //    esdk/src/decrypt.rs :413). `esdk_*_accept` models only the first of each pair.
@@ -373,13 +394,12 @@
 //   the two completeness checks and the `send()` bodies. T09 uses one of the transition rules (suite
 //   unchanged) as H_KEYRING_FRAME, written as one line, and does not prove the predicate. C07 says
 //   `SharedCmm::send()` "checks completeness only" and that the policy is T09; T09 states the model
-//   fact behind that (R12) and does not re-prove the completeness check. ONE C07 STATEMENT IS COPIED:
-//   `cmm_send` and `lemma_send_shape` (code SECTION 6) are a retyped copy of C07's `cmm_send_enc`,
-//   `cmm_send_dec` and of the shape in `theorem_cmm_send_ok_implies_complete` and
-//   `theorem_cmm_send_dec_ok_implies_complete`, over `Res` and an abstract `complete` flag. C07's
-//   `theorem_default_cmm_over_send` (DefaultCmm over one keyring, about materials) is not copied. What is
-//   new on the `send()` boundary is R11 (the suite of a DefaultCmm result through `send()` is allowed),
-//   R12 and R13.
+//   fact behind that (R12) and does not re-prove the completeness check. ONE C07 DEFINITION IS COPIED:
+//   `cmm_send` (code SECTION 6) is a retyped copy of C07's `cmm_send_enc` and `cmm_send_dec`, over
+//   `Res` and an abstract `complete` flag. C07's shape theorems about it (`theorem_cmm_send_ok_implies_
+//   complete` and the decrypt one) are not copied, and neither is `theorem_default_cmm_over_send`
+//   (DefaultCmm over one keyring, about materials). What is new on the `send()` boundary is R11 (the
+//   suite of a DefaultCmm result through `send()` is allowed), R12 and R13.
 // T12 (merge of the reproduced context) and T10, T20, C04: not used. The merge is the step `merge_ok`.
 //
 // =============================================================================
@@ -390,7 +410,7 @@
 //    (ALG_AES_256_GCM_IV12_TAG16_HKDF_SHA384_ECDSA_P384); commitment-policy.md :83 says
 //    ALG_AES_256_GCM_IV12_TAG16_NO_KDF (00 78). Concrete example: the code default signs with ECDSA P-384
 //    and derives with HKDF-SHA384; the spec default has no signature and the identity KDF
-//    (`lemma_forbid_default_differs_from_spec`). The code comment (commitment_policy.rs :45-47) calls the
+//    (`lemma_forbid_default_differs_from_typed_spec`). The code comment (commitment_policy.rs :45-47) calls the
 //    spec text out of date and names the Dafny `Defaults.dfy`; neither claim was checked here. The test
 //    at mpl/tests/test_commitment_policy.rs :89 pins 03 78. The two Require policies agree with the spec.
 //    No severity is assigned and no exploit is claimed: both suites are non-committing, both pass the
@@ -403,12 +423,17 @@
 //    (:99, :115, :186, :209, :217, :226). A caller that branches on the kind alone cannot tell a policy
 //    rejection from a reserved-key error. The messages differ. The model's `Site` is a label of the
 //    model, not a value in the code.
-//  O3 (observation, the boundary). `SharedCmm::send()` checks completeness only (R12). For the DefaultCmm
-//    the gate makes the result policy-correct (R11). A custom CMM that returns a disallowed suite passes
-//    `send()`; a caller of the ESDK has the suite refused by the ESDK re-check (R13, H_ESDK_REGATE); a
-//    caller of the MPL alone gets no policy check from `send()`. The spec places the obligation on the
-//    CMM (default-cmm.md for the DefaultCmm; cmm-interface.md :116 says only "SHOULD contain the same
-//    algorithm suite"), so this is not recorded as a failing obligation.
+//  O3 (observation, the boundary). `SharedCmm::send()` runs the completeness check and reads no policy
+//    (H_SEND_BODY; R12 is true by the definition of `cmm_send`). For the DefaultCmm the gate makes the
+//    result policy-correct (R11). A custom CMM that returns a disallowed suite passes `send()`; a caller
+//    of the ESDK has the suite refused by the ESDK re-check (R13, H_ESDK_REGATE); a caller of the MPL
+//    alone gets no policy check from `send()`. The spec puts the obligation on the CMM:
+//    commitment-policy.md :84-85, :92-93 and :100-101 say that Get Encryption Materials and Decrypt
+//    Materials, which the file links to the CMM interface, MUST only support or MUST support the
+//    stated suites. Those sentences cover any CMM. (cmm-interface.md :116 is a different sentence: the
+//    materials SHOULD contain the requested suite. It is not the source of this obligation.) So a
+//    custom CMM that returns a disallowed suite breaks a MUST on that CMM, and this is not recorded as
+//    a failing obligation of T09.
 //  O4 (observation). `esdk/tests/test_cmm_algorithm_suite_override.rs` has a custom CMM that returns a
 //    suite other than the requested one; the ESDK accepts it when the policy allows it (the test's own
 //    doc comment cites encrypt.md for "MAY be different"). The policy re-check (R13) is the check that
@@ -713,7 +738,7 @@ pub open spec fn c_allows_decrypt(p: Policy, s: Suite) -> bool {
 // Written from the three policy sections of commitment-policy.md (lines 79-101 of the file). The
 // differences from the code side are on purpose: the spec side reads the "Key Commitment" column
 // of the copied SPEC table (`spec_row`), not the code table, and states "MUST only support ...
-// value of False/True" as an equality with a required value.
+// value of False/True" as an equality with a required value (A_ONLY_EXACT, header section 4).
 
 /// The spec "Key Commitment" column of the copied spec table.
 pub open spec fn spec_committing(s: Suite) -> bool { spec_row(s).key_commitment }
@@ -871,7 +896,7 @@ proof fn theorem_defaults_pass_the_gates(p: Policy)
 
 /// R5b. The ids of the two spec defaults, typed from the spec text (00 78 for the NO_KDF 256 row,
 /// 05 78) against the spec table.
-proof fn lemma_spec_default_ids()
+proof fn lemma_typed_spec_default_ids()
     ensures
         spec_row(spec_default_suite(Policy::ForbidEncryptAllowDecrypt)).id == 0x0078,
         spec_row(spec_default_suite(Policy::RequireEncryptAllowDecrypt)).id == 0x0578,
@@ -881,7 +906,7 @@ proof fn lemma_spec_default_ids()
 
 /// R5c. The two Require defaults of the code are the spec default (05 78). Compared as suites and
 /// as ids.
-proof fn theorem_require_defaults_match_spec(p: Policy)
+proof fn theorem_require_defaults_agree_with_typed_spec(p: Policy)
     requires
         p != Policy::ForbidEncryptAllowDecrypt,
     ensures
@@ -1042,12 +1067,16 @@ proof fn theorem_dec_gate_exact(p: Policy, s: Suite, d: DecIn)
 /// allow gives the gate error and the keyring is never called, for every value of the other steps
 /// (spec: "The request MUST fail if the algorithm suite on the request is not supported by the
 /// commitment policy"). The keyring is called only after the gate passed and after the merge, the
-/// verification key and the builder succeeded (it is the last step, :242-249).
+/// verification key and the builder succeeded (it is the last step, :242-249), and it is called
+/// whenever they all passed, including when the keyring then fails or changes the suite.
 proof fn theorem_dec_gate_before_keyring(p: Policy, s: Suite, d: DecIn)
     ensures
         !c_allows_decrypt(p, s) ==> dec_model(p, s, d) == (DecOut { res: Res::Err(Site::Gate), keyring_called: false }),
         dec_model(p, s, d).keyring_called ==> c_allows_decrypt(p, s),
         dec_model(p, s, d).keyring_called ==> (d.merge_ok && d.vk_ok && d.build_ok),
+        // the converse: when the gate and the three steps before the keyring pass, the keyring is
+        // called, whether it then succeeds, fails or changes the suite
+        (c_allows_decrypt(p, s) && d.merge_ok && d.vk_ok && d.build_ok) ==> dec_model(p, s, d).keyring_called,
 {
 }
 
@@ -1085,10 +1114,11 @@ proof fn theorem_dec_ok_when_all_pass(p: Policy, s: Suite, d: DecIn)
 // `SharedCmm::get_encryption_materials().send()` and `decrypt_materials().send()` call the CMM and
 // then run `check_encryption_materials_complete` / `check_decryption_materials_complete` on the
 // OUTPUT alone (cmm/fluent_builders.rs :168-174, :316-322). Those two checks take only the materials
-// (materials_checks.rs :157-190) and the materials hold no commitment policy, so `send()` cannot
-// check the policy. C07 proves the transition checks (keyring side) and what the two completeness
-// checks are; it does not prove anything about the policy. T09 owns the policy gate and says here
-// what `send()` adds: nothing about the policy.
+// (materials_checks.rs :157-190) and the materials hold no commitment policy, so the checks cannot
+// test one. `send()` has the request, which holds the policy, and could read it before the call.
+// Its body does not (H_SEND_BODY). C07 proves the transition checks (keyring side) and what the two
+// completeness checks are; it does not prove anything about the policy. T09 owns the policy gate
+// and states here what the model of `send()` does: it has no policy input.
 
 /// COPY OF C07's model (`cmm_send_enc`, `cmm_send_dec`), retyped over `Res`; not new in T09.
 /// `send()` of a CMM call, by the order of its steps: the CMM's result, then the completeness check
@@ -1101,19 +1131,9 @@ pub open spec fn cmm_send(r: Res, complete: bool) -> Res {
     }
 }
 
-/// COPY of the shape C07 proves (`theorem_cmm_send_ok_implies_complete`), over `Res`; not new in T09.
-/// What the model of `send()` does: an error of the CMM comes back unchanged; an Ok result needs the
-/// completeness verdict and is the CMM's own suite. The policy is not mentioned.
-proof fn lemma_send_shape(r: Res, complete: bool)
-    ensures
-        r is Err ==> cmm_send(r, complete) == r,
-        cmm_send(r, complete) is Ok ==> (complete && r is Ok && cmm_send(r, complete)->Ok_0 == r->Ok_0),
-        (r is Ok && !complete) ==> cmm_send(r, complete) == Res::Err(Site::Later),
-{
-}
-
-/// R11 (model of the DefaultCmm through the model of send, NEW: the policy part). For the DefaultCmm model, a call that returns Ok through `send()` has
-/// an encrypt-allowed suite, for every request and every value of the other steps.
+/// R11 (model of the DefaultCmm through the model of send, NEW: the policy part). For the DefaultCmm
+/// model, a call that returns Ok through `send()` has an encrypt-allowed suite, for every request and
+/// every value of the other steps.
 proof fn theorem_model_default_cmm_send_enc(p: Policy, req: Option<Suite>, later_ok: bool, kr_ok: bool, kr_suite: Suite, complete: bool)
     requires
         cmm_send(get_enc(p, req, later_ok, kr_ok, kr_suite), complete) is Ok,
@@ -1138,11 +1158,11 @@ proof fn theorem_model_default_cmm_send_dec(p: Policy, s: Suite, d: DecIn, compl
 }
 
 /// R12 (the boundary, a witness). A CMM that is not the DefaultCmm and returns a complete result
-/// with a suite the policy does not allow passes `send()`: the model has no policy input, so it
-/// cannot reject. Encrypt: Forbid policy, committing suite 05 78. This is a statement about the
-/// model of `send()` (A_COMPLETE_ABSTRACT, H_SEND_BODY), not a finding: the spec asks the CMM, not
-/// `send()`, to keep to the policy (default-cmm.md for the DefaultCmm; cmm-interface.md :116 says
-/// only "SHOULD contain the same algorithm suite").
+/// with a suite the policy does not allow passes the model of `send()`. Encrypt: Forbid policy,
+/// committing suite 05 78. This is true by the definition of `cmm_send`, which has no policy
+/// parameter. It restates H_SEND_BODY and is no evidence for it (A_COMPLETE_ABSTRACT). It is not a
+/// finding: the spec puts the policy MUST on the CMM operations (commitment-policy.md :84-85,
+/// :92-93, :100-101), so it covers any CMM. cmm-interface.md :116 is a different sentence.
 proof fn witness_model_send_has_no_policy_input()
     ensures
         !c_allows_encrypt(Policy::ForbidEncryptAllowDecrypt, Suite::AlgAes256GcmHkdfSha512CommitKeyEcdsaP384),
@@ -1241,8 +1261,8 @@ proof fn witness_encrypt_needs_keyring_frame()
 {
 }
 
-/// Decrypt: the gate error with no keyring call, even when every other step would succeed; and the
-/// success cases.
+/// Decrypt: the gate error with no keyring call, even when every other step would succeed; the
+/// success cases; and the two cases where the keyring is called and fails or changes the suite.
 proof fn witness_decrypt_cases()
     ensures
         ({
@@ -1259,6 +1279,14 @@ proof fn witness_decrypt_cases()
             &&& dec_model(Policy::ForbidEncryptAllowDecrypt, Suite::AlgAes256GcmHkdfSha512CommitKey,
                     all_ok(Suite::AlgAes256GcmHkdfSha512CommitKey))
                     == (DecOut { res: Res::Ok(Suite::AlgAes256GcmHkdfSha512CommitKey), keyring_called: true })
+            // the keyring was called and failed, and the keyring was called and changed the suite
+            &&& dec_model(Policy::ForbidEncryptAllowDecrypt, Suite::AlgAes256GcmHkdfSha512CommitKey,
+                    DecIn { merge_ok: true, vk_ok: true, build_ok: true, kr_ok: false,
+                            kr_suite: Suite::AlgAes256GcmHkdfSha512CommitKey })
+                    == (DecOut { res: Res::Err(Site::Later), keyring_called: true })
+            &&& dec_model(Policy::ForbidEncryptAllowDecrypt, Suite::AlgAes256GcmHkdfSha512CommitKey,
+                    all_ok(Suite::AlgAes128GcmIv12Tag16NoKdf))
+                    == (DecOut { res: Res::Err(Site::Later), keyring_called: true })
         }),
 {
 }
@@ -1284,25 +1312,29 @@ proof fn lemma_default_suite_equals_spec_default_EXPECTED_FAIL(p: Policy)
 
 /// F1, exactly where it fails: the default equals the spec default for the two Require policies and
 /// for no other policy.
-proof fn lemma_default_equals_spec_iff_not_forbid(p: Policy)
+proof fn lemma_default_equals_typed_spec_iff_not_forbid(p: Policy)
     ensures
         (c_default_suite(p) == spec_default_suite(p)) <==> (p != Policy::ForbidEncryptAllowDecrypt),
 {
 }
 
 /// F1, the concrete example. Under Forbid the code default has id 03 78 and the spec default has id
-/// 00 78. The code default signs (ECDSA P-384) and derives with HKDF-SHA384; the spec default does not
-/// sign and has the identity KDF. The other fields of the two code rows that are not about signing or
-/// the KDF are the same (key length, IV and tag length, commit KDF, format version, data length).
-proof fn lemma_forbid_default_differs_from_spec()
+/// 00 78. The spec side is read from `spec_row`: the spec row of 03 78 has the ECDSA P-384 signature
+/// and the HKDF-SHA384 KDF, the spec row of the spec default 00 78 has no signature and the identity
+/// KDF. The code side is read from `code_row`: the code default signs (ECDSA P-384) and derives with
+/// HKDF-SHA384. The remaining claims compare two rows of the code table (the code default and the
+/// row of the spec default): key length, IV and tag length, commit KDF, format version, data length.
+proof fn lemma_forbid_default_differs_from_typed_spec()
     ensures
         c_default_suite(Policy::ForbidEncryptAllowDecrypt) != spec_default_suite(Policy::ForbidEncryptAllowDecrypt),
         code_id(c_default_suite(Policy::ForbidEncryptAllowDecrypt)) == 0x0378,
         spec_row(spec_default_suite(Policy::ForbidEncryptAllowDecrypt)).id == 0x0078,
         code_row(c_default_suite(Policy::ForbidEncryptAllowDecrypt)).asym == Some(CAsym::EcdsaP384),
         code_row(c_default_suite(Policy::ForbidEncryptAllowDecrypt)).enc_kdf == CKdf::HkdfSha384,
-        code_row(spec_default_suite(Policy::ForbidEncryptAllowDecrypt)).asym is None,
-        code_row(spec_default_suite(Policy::ForbidEncryptAllowDecrypt)).enc_kdf == CKdf::IdentityKdf,
+        spec_row(c_default_suite(Policy::ForbidEncryptAllowDecrypt)).asym == Some(SSig::EcdsaP384Sha384),
+        spec_row(c_default_suite(Policy::ForbidEncryptAllowDecrypt)).kdf == SKdf::Hkdf(SHash::Sha384),
+        spec_row(spec_default_suite(Policy::ForbidEncryptAllowDecrypt)).asym is None,
+        spec_row(spec_default_suite(Policy::ForbidEncryptAllowDecrypt)).kdf == SKdf::Identity,
         code_row(c_default_suite(Policy::ForbidEncryptAllowDecrypt)).key_len
             == code_row(spec_default_suite(Policy::ForbidEncryptAllowDecrypt)).key_len,
         code_row(c_default_suite(Policy::ForbidEncryptAllowDecrypt)).iv_len
@@ -1324,7 +1356,7 @@ proof fn lemma_default_claim_is_false()
     ensures
         exists|p: Policy| c_default_suite(p) != spec_default_suite(p),
 {
-    lemma_forbid_default_differs_from_spec();
+    lemma_forbid_default_differs_from_typed_spec();
     assert(c_default_suite(Policy::ForbidEncryptAllowDecrypt) != spec_default_suite(Policy::ForbidEncryptAllowDecrypt));
 }
 
@@ -1363,7 +1395,7 @@ proof fn theorem_t09_summary(p: Policy, s: Suite)
     theorem_allowed_sets_by_id(p, s);
     theorem_defaults_pass_the_gates(p);
     if p != Policy::ForbidEncryptAllowDecrypt {
-        theorem_require_defaults_match_spec(p);
+        theorem_require_defaults_agree_with_typed_spec(p);
     }
 }
 

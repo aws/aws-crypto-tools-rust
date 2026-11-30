@@ -20,13 +20,9 @@
 // STATUS: PARTLY PROVED, relative to the model and to the hypotheses of section 4.
 //   `verification results:: 48 verified, 1 errors`
 // The one error is on purpose. Verus REJECTS the obligation
-//     lemma_future_creation_rejected_EXPECTED_FAIL        (R4d, finding F1, section 5)
-// which states "the TTL gate accepts an entry only if its creation time is not later than the
-// reading". It is false: the shipped gate accepts a creation time in the future for every TTL
-// (:991-994). `lemma_future_creation_example` proves inputs that meet every `requires` of the
-// obligation and violate its `ensures`. The obligation is not weakened, not assumed, not
-// commented out. Everything else verifies. No other obligation is left failing, and none was
-// invented.
+//     lemma_future_creation_rejected_EXPECTED_FAIL        (R4d, finding F1)
+// F1 is told once, in section 5. The obligation is not weakened, not assumed and not commented out.
+// Everything else verifies. No other obligation is left failing, and none was invented.
 //
 // MODEL BOUNDARY (decided here)
 //   In : the TTL gate (:989-995); the kind gate (:1000-1008); the match around both at the two call
@@ -34,14 +30,21 @@
 //        the keyring puts (:698-702, :941-945); the default partition id (:626-639) with the `uuid`
 //        bit rewrite it relies on; a shared cache as a map from identifier to the last entry put;
 //        the T13 identifier preimage, only as far as its first byte (the resource id).
-//   Out: the key store call, the key wrap and unwrap, the storm-tracking cache, LRU eviction and the
-//        cache-level expiry (a cache can only turn a hit into a miss, which moves a lookup from
-//        UseKey or Fail to Refresh), usage counters, the quality of the entropy source, SHA-384
-//        beyond A_DIGEST_CR, which BranchKey entry a keyring gets (T13), and every early `Err`
-//        return at the two call sites: the cache read `get_cache_entry(..).send().await.map_err(..)?`
-//        (:673-681, :916-924), the key store `.send().await?`, `CacheEntry::builder()...build()?`
-//        and the put `.send().await?`. `lookup` has three outcomes; the shipped function also has
-//        these error exits before and after the match.
+//   Out: the key store call, the key wrap and unwrap, and the storm-tracking cache.
+//        LRU eviction and the cache-level expiry. A cache can only turn a hit into a miss, which
+//        moves a lookup from UseKey or Fail to Refresh.
+//        Usage counters, and the quality of the entropy source.
+//        SHA-384 beyond A_DIGEST_CR, and which BranchKey entry a keyring gets (T13).
+//        The builder checks on the TTL: a zero TTL is rejected (:547-551), and with a storm-tracking
+//        cache a grace period that is not below the TTL is rejected (:583-592). The model takes the
+//        TTL as an input and does not model what `build()` accepts.
+//        Every early `Err` return at the two call sites: the cache read
+//        `get_cache_entry(..).send().await.map_err(..)?` (:673-681, :916-924), the key store
+//        `.send().await?`, `CacheEntry::builder()...build()?` and the put `.send().await?`.
+//        `lookup` has three outcomes. The shipped function also has these error exits before and
+//        after the match.
+//        Concurrent access. The model's cache `run` is a sequence of writes, and a lookup sees the
+//        state after the last one.
 //
 // INDEX OF HYPOTHESES AND ASSUMPTIONS (definitions in section 4)
 //   ASSUMED (premise or definition, not proved here):
@@ -57,6 +60,7 @@
 //     H_STD_UNIX           Timespec::checked_add_duration, Unix only (copied from T06)
 //     H_STD_SUB            SystemTime::duration_since
 //     H_UNWRAP_OR          `unwrap_or(Duration::ZERO)` (:993)
+//     H_DUR_WF             every `Duration` has nanos < 1e9 (`dur_wf`, a premise of most theorems)
 //     H_DUR_ORD            Duration orders lexicographically on (secs, nanos)
 //     H_UUID_BUILDER       `uuid` 1.27.0 `from_random_bytes` rewrites bytes 6 and 8 only
 //     H_CACHE_GET          what `put_cache_entry` and `get_cache_entry` do
@@ -75,7 +79,7 @@
 //                                 is rejected.
 //   R3  lemma_gate_monotone_in_reader_ttl   the gate is monotone in the TTL: a longer TTL accepts what
 //                                 a shorter one accepts, at the same reading.
-//       lemma_rejected_stays_rejected   a rejected entry stays rejected at later readings.
+//       lemma_rejected_stays_rejected (R3b)   a rejected entry stays rejected at later readings.
 //       (That the gate has no writer-TTL input is code reading of the signature at :989, not proved.)
 //   R4  theorem_future_creation_is_fresh   creation later than now: accepted for every TTL; the
 //                                 elapsed value is zero.
@@ -84,11 +88,13 @@
 //       theorem_clock_set_back_extends_window (R4c)   after a clock set back by `delta`, an entry is
 //                                 accepted for `ttl + delta` of real time.
 //       lemma_future_creation_rejected_EXPECTED_FAIL (R4d)   FAILS ON PURPOSE. Finding F1.
-//   R5  theorem_bug09_window, lemma_bug09_witness
+//   R5  theorem_bug09_window      for a whole-second TTL `s` (the a1e23d7 check took `ttl_seconds: u64`),
 //                                 the a1e23d7 check (`as_secs() <= ttl_seconds`) and the current check
-//                                 differ exactly on ages in the open window (ttl, ttl + 1 s); the
-//                                 BUG-09 reproducer is a proved witness.
-//       lemma_regression_test_points   the two samples of the BUG-09 regression test, at model level.
+//                                 differ exactly on ages in the open window (s, s + 1 s).
+//       lemma_bug09_witness (R5b)   the BUG-09 reproducer (TTL 1 s, age 1.5 s) as a proved witness.
+//       lemma_regression_test_points (R5c)   the two samples of the BUG-09 regression test (TTL 1.5 s),
+//                                 for the current gate only. It is not an old-versus-new comparison:
+//                                 the a1e23d7 check takes whole seconds and has no 1.5 s case.
 //   R6  theorem_keyring_entry_shape   the entry the keyring puts is BranchKey, created at the clock
 //                                 reading used for the expiry, expiring exactly `ttl` later.
 //       lemma_keyring_entry_none_iff_overflow (R6a)   the model has no entry exactly when
@@ -98,13 +104,13 @@
 //   R7  theorem_kind_gate         `as_branch_key_materials` is Ok exactly for BranchKey and returns
 //                                 that entry's own materials; the other three kinds are Err.
 //   R8  theorem_lookup_characterization   which entries give UseKey, Fail and Refresh in the model.
-//       theorem_wrong_kind_fails_closed, lemma_wrong_kind_blocks_while_fresh
+//       theorem_wrong_kind_fails_closed (R8b), lemma_wrong_kind_blocks_while_fresh (R8c)
 //                                 a wrong-kind entry is never used as a branch key; it fails the call
 //                                 while the TTL gate accepts it, and is treated as a miss after.
-//       lemma_refresh_then_use    after the keyring's put at reading `now`, a lookup at `x <= now +
+//       lemma_refresh_then_use (R8d)   after the keyring's put at reading `now`, a lookup at `x <= now +
 //                                 ttl` uses the new branch key. The shipped refresh branch itself
 //                                 does not re-read the cache.
-//   R9  lemma_preimage_starts_with_resource_id, lemma_other_resource_id_never_collides
+//   R9  lemma_preimage_starts_with_resource_id, lemma_other_resource_id_never_collides_under_cr
 //                                 under A_DIGEST_CR, an identifier of a preimage whose first byte is
 //                                 not 0x02 is never a keyring identifier.
 //   R10 The kind check does not fire in the model, under A_DIGEST_CR, A_FOREIGN_RESOURCE_ID and the
@@ -117,8 +123,9 @@
 //                                 write is not a no-op in the model.
 //       R10e lemma_foreign_hypothesis_is_needed   without A_FOREIGN_RESOURCE_ID the invariant fails.
 //   R11 lemma_kind_gate_blind_to_bug06   the kind gate does not see BUG-06 (both writers are BranchKey).
-//   R12 theorem_partition_id_is_v4, lemma_partition_id_keeps_122_bits, from_random_bytes_exec,
-//       generate_partition_id_exec   GIVEN H_UUID_BUILDER and A_RNG_FILL: the default partition id
+//   R12 theorem_model_partition_id_has_v4_bits, lemma_partition_id_keeps_122_bits (R12b),
+//       from_random_bytes_exec, generate_partition_id_exec
+//                                 GIVEN H_UUID_BUILDER and A_RNG_FILL: the default partition id
 //                                 has 16 bytes, version nibble 4, variant bits `10`, and it keeps every
 //                                 other random bit; an entropy failure is an Err and no id is
 //                                 produced. For every value of the entropy source.
@@ -126,9 +133,15 @@
 //
 // WHAT IS NOT PROVED
 //   * That the shipped code has these properties (model level only).
-//   * That the gate and the put use one clock reading. The shipped gate reads `SystemTime::now()`
-//     inside (:990), the put reads it again (:698, :941). Only the explicit two-reading lemmas
+//   * That the gate and the put use one clock reading (A_ONE_READING). Only the two-reading lemmas
 //     (R3, R4c, R6b, R8d) relate two readings.
+//   * Concurrent interleavings of a cache read and a put by another thread or keyring. The model
+//     is sequential: a lookup sees the state after the last write of `run` (R10 covers "any
+//     sequence of writes", not their interleaving with a read).
+//   * The end-to-end window of R4c. R4c is about the keyring's gate alone. With the shipped
+//     `LocalCmc` an entry is also subject to the cache's own expiry (`expiry_time > now` on the
+//     cache's clock, local.rs :145) and to eviction, which can end the window earlier. The model
+//     does not combine the two.
 //   * Any `Err` return at the two call sites: the cache read (:673-681, :916-924), the key store,
 //     `build()` and the put. The model's `lookup` is total. A cache read that fails (for example a
 //     throttling error from a storm-tracking cache) returns before the match and is outside R8.
@@ -146,7 +159,7 @@
 //   * Panic freedom of `SystemTime::now() + ttl` (T06, BUG-01, open). Here an overflowing add is a
 //     put that does not happen (R6a).
 //   * That cached entries carry no suite or commitment state (target part (d)). That is code
-//     reading of `CacheEntryInner` (cmc/entry.rs :141-147): materials, two times, a usage counter.
+//     reading of `CacheEntryInner` (cmc/entry.rs :141-146): materials, two times, a usage counter.
 //   * That TM-MPL-010 is mitigated. The proof says what the model does; it does not say the threat
 //     is closed or open.
 //
@@ -154,7 +167,8 @@
 // 1. SOURCE MODELED  (repo esdk-native-mpl, branch MPL-Verus, HEAD 6dbbf90)
 // =============================================================================
 //   mpl/src/aws_kms/hierarchical_keyring.rs
-//     :547-551   build: only a zero TTL is rejected
+//     :547-551   build: a zero TTL is rejected
+//     :583-592   build: with a storm-tracking cache, a grace period >= ttl is rejected
 //     :595-598   partition id: caller string `.into_bytes()`, else `generate_partition_id()?`
 //     :626-639   generate_partition_id: 16 bytes from `generate_random_bytes`, then
 //                `uuid::Builder::from_random_bytes(bytes).into_uuid().as_bytes().to_vec()`
@@ -168,7 +182,7 @@
 //     :989-995   cache_entry_within_limits: `let now = SystemTime::now()` (:990),
 //                `now.duration_since(creation).unwrap_or(ZERO)` (:991-993), `elapsed <= ttl` (:994)
 //     :1000-1008 as_branch_key_materials: `BranchKey(bkm) => Ok(bkm)`, `_ => Err(Validation ..)`
-//   mpl/src/cmc/entry.rs :23-32 CachedMaterials (four variants), :141-147 CacheEntryInner
+//   mpl/src/cmc/entry.rs :24-33 CachedMaterials (four variants), :141-146 CacheEntryInner
 //   mpl/src/cmc/local.rs :131-157 get_fresh, :280-300 put (replaces the entry at the identifier),
 //     :302-310 get
 //   mpl/src/aws_kms/cache_entry_identifier.rs :18, :42-60 (the T13 preimage; resource id 0x02)
@@ -201,20 +215,18 @@
 // =============================================================================
 //   model                         shipped
 //   ----------------------------  -----------------------------------------------------------
-//   Dur {secs: u64, nanos: u32}   std::time::Duration (nanos < 1e9 is the std invariant)
+//   Dur {secs: u64, nanos: u32}   std::time::Duration (nanos < 1e9: H_DUR_WF)
 //   Time {secs, nanos: int}       std::time::SystemTime (copied from T06 section 1)
 //   Range, unix64, A_TIME_RANGE   copied from T06
 //   st_checked_add                SystemTime::checked_add, copied from T06 (H_STD_UNIX there)
 //   duration_since                SystemTime::duration_since (H_STD_SUB); None is the Err
 //   elapsed(now, c)               `now.duration_since(entry.creation_time()).unwrap_or(Duration::ZERO)`
-//                                 (:991-993). `now` is a parameter; the shipped line reads the clock
-//                                 at :990 (A_ONE_READING)
+//                                 (:991-993). `now` is a parameter (A_ONE_READING)
 //   dur_le                        `elapsed <= ttl` on Duration (:994; H_DUR_ORD)
-//   within_limits(now, c, ttl)    cache_entry_within_limits (:989-995). Extra parameter `now`
-//                                 compared with the shipped `(entry, ttl)`: the entry's creation time
-//                                 is `c`, and `now` stands for the reading taken at :990
+//   within_limits(now, c, ttl)    cache_entry_within_limits (:989-995). The entry's creation time is
+//                                 `c`; `now` is the extra parameter (A_ONE_READING)
 //   within_limits_a1e23d7         the same function at a1e23d7 (BUG-09)
-//   Kind, Entry                   CachedMaterials (entry.rs :23-32) and CacheEntry (entry.rs :141-147)
+//   Kind, Entry                   CachedMaterials (entry.rs :24-33) and CacheEntry (entry.rs :141-146)
 //   keyring_entry                 `CacheEntry::builder().materials(BranchKey(..)).creation_time(now)
 //                                 .expiry_time(now + ttl)` (:698-702, :941-945). `now` is the put's
 //                                 own reading (:698, :941). `None` is the overflow of `now + ttl`
@@ -262,10 +274,12 @@
 //  A_ELAPSED_FITS (ASSUMED). `range_fits(r)`: the difference of two instants in the range is at
 //    most `Duration::MAX`. For `unix64()` the difference is at most 2^64 - 1 seconds plus 999999999
 //    ns, which is exactly `Duration::MAX`, so it holds with no room to spare (`lemma_unix64_fits`).
-//    On this machine (macOS, rustc 1.95.0) `UNIX_EPOCH + i64::MAX s` minus `UNIX_EPOCH - i64::MAX s`
-//    returned Ok(18446744073709551614 s), so the extreme case does not panic there. That run is a
-//    probe, not evidence in this file. Whether std's integer subtraction is checked on every
-//    platform is not examined.
+//    Probe, not evidence in this file. On this machine (macOS arm64, rustc 1.95.0), the later instant
+//    `UNIX_EPOCH + (i64::MAX s + 999999999 ns)` minus the earlier instant `UNIX_EPOCH - 2^63 s`
+//    (`i64::MIN` seconds) returned Ok and equals `Duration::MAX`, so the true extreme does not panic
+//    there (.agents/tasks/mpl-batch4-fixes/probe-t14-extreme.rs). An earlier probe with `i64::MAX`
+//    for both sides gave 2^64 - 2 s, one second short of the extreme. Whether std's integer
+//    subtraction is checked on every platform is not examined.
 //  A_NOW (ASSUMED, as in T06). `SystemTime::now()` is a representable instant. A creation time read
 //    back from a cache is also a representable instant (`time_wf`); it was written as a SystemTime.
 //  A_ONE_READING (ASSUMED, a modeling choice). Each model function takes the clock reading as a
@@ -280,7 +294,14 @@
 //    (R6, R6a); the panic of `+` on `None` is T06 (H_STD_ADD there).
 //  H_STD_SUB (CODE READING, std documentation). `later.duration_since(earlier)` is
 //    `Ok(later - earlier)` when `later >= earlier` and `Err` otherwise. `duration_since` copies that.
+//    At equal instants `Ok(0)` and an `Err` mapped to zero give the same elapsed value, so a strict
+//    `>` in `duration_since` would not change the gate. The mutation record lists that rewrite as an
+//    equivalence probe (it survives, as expected).
 //  H_UNWRAP_OR (CODE READING). `unwrap_or(Duration::ZERO)` maps `Err` to zero and leaves `Ok`. :993.
+//  H_DUR_WF (CODE READING, std). Every `Duration` value has nanos < 1_000_000_000: `Duration::new`
+//    normalizes the nanoseconds into the seconds, and the fields are private. The model's `dur_wf(d)`
+//    states it and is a premise of most theorems (the TTL is a `Duration` the caller chose; the
+//    elapsed value is built by `dur_of_ns`, which is well formed when the difference fits).
 //  H_DUR_ORD (CODE READING, std). `Duration` derives `PartialOrd` over (secs, nanos) in that order,
 //    so `<=` is the lexicographic order. `dur_le` copies it; `lemma_dur_le_iff` ties it to the
 //    nanosecond total for well-formed Durations.
@@ -299,8 +320,12 @@
 //    code and is not constrained; that is the TM-MPL-010 residual.
 //  H_SAME_FN (CODE READING). Both call sites call the same two functions with `self.inner.ttl`, in
 //    the same order: the TTL gate in the match guard, then the kind gate with `?` (:684-685, :927-928).
-//    `lookup` is one function for both. No other code in mpl/src, esdk/src or the shims reads a
-//    cache entry's materials as a branch key (grep for `as_branch_key_materials`).
+//    `lookup` is one function for both. No other code in mpl/src or esdk/src reads a cache entry's
+//    materials as a branch key. Evidence: grep over mpl/src and esdk/src for `.materials()` finds the
+//    keyring transition checks (keyring/fluent_builders.rs :80-82, :161-163, which read keyring
+//    materials, not cache entries) and `as_branch_key_materials` (:1001); grep for
+//    `CachedMaterials::BranchKey` finds only :700, :943 (writes) and :1002 (the kind gate);
+//    `as_branch_key_materials` is called only at :685 and :928.
 //  H_WRITERS (CODE READING). In mpl/src and esdk/src the only code that builds a `CacheEntry` with
 //    `CachedMaterials::` is the two puts :700 and :943, both `BranchKey`. Tests under mpl/tests put
 //    other kinds, at identifiers of their own. A third-party `Cmc` or caller with a `SharedCmc` handle
@@ -324,16 +349,17 @@
 //    Code (CODE READING): :991-993 maps the `Err` of `duration_since` to `Duration::ZERO`, and :994
 //    tests `0 <= ttl`, true for every `ttl`. Model (PROVED): R4 for all inputs, and R4b for a
 //    concrete case: clock 1_700_000_000 s, creation 1_700_003_600 s (one hour later), TTL 1 s,
-//    accepted; the same with TTL 1 ns, the smallest value the builder accepts (:547 rejects only a
-//    zero TTL). The obligation claims `within_limits ==> tn(creation) <= tn(now)`. It fails on exactly
+//    accepted; the same with TTL 1 ns. The builder accepts 1 ns for a cache without a grace period
+//    (test :225-239 builds keyrings with a `LocalCmc` and TTLs down to 1 ns). A zero TTL is
+//    rejected (:547), and so is a grace period >= ttl (:583-592). The obligation claims `within_limits ==> tn(creation) <= tn(now)`. It fails on exactly
 //    that example.
-//    What F1 is not. It is not a violation of a spec sentence: the formula `now - creationTime <=
-//    ttlSeconds` read over the integers is true for a negative difference (section 3). It is not
-//    shown to be exploitable here. It is the property that the T14 target (01-threat-driven.md
-//    :681-684) asks the proof to state ("an entry whose creation_time is later than `now` ... counts
-//    as fresh"). The same text says "whether it should be rejected is an owner decision". The
-//    EXPECTED_FAIL obligation records the claim that would hold if the owner decides to reject it;
-//    it does not decide that.
+//    What F1 is not. It is not a violation of a spec sentence (section 3) and it is not shown to be
+//    exploitable here.
+//    What F1 is. It is the property that the T14 target (01-threat-driven.md :681-684) asks the
+//    proof to state ("an entry whose creation_time is later than `now` ... counts as fresh"). The
+//    same text says "whether it should be rejected is an owner decision". The EXPECTED_FAIL
+//    obligation records the claim that would hold if the owner decides to reject it. It does not
+//    decide that.
 //    How a future creation time arises (context). The keyring writes `creation = now` and
 //    `expiry = now + ttl` (R6), so against its own clock it never writes one. It arises after a
 //    wall-clock step back (the threat model lists it as F4, docs/mpl-threat-model.md :494, and as a
@@ -378,8 +404,9 @@
 //    `cache_entry_within_limits` has no addition (T06 says so too) and cannot overflow.
 //  BUG-09 regression test. It runs the real code at two points (age 1.0 s and 1.8 s, TTL 1.5 s) on the
 //    encrypt path. This proof adds: the result for every instant, TTL and creation time (R1); the
-//    inclusive boundary to one nanosecond (R2), which the test does not probe; the exact over-
-//    acceptance window of the old check (R5); the monotonicity in the TTL (R3); the future case
+//    inclusive boundary to one nanosecond (R2), which the test does not probe; for a whole-second
+//    TTL, the exact over-acceptance window of the old check (R5; the test's 1.5 s TTL is not an
+//    old-versus-new comparison, R5c); the monotonicity in the TTL (R3); the future case
 //    (R4, F1); and the decrypt call site by H_SAME_FN. The test adds what the proof cannot: it runs
 //    the shipped code and the real clock. The proof does not detect a later edit to the code; the
 //    test does.
@@ -635,9 +662,10 @@ proof fn theorem_future_creation_is_fresh(r: Range, now: Time, c: Time, ttl: Dur
     theorem_gate_exact(r, now, c, ttl);
 }
 /// R4b. F1, concrete example. The clock reads 1_700_000_000 s. The entry was created one hour
-/// later, 1_700_003_600 s. The gate accepts it with a TTL of 1 s, and with the smallest TTL the
-/// builder accepts (1 ns; only a zero TTL is rejected, hierarchical_keyring.rs :547). These are
-/// inputs that meet every `requires` of the EXPECTED_FAIL lemma below and violate its `ensures`.
+/// later, 1_700_003_600 s. The gate accepts it with a TTL of 1 s and with a TTL of 1 ns. The builder
+/// accepts 1 ns for a cache without a grace period (test :225-239; a zero TTL is rejected at
+/// hierarchical_keyring.rs :547). These are inputs that meet every `requires` of the EXPECTED_FAIL
+/// lemma below and violate its `ensures`.
 proof fn lemma_future_creation_example()
     ensures
         ({
@@ -771,7 +799,7 @@ proof fn lemma_regression_test_points()
 // ============================================================
 // SECTION 4: What the keyring writes (:698-702 and :941-945)
 // ============================================================
-/// `CachedMaterials`: the four variants of mpl/src/cmc/entry.rs :23-32.
+/// `CachedMaterials`: the four variants of mpl/src/cmc/entry.rs :24-33.
 pub enum Kind {
     Encryption,
     Decryption,
@@ -1074,7 +1102,7 @@ proof fn lemma_preimage_starts_with_resource_id(t: Fields)
 /// R9b. Under A_DIGEST_CR, an identifier computed from a preimage whose first byte is not 0x02
 /// is never a keyring identifier. (The spec reserves 0x01 for the caching CMM, 0x02 for the
 /// hierarchical keyring: aws-kms-hierarchical-keyring.md "Resource Identifier".)
-proof fn lemma_other_resource_id_never_collides(h: spec_fn(Bytes) -> Bytes, q: Bytes)
+proof fn lemma_other_resource_id_never_collides_under_cr(h: spec_fn(Bytes) -> Bytes, q: Bytes)
     requires
         cr(h),
         q.len() > 0,
@@ -1157,7 +1185,7 @@ proof fn lemma_apply_preserves(
             }
         },
         Op::FPut { q, e } => {
-            lemma_other_resource_id_never_collides(h, q);
+            lemma_other_resource_id_never_collides_under_cr(h, q);
             assert forall|id: Bytes|
                     #![trigger c2.contains_key(id)]
                     c2.contains_key(id) && is_keyring_id(h, id) implies c2[id].kind is BranchKey by {
@@ -1407,7 +1435,7 @@ proof fn lemma_version_and_variant_bits_after_rewrite(b: u8)
 /// exactly when the entropy source fails. On success it has 16 bytes, byte 6 has version nibble 4,
 /// byte 8 has the RFC 4122 variant bits `10`, and every other bit is the random input. For every
 /// value the entropy source can return.
-proof fn theorem_partition_id_is_v4(rng: Option<Seq<u8>>)
+proof fn theorem_model_partition_id_has_v4_bits(rng: Option<Seq<u8>>)
     requires
         rng_wf(rng),
     ensures
@@ -1474,7 +1502,7 @@ proof fn lemma_default_partition_id_can_contain_nul()
     let b = Seq::<u8>::new(16, |i: int| 0u8);
     assert(b.len() == 16);
     assert(rng_wf(Some(b)));
-    theorem_partition_id_is_v4(Some(b));
+    theorem_model_partition_id_has_v4_bits(Some(b));
     assert(from_random_bytes(b)[0] == b[0]);
 }
 // ----- Executable model of the bit rewrite and of generate_partition_id -----

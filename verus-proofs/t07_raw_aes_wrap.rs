@@ -21,7 +21,7 @@
 // code SECTION 4). Nothing here detects a later edit to mpl/ or prim/. The link between model and code
 // is the correspondence table in header section 2. A human reviewed it. No tool checks it.
 //
-// STATUS: PROVED at model level: `verification results:: 55 verified, 0 errors`, relative to the
+// STATUS: PROVED at model level: `verification results:: 53 verified, 0 errors`, relative to the
 // hypotheses in header section 4. No obligation is left failing on purpose (header section 8).
 //
 // WHAT THIS FILE DOES NOT PROVE (stated first because TM-MPL-011 is about it):
@@ -103,8 +103,11 @@
 // =============================================================================
 //  shipped                                           | model (this file)
 //  --------------------------------------------------+--------------------------------------------
-//  :63-70 RawAesKeyringInner                         | `RawAes` {ns, name, key, alg}; `inv` = key length equals
-//                                                    |   the algorithm's key length. `Arc` dropped.
+//  :63-70 RawAesKeyringInner (name, key_namespace,   | `RawAes` {ns, key_name, key, alg}; `inv` = key length
+//    key_name, wrapping_key, wrapping_alg)           |   equals the algorithm's key length. `Arc` dropped.
+//                                                    |   `ns` is `key_namespace`, `key_name` is `key_name`.
+//                                                    |   The shipped field `name` (`{ns}/{name}`, returned
+//                                                    |   by `name()`) is dropped: no modeled path reads it.
 //  aes_wrapping_alg.rs:12-35, prim :138-155          | AesWrappingAlg, AesGcm, primitive, key_len_spec,
 //                                                    |   wrapping_key_length
 //  :350-390 build                                    | build_model: only the length gate (:369-379). The
@@ -134,24 +137,32 @@
 //                                                    |   generator calls and the EDK; the materials updates
 //                                                    |   (:411, :416, :419) are left out (H_MATERIALS)
 //  :535-545 generate_random_data_key                 | the `None` arm: vec![0u8; dk_len] and one generator call
+//  :427-432 on_decrypt, plaintext key already set    | left out: it returns Err(InvalidMaterials) before the
+//                                                    |   AAD serialization and the loop, so it can only add
+//                                                    |   an Err path (header section 6)
 //  :448-495 on_decrypt loop body                     | unwrap_edk<P>(kr, pid, info, ct, aad, expected_dk_len);
 //                                                    |   the `for` loop, `collected_errors` and :497-498 are
 //                                                    |   left out. Each `continue` is one `UnwrapErr`.
 //  generate_random_bytes (prim :128-132), a global   | trait method with a `&mut Rng` argument whose ghost
 //    generator inside aws-lc-rs                      |   `log` lists every buffer handed out (copied from T04)
 //
-// COPIED items. From t04_branch_key_wrap.rs: `Rng` (:532), the trait shape of `Prim` and its A_RNG and
-// A_AES clauses (:559), `seal_spec` (:538), `toy_generate_random_bytes` (:593), `log_extends` and the
-// four `lemma_extends_*` (:727, :795-827), `be32` (:353), `u32_to_be_bytes` (:622). From
-// t20_raw_aes_provider_info.rs: the constants (:305-312), `be32`, `be32_val`, `info_of`, `info_len`,
-// `decode`, `spec_accepts` (:318-374), `lemma_be32_value`, `lemma_val_injective`, `lemma_val_eq_iff`,
-// `lemma_layout`, `theorem_decode_iff` (:384-480), `theorem_roundtrip` (:557, renamed
-// `theorem_codec_roundtrip`), `u32_to_be_bytes`, `u32_from_be_bytes`, `array4_from_slice`, `bytes_eq`,
-// `serialize_provider_info_exec`, `decryptable_edk_iv_exec` (:774-896). Bodies are unchanged. New in
-// this file: `lemma_decode_iv_len` (the one part of T20's `theorem_accepted_shape` used here), the
-// `aes_decrypt` contract (A_AESD), `open_spec`, `RawAes`, `build_model`, `build_then_wrap`,
-// `wrap_data_key`, `on_encrypt_edk`, `unwrap_edk`, `wrap_then_unwrap_layout`, `wrap_twice`, and the
-// witnesses.
+// COPIED items (body unchanged, apart from blank lines). From t04_branch_key_wrap.rs: `Rng` (:532), the
+// trait shape of `Prim` and its A_RNG and A_AES clauses (:559), `seal_spec` (:538),
+// `toy_generate_random_bytes` (:593), `log_extends` and the four `lemma_extends_*` (:727, :795-827),
+// `be32` (:353), `u32_to_be_bytes` (:622). From t20_raw_aes_provider_info.rs: the constants
+// (:305-312), `be32`, `be32_val`, `info_of`, `info_len`, `decode`, `spec_accepts` (:318-374),
+// `lemma_be32_value`, `lemma_val_injective`, `lemma_val_eq_iff`, `lemma_layout`, `theorem_decode_iff`
+// (:384-480), `theorem_roundtrip` (:557, renamed `theorem_codec_roundtrip`), `u32_to_be_bytes`,
+// `u32_from_be_bytes`, `array4_from_slice`, `bytes_eq`, `serialize_provider_info_exec`,
+// `decryptable_edk_iv_exec` (:774-896).
+// ADAPTED items. From t04: `ErrKind` (:309; T04's second kind `Other` is replaced by `Validation`),
+// `Error` (:317) and `AesGcm` (:510) are re-typed; `key_length` (:517) is renamed `key_len_spec`.
+// NEW in this file: `TAG_LENGTH`, `lemma_constants` (not T04's item of that name), `open_spec`,
+// the `aes_decrypt` contract (A_AESD), `AesWrappingAlg`, `primitive_spec`, `primitive`,
+// `wrapping_key_length`, `aes_key_length`, `RawAes`, `Edk`, `UnwrapErr`, `first_draw`, `second_draw`,
+// `wrap_sealed` (T04 has an item of that name with other arguments), `build_model`, `build_then_wrap`,
+// `wrap_data_key`, `on_encrypt_edk`, `unwrap_edk`, `wrap_then_unwrap_layout`, `wrap_twice`,
+// `theorem_wrap_unwrap_layout`, `lemma_alg_table` and the witnesses.
 // Errors: the model keeps only the error KIND. Messages, causes and `Error::with_cause` are dropped.
 //
 // =============================================================================
@@ -189,8 +200,9 @@
 //  Model boundary (decided here). Inside: the draw-and-wrap sequence of `wrap_data_key`, the
 //  generator calls of `on_encrypt` around it, the build-time key gate, the body of the EDK loop of
 //  `on_decrypt` up to the plaintext buffer, the three prim calls as contracts. Outside: the
-//  encryption-context serialization, the materials updates, the loop and the error collection, the
-//  builder checks other than the key gate (T24 for the namespace), AES-GCM and the generator
+//  encryption-context serialization, the materials updates, the early plaintext-key check of
+//  `on_decrypt` (:427-432), the loop and the error collection, the builder checks other than the
+//  key gate (T24 for the namespace), AES-GCM and the generator
 //  themselves, zeroization, threads.
 //
 //  A_RNG  (ASSUMED, contract of `Prim::generate_random_bytes`; copied from T04). The buffer keeps its
@@ -231,9 +243,10 @@
 //         `wrapping_alg` is `Copy` and never changed either. The same `wrapping_alg` gives both the
 //         key length (:369) and the primitive (:163, :473).
 //  H_BUILD_ONLY (CODE READING). `RawAesKeyringInner` is constructed at one place only, :382 inside
-//         `build` (grep over mpl/src and esdk/src: the type is defined at :63, and its struct
-//         literal appears only at :382), and that construction comes after the gate at :370-379. So every keyring that `wrap_data_key` and
-//         `on_decrypt` see came through the gate. Verus checks the composition only for the MODEL
+//         `build`, and that construction comes after the gate at :370-379. Evidence: grep over
+//         mpl/src and esdk/src finds the type defined at :63 and its struct literal only at :382.
+//         So every keyring that `wrap_data_key` and `on_decrypt` see came through the gate.
+//         Verus checks the composition only for the MODEL
 //         (`build_then_wrap`: `build_model` Ok gives `inv`, which `wrap_data_key` requires). That the
 //         shipped `inv` `requires` is met rests on H_BUILD_ONLY and H_KEY_IMMUTABLE together.
 //  H_NO_STATE (CODE READING). `wrap_data_key` reads no `static`, `thread_local` or other cross-call
@@ -310,7 +323,10 @@
 //  * Dropped branches that are not on a modeled path. The `debug_assert!` on the IV length in
 //    `serialize_provider_info` (:130-134): it cannot fire here, because R2 gives the IV 12 bytes,
 //    and the model has no panics. The Err arm of `EncryptedDataKey::build` (:183,
-//    encrypted_data_key.rs:135): unreachable because all three fields are set (H_EDK_BUILD).
+//    encrypted_data_key.rs:135): unreachable because all three fields are set (H_EDK_BUILD). The
+//    early `Err(InvalidMaterials)` of `on_decrypt` (:427-432), taken when the materials already hold
+//    a plaintext data key: it runs before the AAD serialization and the loop, so it weakens no
+//    length claim, but it is a branch the model does not have.
 //  * Error causes. The model keeps the error kind only. Messages, `Error::with_cause` and the
 //    cause chain are dropped. Which of several failing steps a real call reports is not modeled
 //    beyond the kind.
@@ -361,7 +377,8 @@
 //                              from `inv`, IV 12 from `vec![0u8; 12]`) and the four `requires` of
 //                              A_AESD hold at the `aes_decrypt` call (key length from `inv`, IV 12
 //                              from `decode`, tag 16 from the split, plaintext buffer = ciphertext
-//                              length from the allocation). Verus checks all of them at the calls.
+//                              length from the allocation; the 12 comes from the `ensures` of the
+//                              copied `decryptable_edk_iv_exec`). Verus checks all of them at the calls.
 //                              The same facts are also written out as asserts before each call.
 //  R4  build                   `build_model` returns Ok exactly when the key has the algorithm's
 //                              length (16, 24 or 32). The Ok keyring satisfies `inv` and holds the
@@ -374,8 +391,9 @@
 //                              (`lemma_layout`); the IV sits in the last 12 bytes.
 //  R6  on_encrypt_edk          Some(p): one draw (the IV), the EDK wraps `p`. None: two draws, in this
 //                              order, as two separate log entries: the data key (dk_len bytes), then the
-//                              IV (12 bytes); the EDK wraps the first and carries the second. The IV is
-//                              not derived from the data key draw. Counts rest on H_NO_DRAW_PRIM.
+//                              IV (12 bytes); the EDK wraps the first and carries the second. This is
+//                              a statement about call structure. A_RNG leaves both values free, so it
+//                              does not say the two values differ. Counts rest on H_NO_DRAW_PRIM.
 //  R7  unwrap_edk              NotForKeyring exactly when `decode` rejects; CiphertextTooShort only
 //                              when `decode` accepts and |ct| < 16; on Ok the plaintext buffer is
 //                              `open(alg, key, IV, aad, ct[0..n], ct[n..n+16])` with IV the 12 bytes
@@ -411,8 +429,8 @@
 // 8. FINDINGS AND EXPECTED-FAIL OBLIGATIONS
 // =============================================================================
 //  No expected-FAIL obligation is included. Every property stated here that the code can meet at
-//  model level, it meets. I looked for a code gap against S1-S5 and against the length preconditions
-//  of the prim calls and found none: one draw per wrap, into the buffer that is passed on, the right
+//  model level, it meets. A comparison of the code with S1-S5 and with the length preconditions of
+//  the prim calls found no gap: one draw per wrap, into the buffer that is passed on, the right
 //  lengths on every path, every failing step returns Err. A failing obligation would have to be
 //  invented. The points found are O1 and O2 (wiping, already recorded as BUG-07(a) and BUG-10, not
 //  expressible in a model without memory contents) and O3 and O4 (observations).
@@ -524,11 +542,12 @@ pub open spec fn wrapping_key_length(a: AesWrappingAlg) -> nat {
 }
 
 /// The keyring state the three functions read: `RawAesKeyringInner` (raw_aes_keyring.rs:63-70),
-/// flattened (the `Arc` is dropped). All four fields are private and never mutated after `build`
-/// (H_KEY_IMMUTABLE). `inv` is the one fact the model needs from `build`.
+/// flattened (the `Arc` is dropped). `ns` is `key_namespace` and `key_name` is `key_name`; the
+/// shipped `name` field (`{ns}/{key_name}`) is not modeled. The shipped fields are private and
+/// never mutated after `build` (H_KEY_IMMUTABLE). `inv` is the one fact the model needs from `build`.
 pub struct RawAes {
     pub ns: Vec<u8>,
-    pub name: Vec<u8>,
+    pub key_name: Vec<u8>,
     pub key: Vec<u8>,
     pub alg: AesWrappingAlg,
 }
@@ -776,20 +795,6 @@ pub proof fn theorem_codec_roundtrip(ns: Bytes, name: Bytes, iv: Bytes)
         decode(ns, name, ns, info_of(name, iv)) == Some(iv),
 {
     theorem_decode_iff(ns, name, ns, info_of(name, iv), iv);
-}
-
-/// If `decode` accepts, the IV it returns has 12 bytes. COPIED in substance from t20
-/// (`theorem_accepted_shape`); only the part this file uses.
-pub proof fn lemma_decode_iv_len(ns: Bytes, name: Bytes, pid: Bytes, info: Bytes)
-    ensures
-        match decode(ns, name, pid, info) {
-            Some(iv) => iv.len() == IV_LENGTH,
-            None => true,
-        },
-{
-    if let Some(iv) = decode(ns, name, pid, info) {
-        theorem_decode_iff(ns, name, pid, info, iv);
-    }
 }
 
 // ============================================================
@@ -1138,7 +1143,7 @@ pub fn build_model(ns: Vec<u8>, name: Vec<u8>, wrapping_key: Vec<u8>, alg: AesWr
         r is Ok ==> r->Ok_0.key@ == wrapping_key@,
         r is Ok ==> r->Ok_0.alg == alg,
         r is Ok ==> r->Ok_0.ns@ == ns@,
-        r is Ok ==> r->Ok_0.name@ == name@,
+        r is Ok ==> r->Ok_0.key_name@ == name@,
         r is Err ==> r->Err_0.kind == ErrKind::Validation,
 {
     // :369
@@ -1148,17 +1153,7 @@ pub fn build_model(ns: Vec<u8>, name: Vec<u8>, wrapping_key: Vec<u8>, alg: AesWr
         return Err(Error { kind: ErrKind::Validation });
     }
     // :381-389
-    Ok(RawAes { ns, name, key: wrapping_key, alg })
-}
-
-/// The gate by algorithm: 16, 24 and 32 bytes accept; any other length of the same algorithm is
-/// rejected. Together with `build_model` this says which keys a keyring can hold.
-pub proof fn lemma_build_gate_table()
-    ensures
-        wrapping_key_length(AesWrappingAlg::AlgAes128GcmIv12Tag16) == 16,
-        wrapping_key_length(AesWrappingAlg::AlgAes192GcmIv12Tag16) == 24,
-        wrapping_key_length(AesWrappingAlg::AlgAes256GcmIv12Tag16) == 32,
-{
+    Ok(RawAes { ns, key_name: name, key: wrapping_key, alg })
 }
 
 /// The model composition of the build gate and the wrap: build a keyring from a candidate key, then
@@ -1232,14 +1227,14 @@ pub fn build_then_wrap<P: Prim>(
 pub fn wrap_data_key<P: Prim>(kr: &RawAes, rng: &mut Rng, pt: &[u8], aad: &[u8]) -> (r: Result<Edk, Error>)
     requires
         kr.inv(),
-        kr.name@.len() + 20 <= usize::MAX,
+        kr.key_name@.len() + 20 <= usize::MAX,
     ensures
         log_extends(old(rng).log@, final(rng).log@),
         final(rng).log@.len() <= old(rng).log@.len() + 1,
         r is Ok ==> final(rng).log@.len() == old(rng).log@.len() + 1,
         r is Ok ==> first_draw(old(rng).log@, final(rng).log@).len() == IV_LENGTH,
         r is Ok ==> r->Ok_0.id@ == kr.ns@,
-        r is Ok ==> r->Ok_0.info@ == info_of(kr.name@, first_draw(old(rng).log@, final(rng).log@)),
+        r is Ok ==> r->Ok_0.info@ == info_of(kr.key_name@, first_draw(old(rng).log@, final(rng).log@)),
         r is Ok ==> r->Ok_0.ct@ == wrap_sealed(
             kr.alg,
             first_draw(old(rng).log@, final(rng).log@),
@@ -1248,7 +1243,7 @@ pub fn wrap_data_key<P: Prim>(kr: &RawAes, rng: &mut Rng, pt: &[u8], aad: &[u8])
             aad@,
         ),
         r is Ok ==> r->Ok_0.ct@.len() == pt@.len() + TAG_LENGTH,
-        r is Ok ==> decode(kr.ns@, kr.name@, r->Ok_0.id@, r->Ok_0.info@) == Some(
+        r is Ok ==> decode(kr.ns@, kr.key_name@, r->Ok_0.id@, r->Ok_0.info@) == Some(
             first_draw(old(rng).log@, final(rng).log@),
         ),
         r is Err ==> r->Err_0.kind == ErrKind::Cryptographic,
@@ -1304,12 +1299,12 @@ pub fn wrap_data_key<P: Prim>(kr: &RawAes, rng: &mut Rng, pt: &[u8], aad: &[u8])
     }
     // :179-183  EncryptedDataKey::builder().key_provider_id(ns).key_provider_info(serialize(&iv))
     //           .ciphertext(ciphertext).build()   (every field is set, so `build` is Ok, H_EDK_BUILD)
-    let info = serialize_provider_info_exec(kr.name.as_slice(), iv.as_slice());
+    let info = serialize_provider_info_exec(kr.key_name.as_slice(), iv.as_slice());
     let id = kr.ns.clone();
     proof {
         assert(ciphertext@ == Seq::<u8>::empty() + seal_spec(primitive_spec(kr.alg), iv@, kr.key@, pt@, aad@));
         assert(ciphertext@ =~= wrap_sealed(kr.alg, iv@, kr.key@, pt@, aad@));
-        theorem_codec_roundtrip(kr.ns@, kr.name@, iv@);
+        theorem_codec_roundtrip(kr.ns@, kr.key_name@, iv@);
     }
     Ok(Edk { id, info, ct: ciphertext })
 }
@@ -1325,8 +1320,9 @@ pub fn wrap_data_key<P: Prim>(kr: &RawAes, rng: &mut Rng, pt: &[u8], aad: &[u8])
 ///
 ///   * `Some(p)`: one generator call (the IV, inside `wrap_data_key`); the EDK wraps `p`.
 ///   * `None`: two generator calls, in this order: the data key (`generate_random_data_key`,
-///     :535-545, `dk_len` bytes), then the IV (12 bytes). They are two separate log entries. The EDK
-///     wraps the first draw. The IV is NOT derived from the data key draw.
+///     :535-545, `dk_len` bytes), then the IV (12 bytes). They are two separate log entries, and the
+///     EDK wraps the first draw. This is call structure only: A_RNG leaves both values free, so the
+///     proof does not say that the IV differs from the data key.
 /// The model does not say that the data key draw is a good key (A_RNG only).
 pub fn on_encrypt_edk<P: Prim>(
     kr: &RawAes,
@@ -1337,7 +1333,7 @@ pub fn on_encrypt_edk<P: Prim>(
 ) -> (r: Result<Edk, Error>)
     requires
         kr.inv(),
-        kr.name@.len() + 20 <= usize::MAX,
+        kr.key_name@.len() + 20 <= usize::MAX,
     ensures
         log_extends(old(rng).log@, final(rng).log@),
         pdk is Some ==> final(rng).log@.len() <= old(rng).log@.len() + 1,
@@ -1352,7 +1348,7 @@ pub fn on_encrypt_edk<P: Prim>(
             aad@,
         ),
         (r is Ok && pdk is Some) ==> r->Ok_0.info@ == info_of(
-            kr.name@,
+            kr.key_name@,
             first_draw(old(rng).log@, final(rng).log@),
         ),
         // None: two draws; data key first (dk_len bytes), IV second (12 bytes); the EDK wraps the
@@ -1368,7 +1364,7 @@ pub fn on_encrypt_edk<P: Prim>(
             aad@,
         ),
         (r is Ok && pdk is None) ==> r->Ok_0.info@ == info_of(
-            kr.name@,
+            kr.key_name@,
             second_draw(old(rng).log@, final(rng).log@),
         ),
         r is Err ==> r->Err_0.kind == ErrKind::Cryptographic,
@@ -1395,7 +1391,8 @@ pub fn on_encrypt_edk<P: Prim>(
                 assert(log1 == log0.push(bytes@));
                 lemma_extends_push(log0, bytes@);
             }
-            // :415  self.wrap_data_key(&plaintext_dk, &aad)?   (PlaintextDataKey::new(bytes).as_bytes() is `bytes`, H_PDK_BYTES)
+            // :415  self.wrap_data_key(&plaintext_dk, &aad)?
+            //       (PlaintextDataKey::new(bytes).as_bytes() is `bytes`, H_PDK_BYTES)
             match wrap_data_key::<P>(kr, rng, bytes.as_slice(), aad) {
                 Ok(edk) => {
                     let ghost log2 = rng.log@;
@@ -1467,26 +1464,26 @@ pub fn unwrap_edk<P: Prim>(
 ) -> (r: Result<Vec<u8>, UnwrapErr>)
     requires
         kr.inv(),
-        kr.name@.len() + 20 <= usize::MAX,
+        kr.key_name@.len() + 20 <= usize::MAX,
     ensures
-        (r is Err && r->Err_0 == UnwrapErr::NotForKeyring) <==> decode(kr.ns@, kr.name@, pid@, info@) is None,
-        (r is Err && r->Err_0 == UnwrapErr::CiphertextTooShort) ==> (decode(kr.ns@, kr.name@, pid@, info@) is Some
+        (r is Err && r->Err_0 == UnwrapErr::NotForKeyring) <==> decode(kr.ns@, kr.key_name@, pid@, info@) is None,
+        (r is Err && r->Err_0 == UnwrapErr::CiphertextTooShort) ==> (decode(kr.ns@, kr.key_name@, pid@, info@) is Some
             && ct@.len() < TAG_LENGTH),
-        r is Ok ==> decode(kr.ns@, kr.name@, pid@, info@) is Some,
+        r is Ok ==> decode(kr.ns@, kr.key_name@, pid@, info@) is Some,
         r is Ok ==> ct@.len() >= TAG_LENGTH,
         r is Ok ==> r->Ok_0@.len() == ct@.len() - TAG_LENGTH,
         r is Ok ==> r->Ok_0@.len() == expected_dk_len,
         r is Ok ==> r->Ok_0@ == open_spec(
             primitive_spec(kr.alg),
             kr.key@,
-            decode(kr.ns@, kr.name@, pid@, info@)->Some_0,
+            decode(kr.ns@, kr.key_name@, pid@, info@)->Some_0,
             aad@,
             ct@.subrange(0, ct@.len() - TAG_LENGTH as int),
             ct@.subrange(ct@.len() - TAG_LENGTH as int, ct@.len() as int),
         ),
 {
     // :449-457  let Some(iv) = self.decryptable_edk_iv(edk) else { push; continue };
-    let iv = match decryptable_edk_iv_exec(kr.ns.as_slice(), kr.name.as_slice(), pid, info) {
+    let iv = match decryptable_edk_iv_exec(kr.ns.as_slice(), kr.key_name.as_slice(), pid, info) {
         Some(iv) => iv,
         None => {
             return Err(UnwrapErr::NotForKeyring);
@@ -1564,7 +1561,7 @@ pub fn wrap_then_unwrap_layout<P: Prim>(
 ) -> (r: Result<Result<Vec<u8>, UnwrapErr>, Error>)
     requires
         kr.inv(),
-        kr.name@.len() + 20 <= usize::MAX,
+        kr.key_name@.len() + 20 <= usize::MAX,
     ensures
         log_extends(old(rng).log@, final(rng).log@),
         r is Ok ==> final(rng).log@.len() == old(rng).log@.len() + 1,
@@ -1600,7 +1597,7 @@ pub fn wrap_then_unwrap_layout<P: Prim>(
         let sealed = wrap_sealed(kr.alg, draw, kr.key@, pt@, aad@);
         let n = pt@.len() as int;
         // the codec returns exactly the draw
-        assert(decode(kr.ns@, kr.name@, edk.id@, edk.info@) == Some(draw));
+        assert(decode(kr.ns@, kr.key_name@, edk.id@, edk.info@) == Some(draw));
         assert(edk.ct@ == sealed);
         assert(sealed.len() == n + TAG_LENGTH);
         // the split of unwrap_edk is at ct.len() - 16 = n
@@ -1622,9 +1619,10 @@ pub fn wrap_then_unwrap_layout<P: Prim>(
 ///   * two new log positions, the first for call 1 and the second for call 2 (their VALUES may be
 ///     equal: the generator contract allows it);
 ///   * each EDK carries ITS OWN call's draw in the provider info and was sealed with that draw as IV;
-///   * IF the two draws differ (the antecedent, A_RNG_DIFFERS), THEN the two provider infos differ and
-///     the two AES-GCM IVs differ. The antecedent is not established anywhere in this file, and this
-///     lemma does not say that two real wraps use different IVs.
+///   * IF the two draws differ (the antecedent, A_RNG_DIFFERS), THEN the two provider infos differ.
+///     The draws are the IVs (R2), so "the IVs differ" is the antecedent itself and is not a result.
+///     The antecedent is not established anywhere in this file, and this lemma does not say that two
+///     real wraps use different IVs.
 pub fn wrap_twice<P: Prim>(
     kr: &RawAes,
     rng: &mut Rng,
@@ -1634,12 +1632,12 @@ pub fn wrap_twice<P: Prim>(
 ) -> (r: Result<(Edk, Edk), Error>)
     requires
         kr.inv(),
-        kr.name@.len() + 20 <= usize::MAX,
+        kr.key_name@.len() + 20 <= usize::MAX,
     ensures
         log_extends(old(rng).log@, final(rng).log@),
         r is Ok ==> final(rng).log@.len() == old(rng).log@.len() + 2,
-        r is Ok ==> r->Ok_0.0.info@ == info_of(kr.name@, first_draw(old(rng).log@, final(rng).log@)),
-        r is Ok ==> r->Ok_0.1.info@ == info_of(kr.name@, second_draw(old(rng).log@, final(rng).log@)),
+        r is Ok ==> r->Ok_0.0.info@ == info_of(kr.key_name@, first_draw(old(rng).log@, final(rng).log@)),
+        r is Ok ==> r->Ok_0.1.info@ == info_of(kr.key_name@, second_draw(old(rng).log@, final(rng).log@)),
         r is Ok ==> r->Ok_0.0.ct@ == wrap_sealed(
             kr.alg,
             first_draw(old(rng).log@, final(rng).log@),
@@ -1683,19 +1681,19 @@ pub fn wrap_twice<P: Prim>(
         // call 1 wrote entry log0.len(); call 2 wrote entry log1.len() = log0.len() + 1
         assert(first_draw(log0, log2) == first_draw(log0, log1));
         assert(first_draw(log1, log2) == second_draw(log0, log2));
-        assert(e1.info@ == info_of(kr.name@, first_draw(log0, log2)));
-        assert(e2.info@ == info_of(kr.name@, second_draw(log0, log2)));
+        assert(e1.info@ == info_of(kr.key_name@, first_draw(log0, log2)));
+        assert(e2.info@ == info_of(kr.key_name@, second_draw(log0, log2)));
         if first_draw(log0, log2) != second_draw(log0, log2) {
             // both draws have 12 bytes (wrap_data_key ensures), so the infos carry them verbatim
             let d1 = first_draw(log0, log2);
             let d2 = second_draw(log0, log2);
             assert(d1.len() == IV_LENGTH);
             assert(d2.len() == IV_LENGTH);
-            lemma_layout(kr.name@, d1);
-            lemma_layout(kr.name@, d2);
+            lemma_layout(kr.key_name@, d1);
+            lemma_layout(kr.key_name@, d2);
             if e1.info@ == e2.info@ {
                 let i = e1.info@;
-                let n = kr.name@.len() as int;
+                let n = kr.key_name@.len() as int;
                 assert(d1 =~= i.subrange(n + 8, i.len() as int));
                 assert(d2 =~= i.subrange(n + 8, i.len() as int));
             }
@@ -1733,9 +1731,11 @@ pub proof fn theorem_wrap_unwrap_layout(ns: Bytes, name: Bytes, iv: Bytes, msg: 
     assert(s1 + s2 =~= sealed);
 }
 
-/// The key-length table of the three wrapping algorithms: 16, 24 and 32 bytes. This lemma proves
-/// only that table. That the IV length (12) and the tag length (16) are the same for all three
-/// algorithms is H_ALG_CONSTANTS (code reading): the model has one `IV_LENGTH` and one `TAG_LENGTH`.
+/// The key-length table of the three wrapping algorithms: 16, 24 and 32 bytes. These are the key
+/// lengths `build_model` accepts, one per algorithm (any other length of the same algorithm is
+/// rejected, by the `ensures` of `build_model`). This lemma proves only that table. That the IV
+/// length (12) and the tag length (16) are the same for all three algorithms is H_ALG_CONSTANTS
+/// (code reading): the model has one `IV_LENGTH` and one `TAG_LENGTH`.
 pub proof fn lemma_alg_table(a: AesWrappingAlg)
     ensures
         wrapping_key_length(a) == 16 || wrapping_key_length(a) == 24 || wrapping_key_length(a) == 32,
