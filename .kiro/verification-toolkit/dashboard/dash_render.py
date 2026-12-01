@@ -415,6 +415,13 @@ class Index:
     def register_threats(self, tid):
         return [i for i, ln in self.links_by_target.get(tid, []) if ln.get("in_register")]
 
+    def register_claim_threats(self, tid):
+        """Register threats on `mitigates` / `limits` links only: the set the
+        `threat-links-agree` check and the JSON `link_drift` compare (a
+        `related` link is context, not a claim)."""
+        return [i for i, ln in self.links_by_target.get(tid, [])
+                if ln.get("in_register") and (ln.get("relation") or "mitigates") in ("mitigates", "limits")]
+
     def yaml_threats(self, tid):
         return list((self.targets.get(tid) or {}).get("threats") or [])
 
@@ -436,11 +443,11 @@ class Index:
 
 
 def link_lists_differ(ix, tid):
-    return sorted(set(ix.register_threats(tid))) != sorted(set(ix.yaml_threats(tid)))
+    return sorted(set(ix.register_claim_threats(tid))) != sorted(set(ix.yaml_threats(tid)))
 
 
 def both_lists(ix, tid):
-    reg = ", ".join(sorted(set(ix.register_threats(tid)))) or "none"
+    reg = ", ".join(sorted(set(ix.register_claim_threats(tid)))) or "none"
     yml = ", ".join(sorted(set(ix.yaml_threats(tid)))) or "none"
     return f"{tid}: register {reg} · recommendations YAML {yml}"
 

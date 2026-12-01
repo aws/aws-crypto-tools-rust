@@ -198,6 +198,9 @@ written and the generator exits 1. A `warn` shows in the warning bar.
   mitigation is labelled as text, not a level. Reliance on a dependency shows the boundary's
   `ladder_level`.
 - A link the register and the recommendations YAML disagree on shows a drift marker with both lists.
+  The marker compares the same sets as `threat-links-agree` and the JSON `link_drift`: the
+  register's `mitigates` and `limits` links against `threat_references`; `related` links are not
+  compared.
 - Component specs are labelled as agent-written descriptions, not proofs; a module without one
   shows "no spec".
 - Diagram gate colours are added by the generator from the status data.
