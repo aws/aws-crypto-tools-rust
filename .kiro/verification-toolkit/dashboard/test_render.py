@@ -333,6 +333,23 @@ class LadderTableTest(unittest.TestCase):
         self.assertIn("Verus proves it in shipped code (0 errors).", table)
         footer = page[page.index("<footer>"):page.index("</footer>")]
         self.assertNotIn("ladder", footer)
+class NoAttackTreesTest(unittest.TestCase):
+    def test_attack_trees_not_rendered(self):
+        tree = {"id": "AT1", "name": "Recover plaintext", "stride_goal": "I", "threats": ["S1"],
+                "components": ["lib-a"], "links": [{"target": "XT-001", "relation": "mitigates",
+                                                    "parts": parts3(), "in_register": True,
+                                                    "in_recommendations": True}], "source": "doc"}
+        with tempfile.TemporaryDirectory() as d:
+            make_vendor(d)
+            page = dr.render_html(base_status(attack_trees=[tree]), vendor_dir=d)
+        body = page[:page.index('<script type="application/json"')]
+        self.assertNotIn("Attack trees", body)
+        self.assertNotIn("h3-trees", body)
+        self.assertNotIn("sec-trees", body)
+        self.assertNotIn("Recover plaintext", body)
+        self.assertNotIn('href="#at-', body)
+        # The target still lists the tree id, as plain text.
+        self.assertIn('<span class="xl" title="attack tree">AT1</span>', body)
 class LevelTwoLabelTest(unittest.TestCase):
     def test_gate_label_never_verus_proven_alone(self):
         status = base_status()

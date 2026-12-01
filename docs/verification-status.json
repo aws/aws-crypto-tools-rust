@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
-  "generated": "2026-12-01T13:53:50",
+  "generated": "2026-12-01T13:51:46",
   "toolkit_version": "1",
   "profile": "ESDK",
-  "repo_sha": "dbaf0295",
+  "repo_sha": "9bf18ed6",
   "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers. Working tree had uncommitted changes.",
   "counts": [
     {
