@@ -189,13 +189,6 @@ CATEGORY_LABELS = {
     "not_provable": "Cannot be proven by Verus",
     "not_applicable": "Not applicable",
 }
-CATEGORY_MEANING = {
-    "gap": "real gaps: a proof or a code change could close them",
-    "by_design": "the message format or the spec accepts it",
-    "trusted_dependency": "the defense rests on the crypto library or a trusted dependency, not on proved code",
-    "not_provable": "a property Verus does not check, such as a code-review question",
-    "not_applicable": "the threat cannot happen in this code",
-}
 GROUPS = ("mitigated", "gap", "by_design", "trusted_dependency", "not_provable", "not_applicable",
           "outside_scope")
 
@@ -292,19 +285,50 @@ def coverage_counts(status):
     return counts
 
 
+# The threat coverage summary table, in the user's wording ("I like the first
+# table. Change the dashboard to look like that."): (status, [(group, meaning)]).
+# The status markers are plain Unicode, so they render offline.
+SUMMARY_ROWS = (
+    ("\u2705 Covered", (
+        ("mitigated", 'At least one "mitigates" link to a verification target'),)),
+    ("\u26a0\ufe0f Open", (
+        ("gap", "A real gap: a proof or a code change could close it"),)),
+    ('Accepted, no "mitigates" link', (
+        ("by_design", "The message format or the spec accepts it"),
+        ("trusted_dependency",
+         "The defense rests on the crypto library or a trusted dependency, not on proven code"),
+        ("not_provable", "A property Verus doesn't check, such as a code-review question"),
+        ("not_applicable", "The threat can't happen in this code"))),
+    ("Out of scope", (
+        ("outside_scope",
+         "No \"mitigates\" link, and every component it's tagged with is an external node"),)),
+)
+
+
+def summary_group_html(status, group):
+    if group == "mitigated":
+        return "Mitigated"
+    if group == "outside_scope":
+        return f'<span class="outside">{esc(outside_label(status))}</span>'
+    return category_badge(group)
+
+
 def coverage_summary_html(status):
+    """Four columns (Status, Group, Count, What it means); the Status cell spans
+    its groups; a Total row (the sum, which is the number of threats)."""
     c = coverage_counts(status)
-    accepted = " · ".join(
-        f'<b>{c[g]}</b> {category_badge(g)} <span class="muted">({esc(CATEGORY_MEANING[g])})</span>'
-        for g in ("by_design", "trusted_dependency", "not_provable", "not_applicable"))
-    return (f'<div class="covsum" id="threat-coverage"><p>{sum(c.values())} threats: '
-            f'<b>{c["mitigated"]}</b> mitigated (at least one mitigates link)</p>'
-            f'<p class="gapline"><b>{c["gap"]}</b> {nogap_html()} '
-            f'<span class="muted">({esc(CATEGORY_MEANING["gap"])})</span></p>'
-            f'<p>No mitigates link, accepted: {accepted}</p>'
-            f'<p><b>{c["outside_scope"]}</b> <span class="outside">{esc(outside_label(status))}</span> '
-            '<span class="muted">(no mitigates link, and every component tag is an external node)</span></p>'
-            '</div>')
+    rows = []
+    for label, groups in SUMMARY_ROWS:
+        for i, (group, meaning) in enumerate(groups):
+            cls = ' class="gaprow"' if group == "gap" else ""
+            st = (f'<td class="st" rowspan="{len(groups)}">{esc(label)}</td>' if i == 0 else "")
+            rows.append(f'<tr data-group="{group}"{cls}>{st}<td>{summary_group_html(status, group)}</td>'
+                        f'<td class="num">{c[group]}</td><td>{esc(meaning)}</td></tr>')
+    rows.append(f'<tr class="total" data-group="total"><td class="st"></td><td>Total</td>'
+                f'<td class="num">{sum(c.values())}</td><td></td></tr>')
+    return ('<div class="covsum" id="threat-coverage"><table class="grid covtab">'
+            '<thead><tr><th>Status</th><th>Group</th><th class="num">Count</th><th>What it means</th></tr>'
+            '</thead><tbody>' + "".join(rows) + '</tbody></table></div>')
 
 
 # ---------------------------------------------------------------- small pieces
@@ -960,7 +984,11 @@ h2{margin:18px 0 8px} h3{margin:22px 0 8px} h4{margin:14px 0 6px}
 .nospec{color:#9a3b3b;font-weight:600}
 .accepted{background:#efefef;color:#555;border:1px solid #d6d6d6;border-radius:4px;padding:0 6px;font-size:12px}
 .catreason{color:#444;font-size:12px}
-.covsum p{margin:2px 0} .gapline{background:#fdecea;border-left:4px solid #c62828;padding:4px 8px}
+.covsum{max-width:900px} table.covtab td,table.covtab th{overflow-wrap:anywhere}
+table.covtab .num{text-align:right;font-weight:700;white-space:nowrap} table.covtab td.st{font-weight:600}
+table.covtab tr.gaprow td{background:#fdecea;font-weight:700} table.covtab tr.gaprow td:first-child{border-left:4px solid #c62828}
+table.covtab tr.total td{border-top:2px solid #cdd3db;font-weight:700}
+@media (max-width:600px){table.covtab td,table.covtab th{padding:5px 6px;font-size:12px}}
 .missing{background:#fff4e5;border:1px solid #f0c36d;padding:6px 10px;border-radius:6px}
 .muted{color:#777;font-size:12px} .mono{font:11px monospace;color:#555;word-break:break-word}
 .rel{font-size:11px;background:#eef0f3;border-radius:4px;padding:0 5px}

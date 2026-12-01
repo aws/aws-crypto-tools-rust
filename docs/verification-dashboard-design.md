@@ -66,6 +66,29 @@ follows them.
   component; VR-011 limits) and I4 (constant-time compare in aws-lc-rs; Verus
   does not model timing). I6 stays in "Cannot be proven by Verus" (a
   code-review question; VR-011 limits). The summary now counts seven groups.
+- "I like the first table. Change the dashboard to look like that."
+  The table the user approved (numbers at the time; the page computes them
+  from the data):
+
+  | Status | Group | Count | What it means |
+  |---|---|---:|---|
+  | ✅ Covered | Mitigated | 14 | At least one "mitigates" link to a verification target |
+  | ⚠️ Open | No verification target | 3 | A real gap: a proof or a code change could close it |
+  | Accepted, no "mitigates" link | By design | 4 | The message format or the spec accepts it |
+  | | Trusted to crypto and dependencies | 3 | The defense rests on the crypto library or a trusted dependency, not on proven code |
+  | | Cannot be proven by Verus | 1 | A property Verus doesn't check, such as a code-review question |
+  | | Not applicable | 1 | The threat can't happen in this code |
+  | Out of scope | Outside the ESDK | 5 | No "mitigates" link, and every component it's tagged with is an external node |
+  | | Total | 31 | |
+
+  Applied as: the threat coverage summary above the STRIDE register is this
+  four-column table, with the user's wording. The Status cell spans its groups
+  (the accepted Status cell spans four rows). Counts are the seven
+  `coverage_group` counts (the same values as the JSON
+  `threat_coverage.groups`); the Total row is their sum, which is the number of
+  threats. "Outside the ESDK" keeps the profile's library short name. The
+  "Open / No verification target" row keeps the red highlight and red badge.
+  The per-threat cards are unchanged.
 - Generator language and location: "Go with the easiest option for you." Applied
   as: a standalone Python 3 script (standard library only, like the prototype),
   kept with the toolkit at `.kiro/verification-toolkit/dashboard/`, so any
@@ -686,10 +709,14 @@ All rows come from the structured threat register (§6.1), which mirrors
   external components (for example "MPL (aws-crypto-mpl), AWS KMS") and the
   register's `scope_reason`, in a blue-grey badge. The card heading carries
   the same badge.
-- Above the STRIDE register, the summary gives the seven groups separately:
-  mitigated (at least one `mitigates` link); No verification target, on its
-  own red-highlighted line; By design, Trusted to crypto and dependencies,
-  Cannot be proven by Verus and Not applicable on one "accepted" line; and Outside the ESDK. "No verification
+- Above the STRIDE register, the summary is a table with four columns
+  (Status, Group, Count, What it means) giving the seven groups separately,
+  then a Total row (the sum, equal to the number of threats). The Status
+  column groups the rows: "✅ Covered" (Mitigated); "⚠️ Open" (No verification
+  target, a red-highlighted row with the red badge); "Accepted, no "mitigates"
+  link" (By design, Trusted to crypto and dependencies, Cannot be proven by
+  Verus, Not applicable, grey badges); "Out of scope" (Outside the ESDK). The
+  status markers are plain Unicode characters, so they render offline. "No verification
   target" counts real gaps only, so accepted threats never inflate it and gaps
   are never folded into another group. The JSON has the same counts in
   `threat_coverage.groups`. In the Components tab, each threat listed under a
@@ -885,7 +912,7 @@ Rules for the Components and Threat model tabs:
   (real gaps only, shown most prominently), By design, Trusted to crypto and
   dependencies, Cannot be proven by Verus, Not applicable, and outside the
   library. They sum to the threat
-  count.
+  count, which the summary table shows as its Total row (§5.4).
 - Reliance on the MPL, aws-lc-rs or another trusted dependency is shown at the
   boundary's `ladder_level` from the profile (`code_reading` for facts resting on
   MPL invariants, `trusted` / `assumed_labeled` for aws-lc-rs).

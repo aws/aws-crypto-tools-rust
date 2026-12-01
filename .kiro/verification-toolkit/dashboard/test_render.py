@@ -229,17 +229,44 @@ class LevelSummaryTest(unittest.TestCase):
                          {"mitigated": 1, "gap": 1, "by_design": 2, "trusted_dependency": 1,
                           "not_provable": 1, "not_applicable": 1, "outside_scope": 1})
         html_ = dr.coverage_summary_html(status)
-        text = re.sub(r"<[^>]+>", "", html_)
-        self.assertIn("8 threats: 1 mitigated (at least one mitigates link)", text)
-        self.assertIn("1 No verification target (real gaps", text)
-        self.assertIn("2 By design", text)
-        self.assertIn("1 Trusted to crypto and dependencies", text)
-        self.assertIn("1 Cannot be proven by Verus", text)
-        self.assertIn("1 Not applicable", text)
-        self.assertIn("1 Outside the LIB", text)
-        # The real gaps get their own highlighted line, ahead of the accepted groups.
-        self.assertLess(html_.index('class="gapline"'), html_.index("By design"))
-        self.assertIn('<p class="gapline"><b>1</b> <span class="nogap">No verification target</span>', html_)
+        heads = [re.sub(r"<[^>]+>", "", h) for h in re.findall(r"<th[^>]*>(.*?)</th>", html_)]
+        self.assertEqual(heads, ["Status", "Group", "Count", "What it means"])
+        rows = re.findall(r'<tr data-group="(\w+)"[^>]*>(.*?)</tr>', html_) + \
+            re.findall(r'<tr class="total" data-group="(\w+)">(.*?)</tr>', html_)
+        cells = {g: [re.sub(r"<[^>]+>", "", td) for td in re.findall(r"<td[^>]*>(.*?)</td>", body)]
+                 for g, body in rows}
+        want = [  # (group, status cell or None when spanned, group label, count, meaning)
+            ("mitigated", "\u2705 Covered", "Mitigated", "1",
+             "At least one &quot;mitigates&quot; link to a verification target"),
+            ("gap", "\u26a0\ufe0f Open", "No verification target", "1",
+             "A real gap: a proof or a code change could close it"),
+            ("by_design", "Accepted, no &quot;mitigates&quot; link", "By design", "2",
+             "The message format or the spec accepts it"),
+            ("trusted_dependency", None, "Trusted to crypto and dependencies", "1",
+             "The defense rests on the crypto library or a trusted dependency, not on proven code"),
+            ("not_provable", None, "Cannot be proven by Verus", "1",
+             "A property Verus doesn&#x27;t check, such as a code-review question"),
+            ("not_applicable", None, "Not applicable", "1", "The threat can&#x27;t happen in this code"),
+            ("outside_scope", "Out of scope", "Outside the LIB", "1",
+             "No &quot;mitigates&quot; link, and every component it&#x27;s tagged with is an external node"),
+            ("total", "", "Total", "8", ""),
+        ]
+        self.assertEqual([g for g, _ in rows], [w[0] for w in want])
+        for group, st, label, count, meaning in want:
+            with self.subTest(group=group):
+                self.assertEqual(cells[group], ([st] if st is not None else []) + [label, count, meaning])
+        self.assertIn('<td class="st" rowspan="4">Accepted, no &quot;mitigates&quot; link</td>', html_)
+        # Counts come from the data; the Total equals the number of threats.
+        counts = dr.coverage_counts(status)
+        for group in dr.GROUPS:
+            self.assertEqual(cells[group][-2], str(counts[group]))
+        self.assertEqual(int(cells["total"][-2]), len(status["threats"]))
+        # The real gap row is highlighted and keeps the red badge.
+        self.assertIn('<tr data-group="gap" class="gaprow">', html_)
+        self.assertIn('<span class="nogap">No verification target</span>', html_)
+        # The outside row uses the profile's library short name.
+        other = dict(status, profile="XYZ")
+        self.assertIn('<span class="outside">Outside the XYZ</span>', dr.coverage_summary_html(other))
         with tempfile.TemporaryDirectory() as d:
             make_vendor(d)
             page = dr.render_html(status, vendor_dir=d)

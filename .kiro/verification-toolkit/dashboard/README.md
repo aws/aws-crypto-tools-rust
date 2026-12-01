@@ -119,9 +119,11 @@ scripts off, the three panels show one after another, with each diagram's Mermai
   panel of the selected node, and the diagrams (architecture always, the per-crate module diagram
   when a crate or one of its modules is selected, both dataflows).
 - Tab 3 Threat model: assets, adversary models, threat actors (legitimate actors collapsed), attack
-  trees, the seven threat counts (mitigated; No verification target, real gaps only, on a red
-  line; By design, Trusted to crypto and dependencies, Cannot be proven by Verus and Not
-  applicable; outside the library), the STRIDE
+  trees, the threat coverage summary table (Status, Group, Count, What it means: Covered /
+  Mitigated; Open / No verification target, real gaps only, on a red row; Accepted, no
+  "mitigates" link / By design, Trusted to crypto and dependencies, Cannot be proven by Verus,
+  Not applicable; Out of scope / outside the library; then a Total equal to the number of
+  threats), the STRIDE
   register as cards (a threat with no `mitigates` link shows its category and reason, with its
   `limits` and `related` links still listed), and a Targets sub-view listing each target with its
   threats.
