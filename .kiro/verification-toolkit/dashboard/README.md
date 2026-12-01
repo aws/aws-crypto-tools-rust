@@ -5,7 +5,7 @@ structured sources next to the profile and a few code files. It runs the profile
 commands for live counts, runs the drift checks, and writes two files:
 
 - a status JSON (schema v2), the contract between extraction and rendering;
-- a self-contained HTML page with three tabs (Targets, Components, Threat model). The page
+- a self-contained HTML page with four tabs (Verification Targets, Components, Threat model, Verus runs). The page
   has no external assets and makes no network requests. It works from `file://`.
 
 The HTML reads only the status JSON. It never parses prose. Every library fact comes from the
@@ -107,18 +107,18 @@ additions within v2. The authoritative field list is the design doc's schema sec
 its licence comment, and a small script. Tables are rendered by the generator with every value
 HTML-escaped; the script only filters, expands, keeps the view in `location.hash` (for example
 `#tab=threats&component=<id>&origin=threat`) and renders diagrams. No cookies, no storage. With
-scripts off, the three panels show one after another, with each diagram's Mermaid source as text.
+scripts off, the four panels show one after another, with each diagram's Mermaid source as text.
 
 - Header: library name, generated time, commit, snapshot note, the warning bar (every check that
-  is not `ok`, with its detail lines), count tiles (one per crate and feature set, plus models;
-  "unavailable" and the reason when a count was not run), the tab bar and the selected-component chip.
-- Tab 1 Targets: level tiles, the origin filter, one row per target with its plain-language
+  is not `ok`, with its detail lines), the tab bar and the selected-component chip. Tab labels
+  carry no numbers.
+- Verification Targets tab: level tiles, the origin filter, one row per target with its plain-language
   description, linked threats, one chip per part, components, score, YAML status with a drift
   marker, and a details row.
-- Tab 2 Components: the tree (crates expand into modules; externals in their own group), the spec
+- Components tab: the tree (crates expand into modules; externals in their own group), the spec
   panel of the selected node, and the diagrams (architecture always, the per-crate module diagram
   when a crate or one of its modules is selected, both dataflows).
-- Tab 3 Threat model: assets, adversary models, threat actors (legitimate actors collapsed), attack
+- Threat model tab: assets, adversary models, threat actors (legitimate actors collapsed), attack
   trees, the threat coverage summary table (Status, Group, Count, What it means: Covered /
   Mitigated; Open / No verification target, real gaps only, on a red row; Accepted, no
   "mitigates" link / By design, Trusted to crypto and dependencies, Cannot be proven by Verus,
@@ -127,6 +127,11 @@ scripts off, the three panels show one after another, with each diagram's Mermai
   register as cards (a threat with no `mitigates` link shows its category and reason, with its
   `limits` and `related` links still listed), and a Targets sub-view listing each target with its
   threats.
+- Verus runs tab: a short plain-language description of the counts (verified and errors, proven
+  only at 0 errors, in-crate rows vs the model-only models row, why each crate runs under both
+  feature sets, the number is not a count of threats or targets, what "log line N" points to),
+  then the count tiles (one per crate and feature set, plus models; "unavailable" and the reason
+  when a count was not run).
 
 **Threat categories.** In the register, every threat with no `mitigates` link that is not outside
 the library needs `no_target_category` (`gap`, `by_design`, `trusted_dependency`, `not_provable`,

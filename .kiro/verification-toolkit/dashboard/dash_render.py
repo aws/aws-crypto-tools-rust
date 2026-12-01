@@ -1,4 +1,4 @@
-"""Renderer: the self-contained three-tab verification dashboard HTML.
+"""Renderer: the self-contained four-tab verification dashboard HTML.
 
 Reads only the status dict (never prose). Every value written into the page
 goes through esc(). The tables are rendered here in Python; the page's own JS
@@ -493,10 +493,11 @@ def render_header(status):
         f'<code>{esc(status.get("repo_sha"))}</code> · status schema v{esc(status.get("schema_version"))}'
         f' · toolkit {esc(status.get("toolkit_version"))}</div>'
         f'<div class="snap">{esc(status.get("snapshot_note"))}</div></header>'
-        f'<div class="wrap">{render_warnbar(status)}{render_counts(status)}'
-        '<nav class="tabbar"><button type="button" data-tab="targets">1 Targets</button>'
-        '<button type="button" data-tab="components">2 Components</button>'
-        '<button type="button" data-tab="threats">3 Threat model</button>'
+        f'<div class="wrap">{render_warnbar(status)}'
+        '<nav class="tabbar"><button type="button" data-tab="targets">Verification Targets</button>'
+        '<button type="button" data-tab="components">Components</button>'
+        '<button type="button" data-tab="threats">Threat model</button>'
+        '<button type="button" data-tab="verus">Verus runs</button>'
         '<span id="selchip">Selected component: <b id="selname"></b> '
         '<button type="button" id="selclear">clear</button></span></nav>'
     )
@@ -566,7 +567,7 @@ def render_targets(status, ix):
                     f'<summary>Details for {esc(tid)}</summary>{target_details(t)}</details></td></tr>')
     legend = " ".join(chip(status, lv) for lv in ladder_order(status))
     return (
-        '<section class="panel" id="p-targets" data-tab="targets"><h2>1 Targets</h2>'
+        '<section class="panel" id="p-targets" data-tab="targets"><h2>Verification Targets</h2>'
         + source_missing(status, "target_descriptions")
         + f'<div class="tiles">{level_tiles}</div>'
         '<div class="bar"><strong>Origin:</strong>'
@@ -724,7 +725,7 @@ def render_components(status, ix):
         else:
             blocks.append(render_diagram(status, key, d))
     return (
-        '<section class="panel" id="p-components" data-tab="components"><h2>2 Components</h2>'
+        '<section class="panel" id="p-components" data-tab="components"><h2>Components</h2>'
         + source_missing(status, "components") + source_missing(status, "diagrams")
         + '<div class="c2"><nav class="treebox"><h4>Crates and modules</h4>' + tree + "</nav>"
         '<div class="specs"><p class="hint">Select a component in the tree, a diagram, or any component tag. '
@@ -923,7 +924,7 @@ def render_threats(status, ix):
            '<a href="#h3-actors">Threat actors</a> · <a href="#h3-trees">Attack trees</a> · '
            '<a href="#h3-stride">STRIDE register</a> · <a href="#h3-targets">Targets</a></p>')
     return (
-        '<section class="panel" id="p-threats" data-tab="threats"><h2>3 Threat model</h2>' + missing + nav
+        '<section class="panel" id="p-threats" data-tab="threats"><h2>Threat model</h2>' + missing + nav
         + '<p class="muted">From the structured threat register. Levels on links are copied from the status '
         'data at this run, never from the register. Only mitigates links count toward a level summary. '
         'Selecting an external node shows the threats whose trust boundaries or relies-on checks name its '
@@ -935,6 +936,25 @@ def render_threats(status, ix):
         + '<h3 id="h3-stride">STRIDE register</h3>' + coverage_summary_html(status) + render_stride(status, ix)
         + '<h3 id="h3-targets">Targets and the threats they trace to</h3>' + render_target_subview(status, ix)
         + "</section>"
+    )
+
+
+# ---------------------------------------------------------------- tab 4
+
+def render_verus_runs(status):
+    """The live Verus counts (one tile per crate and feature set, plus models)
+    and what they mean."""
+    return (
+        '<section class="panel" id="p-verus" data-tab="verus"><h2>Verus runs</h2>'
+        '<p class="muted">What Verus reported when this page was generated. "Verified" is how many '
+        'functions and proof items Verus checked; "errors" is how many failed. A row counts as proven '
+        'only with 0 errors. The "verified" number is not a count of threats or targets.</p>'
+        f'<p class="muted">The aws-esdk and aws-mpl-primitives rows check proofs inside the crates, on the '
+        f'code that ships ({chip(status, "verus_in_crate")}). Each crate is checked under both feature '
+        'sets, because the features change which code is compiled. The models row checks standalone '
+        f'model files in verification/ ({chip(status, "model_only")}); it says nothing directly about the '
+        'shipped code. "log line N" is the line of the Verus summary in the saved build log.</p>'
+        + render_counts(status) + "</section>"
     )
 
 
@@ -1042,7 +1062,7 @@ var S=JSON.parse(document.getElementById('status').textContent);
 var root=document.documentElement; root.classList.add('js');
 var comps={}; (S.components||[]).forEach(function(c){comps[c.id]=c;});
 var tbs={}; (S.trust_boundaries||[]).forEach(function(b){tbs[b.id]=b;});
-var TABS=['targets','components','threats'], ORIGINS=['all','threat','capability'];
+var TABS=['targets','components','threats','verus'], ORIGINS=['all','threat','capability'];
 var cur={tab:'targets',component:'',origin:'all'}, pendingReveal=null;
 function $$(q,el){return Array.prototype.slice.call((el||document).querySelectorAll(q));}
 function nodeId(id){return id.split('::').join('__').split('-').join('_');}
@@ -1192,7 +1212,7 @@ def render_html(status, vendor_dir=VENDOR_DIR):
     js, licence, version, sha = load_mermaid(vendor_dir)
     ix = Index(status)
     body = (render_header(status) + render_targets(status, ix) + render_components(status, ix)
-            + render_threats(status, ix) + "</div>" + render_footer(status))
+            + render_threats(status, ix) + render_verus_runs(status) + "</div>" + render_footer(status))
     licence_comment = licence.replace("--", "- -")
     page = (
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"

@@ -273,6 +273,37 @@ class LevelSummaryTest(unittest.TestCase):
         self.assertIn('id="threat-coverage"', page)
 
 
+class VerusRunsTabTest(unittest.TestCase):
+    def page(self):
+        status = base_status(
+            counts=[{"crate": "lib-a", "feature_args": "", "available": True, "verified": 99, "errors": 0,
+                     "cmd": "make -C a verus", "line_index": 6}],
+            models={"available": True, "verified": 78, "errors": 0, "files": 11, "cmd": "make models"})
+        with tempfile.TemporaryDirectory() as d:
+            make_vendor(d)
+            return dr.render_html(status, vendor_dir=d)
+
+    def test_counts_only_in_verus_tab(self):
+        page = self.page()
+        start = page.index('<section class="panel" id="p-verus" data-tab="verus"><h2>Verus runs</h2>')
+        panel = page[start:page.index("</section>", start)]
+        self.assertIn("99 verified, 0 errors", panel)
+        self.assertIn("make -C a verus · log line 6", panel)
+        self.assertIn("78 verified, 0 errors", panel)
+        self.assertIn("models (11 files)", panel)
+        self.assertIn("only with 0 errors", panel)
+        self.assertIn("not a count of threats or targets", panel)
+        self.assertEqual(page.count("99 verified, 0 errors"), 1)
+        self.assertEqual(page.count("models (11 files)"), 1)
+        self.assertIn("'verus'", page[page.index("var TABS="):][:80])
+
+    def test_tab_labels_have_no_numbers(self):
+        page = self.page()
+        labels = re.findall(r'<button type="button" data-tab="\w+">([^<]*)</button>', page)
+        self.assertEqual(labels, ["Verification Targets", "Components", "Threat model", "Verus runs"])
+        self.assertEqual(re.findall(r'data-tab="\w+"><h2>([^<]*)</h2>', page), labels)
+
+
 class LevelTwoLabelTest(unittest.TestCase):
     def test_gate_label_never_verus_proven_alone(self):
         status = base_status()

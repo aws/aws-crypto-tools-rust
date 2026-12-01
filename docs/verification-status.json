@@ -1,10 +1,10 @@
 {
   "schema_version": 2,
-  "generated": "2026-12-01T13:26:21",
+  "generated": "2026-12-01T13:37:56",
   "toolkit_version": "1",
   "profile": "ESDK",
-  "repo_sha": "6eadcd67",
-  "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers.",
+  "repo_sha": "4ee1f91f",
+  "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers. Working tree had uncommitted changes.",
   "counts": [
     {
       "crate": "aws-esdk",
