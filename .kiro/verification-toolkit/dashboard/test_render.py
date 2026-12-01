@@ -304,6 +304,35 @@ class VerusRunsTabTest(unittest.TestCase):
         self.assertEqual(re.findall(r'data-tab="\w+"><h2>([^<]*)</h2>', page), labels)
 
 
+class LadderTableTest(unittest.TestCase):
+    def page(self):
+        with tempfile.TemporaryDirectory() as d:
+            make_vendor(d)
+            return dr.render_html(base_status(), vendor_dir=d)
+    def test_one_ladder_table_with_counts_in_targets_tab(self):
+        page = self.page()
+        self.assertEqual(page.count("The honesty ladder"), 1)
+        self.assertEqual(page.count('class="grid ladder"'), 1)
+        self.assertNotIn("target parts at level", page)  # the old count tiles
+        start = page.index('id="p-targets"')
+        panel = page[start:page.index("</section>", start)]
+        self.assertIn('<h3 id="ladder">The honesty ladder</h3>', panel)
+        table = panel[panel.index('class="grid ladder"'):panel.index("</table>", panel.index('class="grid ladder"'))]
+        self.assertIn("<th>Meaning</th><th>Target parts</th>", table)
+        rows = re.findall(r"<tr><td>(\d+)</td>.*?<td class=\"mono\">(\w+)</td>.*?"
+                          r"<td class=\"num[^\"]*\">(\d+)</td></tr>", table)
+        # Every ladder level gets a row, in ladder order, with its part count
+        # (fixture parts: one each at verus_in_crate, verus_gate_compiler_order, trusted).
+        self.assertEqual([k for _, k, _ in rows], list(dash_oracle.LEVELS))
+        counts = {k: int(n) for _, k, n in rows}
+        self.assertEqual(counts["verus_in_crate"], 1)
+        self.assertEqual(counts["verus_gate_compiler_order"], 1)
+        self.assertEqual(counts["trusted"], 1)
+        self.assertEqual(counts["tested"], 0)
+        self.assertIn('<td class="num zero">0</td>', table)
+        self.assertIn("Verus proves it in shipped code (0 errors).", table)
+        footer = page[page.index("<footer>"):page.index("</footer>")]
+        self.assertNotIn("ladder", footer)
 class LevelTwoLabelTest(unittest.TestCase):
     def test_gate_label_never_verus_proven_alone(self):
         status = base_status()

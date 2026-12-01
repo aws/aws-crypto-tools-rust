@@ -510,10 +510,7 @@ def render_targets(status, ix):
     for t in status.get("targets") or []:
         for p in t.get("parts") or []:
             by_level[p.get("level")] = by_level.get(p.get("level"), 0) + 1
-    level_tiles = "".join(
-        f'<div class="tile"><div class="num">{n}</div><div class="lbl">{chip(status, lv)}</div>'
-        f'<div class="cmd">target parts at level {esc(level_number(status, lv))}</div></div>'
-        for lv in ladder_order(status) for n in [by_level.get(lv)] if n)
+    ladder = render_ladder(status, by_level)
     head = ("<tr><th>Target</th><th>Origin</th><th>What it protects and what is proven</th>"
             "<th>Threats</th><th>Property</th><th>Parts and levels</th><th>Components</th>"
             "<th>Score</th><th>YAML status</th></tr>")
@@ -569,8 +566,8 @@ def render_targets(status, ix):
     return (
         '<section class="panel" id="p-targets" data-tab="targets"><h2>Verification Targets</h2>'
         + source_missing(status, "target_descriptions")
-        + f'<div class="tiles">{level_tiles}</div>'
-        '<div class="bar"><strong>Origin:</strong>'
+        + ladder
+        + '<div class="bar"><strong>Origin:</strong>'
         '<button type="button" data-origin="all">All</button>'
         '<button type="button" data-origin="threat">Threat-driven</button>'
         '<button type="button" data-origin="capability">Capability-driven</button>'
@@ -582,6 +579,23 @@ def render_targets(status, ix):
     )
 
 
+def render_ladder(status, by_level):
+    """The honesty ladder with the number of target parts at each level. Every
+    ladder level gets a row; a level with no parts shows 0."""
+    rows = "".join(
+        f'<tr><td>{esc(level_number(status, lv))}</td><td>{chip(status, lv)}</td>'
+        f'<td class="mono">{esc(lv)}</td><td>{esc(LEVEL_MEANING.get(lv, ""))}</td>'
+        f'<td class="num{"" if n else " zero"}">{n}</td></tr>'
+        for lv in ladder_order(status) for n in [by_level.get(lv, 0)])
+    return (
+        '<h3 id="ladder">The honesty ladder</h3><table class="grid ladder"><thead><tr><th>#</th>'
+        '<th>Level</th><th>Key</th><th>Meaning</th><th>Target parts</th></tr></thead>'
+        f'<tbody>{rows}</tbody></table>'
+        '<p class="muted">Target parts: how many parts of the targets below sit at that level (a split '
+        'target counts once per part). A level is never shown as an upgrade of the one below it. Only '
+        'levels 1 and 2 are coloured as Verus results, and level 2 only for its gate part. A target that '
+        'splits shows every part.</p>'
+    )
 def target_details(t):
     oracle = t.get("oracle") or {}
     findings = [f"{f.get('id')}: {f.get('summary')}"
@@ -961,20 +975,13 @@ def render_verus_runs(status):
 # ---------------------------------------------------------------- footer
 
 def render_footer(status):
-    rows = "".join(f"<tr><td>{esc(level_number(status, lv))}</td><td>{chip(status, lv)}</td>"
-                   f"<td class=\"mono\">{esc(lv)}</td><td>{esc(LEVEL_MEANING.get(lv, ''))}</td></tr>"
-                   for lv in ladder_order(status))
     pk = ", ".join(f"{p.get('id')} ({p.get('status')})" for p in status.get("packaging_decisions") or [])
     srcs = "".join(f"<li><span class=\"mono\">{esc(s.get('path'))}</span> {esc(s.get('role'))} "
                    f"<span class=\"mono muted\">{esc((s.get('sha256') or '')[:12])}</span>"
                    f"{' baseline ' + esc(s.get('baseline')) if s.get('baseline') else ''}</li>"
                    for s in status.get("sources") or [])
     return (
-        '<footer><h3>The honesty ladder</h3><table class="grid"><thead><tr><th>#</th><th>Level</th>'
-        f'<th>Key</th><th>Meaning</th></tr></thead><tbody>{rows}</tbody></table>'
-        '<p>A level is never shown as an upgrade of the one below it. Only levels 1 and 2 are coloured as '
-        'Verus results, and level 2 only for its gate part. A target that splits shows every part.</p>'
-        f'<p><b>Snapshot:</b> {esc(status.get("snapshot_note"))} Generated {esc(status.get("generated"))} '
+        f'<footer><p><b>Snapshot:</b> {esc(status.get("snapshot_note"))} Generated {esc(status.get("generated"))} '
         f'at <code>{esc(status.get("repo_sha"))}</code>.</p>'
         f'<p class="muted">Packaging decisions: {esc(pk) or "none"}</p>'
         f'<details><summary>Sources read by this run</summary><ul>{srcs}</ul></details></footer>'
@@ -1015,6 +1022,7 @@ table.covtab tr.total td{border-top:2px solid #cdd3db;font-weight:700}
 table.grid{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2e5ea;margin:6px 0}
 table.grid th,table.grid td{text-align:left;padding:7px 9px;border-bottom:1px solid #eef0f3;vertical-align:top}
 table.grid th{background:#f0f2f5;font-size:12px;color:#555}
+table.ladder td.num{text-align:right;font-weight:700;white-space:nowrap} table.ladder td.zero{color:#999;font-weight:400}
 td.id{font-weight:700;white-space:nowrap} td.score{text-align:right} td.desc{min-width:220px}
 .part{margin-bottom:6px} tr.det td{background:#fafbfc;padding:2px 9px}
 table.kv{border-collapse:collapse;width:100%} table.kv th{text-align:left;width:190px;font-size:12px;color:#555;vertical-align:top;padding:3px 6px}

@@ -112,7 +112,9 @@ scripts off, the four panels show one after another, with each diagram's Mermaid
 - Header: library name, generated time, commit, snapshot note, the warning bar (every check that
   is not `ok`, with its detail lines), the tab bar and the selected-component chip. Tab labels
   carry no numbers.
-- Verification Targets tab: level tiles, the origin filter, one row per target with its plain-language
+- Verification Targets tab: the honesty ladder table (`#ladder`; level number, chip, key,
+  meaning, and the number of target parts at that level; every level has a row, a level with no
+  parts shows 0; the page's only copy of the ladder table), the origin filter, one row per target with its plain-language
   description, linked threats, one chip per part, components, score, YAML status with a drift
   marker, and a details row.
 - Components tab: the tree (crates expand into modules; externals in their own group), the spec
