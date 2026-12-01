@@ -984,11 +984,11 @@ h2{margin:18px 0 8px} h3{margin:22px 0 8px} h4{margin:14px 0 6px}
 .nospec{color:#9a3b3b;font-weight:600}
 .accepted{background:#efefef;color:#555;border:1px solid #d6d6d6;border-radius:4px;padding:0 6px;font-size:12px}
 .catreason{color:#444;font-size:12px}
-.covsum{max-width:900px} table.covtab td,table.covtab th{overflow-wrap:anywhere}
+.covsum{max-width:900px} table.covtab td,table.covtab th{overflow-wrap:break-word}
 table.covtab .num{text-align:right;font-weight:700;white-space:nowrap} table.covtab td.st{font-weight:600}
 table.covtab tr.gaprow td{background:#fdecea;font-weight:700} table.covtab tr.gaprow td:first-child{border-left:4px solid #c62828}
 table.covtab tr.total td{border-top:2px solid #cdd3db;font-weight:700}
-@media (max-width:600px){table.covtab td,table.covtab th{padding:5px 6px;font-size:12px}}
+@media (max-width:600px){table.covtab td,table.covtab th{padding:5px 6px;font-size:12px;hyphens:auto}}
 .missing{background:#fff4e5;border:1px solid #f0c36d;padding:6px 10px;border-radius:6px}
 .muted{color:#777;font-size:12px} .mono{font:11px monospace;color:#555;word-break:break-word}
 .rel{font-size:11px;background:#eef0f3;border-radius:4px;padding:0 5px}
