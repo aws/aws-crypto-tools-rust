@@ -69,6 +69,11 @@ fn parse_kms_arn(identifier: &str) -> Result<KmsIdentifier, String> {
     })
 }
 
+/// Whether `identifier` is an AWS KMS ARN with resource type `key`.
+fn is_key_arn(identifier: &str) -> bool {
+    parse_kms_arn(identifier).is_ok_and(|arn| arn.resource_type == "key")
+}
+
 /// Parse a KMS key identifier: an ARN, an alias (`alias/<name>`), or a key ID.
 fn parse_kms_identifier(identifier: &str) -> Result<KmsIdentifier, String> {
     if identifier.starts_with("arn:") {
@@ -169,8 +174,8 @@ impl AwsKmsKeyring {
         ec: &HashMap<String, String>,
         len: usize,
     ) -> Result<(PlaintextDataKey, Vec<u8>, String), Error> {
-        let number_of_bytes = i32::try_from(len)
-            .map_err(|_| Error::new(Kind::InvalidMaterials, "data key length too large"))?;
+        // Data keys are at most 32 bytes. If `len` didn't fit, AWS KMS would reject `i32::MAX` bytes.
+        let number_of_bytes = i32::try_from(len).unwrap_or(i32::MAX);
         //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
         //# The keyring MUST call AWS KMS GenerateDataKeys with a request constructed as follows:
         let response = self
@@ -206,12 +211,9 @@ impl AwsKmsKeyring {
             })?;
         //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
         //# The Generate Data Key response’s `KeyId` MUST be [a valid AWS KMS key ARN](aws-kms-key-arn.md#a-valid-aws-kms-arn).
-        let key_id = response
-            .key_id
-            .filter(|id| parse_kms_identifier(id).is_ok())
-            .ok_or_else(|| {
-                self.service_err("Invalid response from KMS GenerateDataKey:: Invalid Key Id")
-            })?;
+        let key_id = response.key_id.filter(|id| is_key_arn(id)).ok_or_else(|| {
+            self.service_err("Invalid response from KMS GenerateDataKey:: Invalid Key Id")
+        })?;
         let plaintext = response
             .plaintext
             .map(Blob::into_inner)
@@ -278,12 +280,9 @@ impl AwsKmsKeyring {
             })?;
         //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
         //# If the Encrypt call succeeds the response’s `KeyId` MUST be [A valid AWS KMS key ARN](aws-kms-key-arn.md#a-valid-aws-kms-arn).
-        let key_id = response
-            .key_id
-            .filter(|id| parse_kms_identifier(id).is_ok())
-            .ok_or_else(|| {
-                self.service_err("Invalid response from AWS KMS Encrypt:: Invalid Key Id")
-            })?;
+        let key_id = response.key_id.filter(|id| is_key_arn(id)).ok_or_else(|| {
+            self.service_err("Invalid response from AWS KMS Encrypt:: Invalid Key Id")
+        })?;
         let ciphertext = response
             .ciphertext_blob
             .map(Blob::into_inner)
@@ -426,7 +425,13 @@ impl AwsKmsKeyring {
         })?;
         //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
         //# - The provider info MUST be a [valid AWS KMS ARN](aws-kms-key-arn.md#a-valid-aws-kms-arn) with a resource type of `key` or OnDecrypt MUST fail.
-        parse_kms_arn(key_id).map_err(|e| Error::new(Kind::Cryptographic, e))?;
+        let arn = parse_kms_arn(key_id).map_err(|e| Error::new(Kind::Cryptographic, e))?;
+        if arn.resource_type != "key" {
+            return Err(Error::new(
+                Kind::Cryptographic,
+                format!("Provider info is not a key ARN: {key_id}"),
+            ));
+        }
         //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
         //# - The provider info MUST match the configured AWS KMS key identifier.
         Ok(self.inner.kms_key_id == key_id)
@@ -653,14 +658,15 @@ impl AwsKmsKeyringBuilder {
         let client = required(self.kms_client, "kms_client")?;
         //= spec/framework/aws-kms/aws-kms-keyring.md#initialization
         //# The AWS KMS key identifier MUST be [a valid identifier](aws-kms-key-arn.md#a-valid-aws-kms-identifier).
+        //
+        //= spec/framework/aws-kms/aws-kms-keyring.md#initialization
+        //# The AWS KMS key identifier MUST NOT be null or empty.
         let parsed =
             parse_kms_identifier(&kms_key_id).map_err(|e| Error::new(Kind::Validation, e))?;
         if !kms_key_id.is_ascii() {
             return Err(Error::new(Kind::Validation, "Key identifier is not ASCII"));
         }
-        //= spec/framework/aws-kms/aws-kms-keyring.md#initialization
-        //# The AWS KMS key identifier MUST NOT be null or empty.
-        if kms_key_id.is_empty() || kms_key_id.len() > MAX_AWS_KMS_IDENTIFIER_LENGTH {
+        if kms_key_id.len() > MAX_AWS_KMS_IDENTIFIER_LENGTH {
             return Err(Error::new(Kind::Validation, "Key identifier is too long"));
         }
         //= spec/framework/aws-kms/aws-kms-keyring.md#initialization
