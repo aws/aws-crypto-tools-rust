@@ -975,7 +975,7 @@ def render_html(status):
         ex["high_threats_with_current_model_proof"], ex["high_threat_count"]))
     A('<div class="tile"><div class="n">%d</div><div class="l">open bugs (%d fixed). %d confirmed by a model proof: %s</div></div>' % (
         len(ex["bugs_open"]), len(ex["bugs_fixed"]), len(ex["open_bugs_confirmed_by_model_proof"]), e(", ".join(ex["open_bugs_confirmed_by_model_proof"]) or "none")))
-    A('<div class="tile"><div class="n">%d</div><div class="l">intentional failing checks in %d proofs (%s). Each is evidence of a bug or spec gap.</div></div>' % (
+    A('<div class="tile"><div class="n">%d</div><div class="l">intentional failing checks in %d proofs (%s). Each records a bug, a spec gap, or a difference between code and spec text. The page explains each one.</div></div>' % (
         ex["intentional_failing_checks"], len(ex["proofs_with_intentional_failures"]), e(", ".join(ex["proofs_with_intentional_failures"]))))
     A('</div>')
 

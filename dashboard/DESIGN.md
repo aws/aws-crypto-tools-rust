@@ -77,7 +77,7 @@ Reasons:
   under 20 assumed aws-lc-rs facts, and not here. The label carries "partly". It must not be shown at the same level as a proof on this branch, and it must not
   be hidden.
 - `model_proved` and `model_partly` follow the docs wording "Proved" and "Partly proved" at model
-  level. The split matters because a failing check is evidence of a bug or spec gap.
+  level. The split matters because a failing check records a bug, a spec gap, or a difference between code and spec text.
 - `compiler_lint` is not used: the MPL docs do not give that evidence level to any target.
 - `trusted` is not a level here. Trusted assumptions (A_ names) sit inside each proof and are
   listed per proof as assumed, premise or code reading, which are the evidence labels the docs use.
