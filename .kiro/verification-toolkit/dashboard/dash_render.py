@@ -565,7 +565,6 @@ def render_targets(status, ix):
             f'<td class="mono">{dash(t.get("yaml_status"))}{drift}</td></tr>')
         rows.append(f'<tr class="det" data-for="{esc(tid)}"><td colspan="9"><details id="td-{esc(tid)}">'
                     f'<summary>Details for {esc(tid)}</summary>{target_details(t)}</details></td></tr>')
-    legend = " ".join(chip(status, lv) for lv in ladder_order(status))
     return (
         '<section class="panel" id="p-targets" data-tab="targets"><h2>Verification Targets</h2>'
         + source_missing(status, "target_descriptions")
@@ -575,7 +574,6 @@ def render_targets(status, ix):
         '<button type="button" data-origin="threat">Threat-driven</button>'
         '<button type="button" data-origin="capability">Capability-driven</button>'
         '<span class="filtnote"></span></div>'
-        f'<div class="legend">{legend}</div>'
         '<p class="muted">One chip per part, each at its own level. Only levels 1 and 2 are Verus results; '
         'level 2 covers the gate part only. Descriptions are plain-language summaries, not proofs.</p>'
         f'<table class="grid targets"><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></section>'
@@ -1021,7 +1019,6 @@ button.active{background:#0f1b2d;color:#fff;border-color:#0f1b2d}
 .tabbar{display:flex;gap:6px;align-items:center;margin:10px 0;flex-wrap:wrap}
 .tabbar button{font-size:14px;padding:6px 14px}
 #selchip{display:none;margin-left:12px;background:#fff3e0;border:1px solid #e8590c;border-radius:12px;padding:2px 10px}
-.legend{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 a.tag{display:inline-block;font:11px monospace;background:#eef2f7;border:1px solid #d5dde8;border-radius:4px;padding:0 5px;margin:1px 0;color:#24466b;text-decoration:none}
 a.tag.cur,a.tn.cur{background:#fff3e0;border-color:#e8590c;color:#a33c00;font-weight:700}
 a.xl{color:#1c5fa8}

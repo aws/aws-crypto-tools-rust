@@ -333,6 +333,23 @@ class LadderTableTest(unittest.TestCase):
         self.assertIn("Verus proves it in shipped code (0 errors).", table)
         footer = page[page.index("<footer>"):page.index("</footer>")]
         self.assertNotIn("ladder", footer)
+
+    def test_level_names_listed_once_in_targets_tab(self):
+        # The ladder table is the tab's only list of level names: no chip legend
+        # repeats them between the ladder and the targets table.
+        page = self.page()
+        start = page.index('id="p-targets"')
+        panel = page[start:page.index("</section>", start)]
+        above_targets = panel[:panel.index('class="grid targets"')]
+        lo = above_targets.index('class="grid ladder"')
+        table = above_targets[lo:above_targets.index("</table>", lo)]
+        self.assertNotIn('class="legend"', panel)
+        for lv in dash_oracle.LEVELS:
+            label = dr.esc(dr.level_label(base_status(), lv))
+            self.assertEqual(above_targets.count(f">{label}</span>"), 1, label)
+            self.assertIn(f">{label}</span>", table)
+
+
 class NoAttackTreesTest(unittest.TestCase):
     def test_attack_trees_not_rendered(self):
         tree = {"id": "AT1", "name": "Recover plaintext", "stride_goal": "I", "threats": ["S1"],
