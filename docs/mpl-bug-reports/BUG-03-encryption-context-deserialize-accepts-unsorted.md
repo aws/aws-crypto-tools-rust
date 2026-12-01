@@ -142,6 +142,14 @@ test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 The test was written to pass while the bug is present, so the failure at the original `unwrap()` is the evidence that the decoder now rejects unsorted input.
 
+## Formal check (T15)
+A Verus proof of a model of the codec exists: `verus-proofs/t15_encryption_context_codec.rs`. Status: Proved (model level, not the shipped code, under stated hypotheses): 84 verified, 0 errors. It is a proof of a re-typed model, not of the shipped code. The model has the fixed behavior: an equal key is rejected (`encryption_context.rs:199`), a key below the previous key is rejected (`:205`), and a key or value that fails the UTF-8 test is rejected (`utf8`, `:230-239`).
+- The accepted bytes are exactly the bytes `to_bytes` writes for a well-formed context (`theorem_dec_iff`, `theorem_canonical`), so in the model one context has one accepted byte string. The two byte strings of this report's reproducer are witnesses: the descending order is rejected and the ascending order is accepted (`witness_bug03_unsorted_and_sorted`).
+- A repeated key at any two positions, a key below an earlier key (adjacent or not), and a key or value that fails the UTF-8 test are each rejected for every input of that kind. The code compares each key with the previous key only; `lemma_chain_iff` shows that this equals strict ascent over all keys.
+- The UTF-8 test is a hook in the model (A_UTF8_HOOK): the statements hold for every pure test, and UTF-8 itself is not defined.
+- A differential run of the shipped `from_bytes` and `to_bytes` against a Rust transliteration of the specification on 31,936,244 inputs found no difference, and every accepted input re-encoded to itself. That is evidence on those inputs, not a proof.
+- At `8ab6f59` the ESDK header reader calls `from_bytes` (`esdk/src/message/encryption_context.rs:19`, reached from `v1_header_body.rs:231` and `v2_header_body.rs:157`), and `read_canonical_ec` no longer exists. The Severity line above says no production caller exists; that was written at `a1e23d7` and is not changed here. The ESDK writes its header context with its own `write_aad`, which T15 does not model.
+The proof does not show that the shipped code has these properties, and it does not change this bug's severity, status, confidence or evidence. BUG-03 stays Fixed.
 ## Resolved
 
 Fixed on `main` in `e9bde48` (#98), as described in the Status section. The decoder now follows the strict reading of the spec. Out-of-order and duplicate keys are rejected, and so are non-UTF-8 keys and values. This is fix option 3 from the original report (option 1 plus UTF-8 validation). The original fix options are no longer needed and were removed from this report. They remain in the git history of this file.
