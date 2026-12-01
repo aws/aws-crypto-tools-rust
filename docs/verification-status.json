@@ -1,10 +1,10 @@
 {
   "schema_version": 2,
-  "generated": "2026-11-30T14:25:18",
+  "generated": "2026-12-01T13:05:56",
   "toolkit_version": "1",
   "profile": "ESDK",
-  "repo_sha": "2992a7b4",
-  "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers. Working tree had uncommitted changes.",
+  "repo_sha": "20d19c1b",
+  "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers.",
   "counts": [
     {
       "crate": "aws-esdk",
@@ -1081,7 +1081,8 @@
       "agent": "verus-header-parsing-proofs",
       "threats": [
         "R3",
-        "T7"
+        "T7",
+        "S2"
       ],
       "spec_refs": [
         "spec/client-apis/decrypt.md#decrypt-the-message-body: 'Any plaintext decrypted from nonframed data or a final frame in a streamed Decrypt operation MUST NOT be released until signature verification successfully completes.'"
@@ -1624,7 +1625,7 @@
     {
       "path": "docs/verification-recommendations.md",
       "role": "recommendations",
-      "sha256": "7812e8caf7866f4d5e3690e67fa4f26ab221caf600e167fed64c4d07cacfc549"
+      "sha256": "760080530ba37e11767d87c834457ac0cbeef03d4da19124f611ba6d1a6725cb"
     },
     {
       "path": "docs/verus-proofs-report.md",
@@ -1634,7 +1635,7 @@
     {
       "path": ".kiro/verification-profile/threat-register.yaml",
       "role": "threat_register",
-      "sha256": "f853ce6ae5ea756f9b6bdb768d010f14bdf2e2405c5af29a62202b0eb649b335",
+      "sha256": "9d9bcaf386c7707f7020dc9616b9abf2702705547e6c2a5fc4ddb3fa6d8e2fd6",
       "baseline": "9964b20b"
     },
     {
@@ -1700,7 +1701,7 @@
     {
       "path": "docs/threat-model.md",
       "role": "threat_model",
-      "sha256": "66bbdbc99056378867cf09a64dfc7d6b05d5ca8f0571bac768ffa3d5740c1a87"
+      "sha256": "52ad295364684c1f7204a702c1098aa3e2d90bdac760e2916d0baf468d0be99e"
     },
     {
       "path": "esdk/src/decrypt_gate.rs",
@@ -1808,6 +1809,11 @@
     },
     {
       "id": "scope-vs-tags",
+      "status": "ok",
+      "detail": []
+    },
+    {
+      "id": "no-target-category",
       "status": "ok",
       "detail": []
     },
@@ -4903,13 +4909,17 @@
         "text": "Outside the ESDK",
         "reason": "MPL (aws-crypto-mpl), AWS KMS"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": null,
       "source": "docs/threat-model.md §8.1; severity and likelihood from Appendix A",
       "outside_components": [
         "aws-crypto-mpl",
         "ext::aws-kms"
       ],
-      "coverage": "outside_scope"
+      "coverage": "outside_scope",
+      "coverage_group": "outside_scope"
     },
     {
       "id": "S2",
@@ -4934,16 +4944,42 @@
       "residual_risks": [],
       "spec_mitigation": "AES-GCM authentication tags on header and every frame; ECDSA signature in footer (signing suites); key commitment binds the message to a data key.",
       "relies_on": [],
-      "links": [],
+      "links": [
+        {
+          "target": "VR-015",
+          "relation": "limits",
+          "parts": [
+            {
+              "label": "a",
+              "level": "verus_gate_compiler_order"
+            },
+            {
+              "label": "b",
+              "level": "verus_gate_compiler_order"
+            }
+          ],
+          "in_register": true,
+          "in_recommendations": true,
+          "drift": false,
+          "note": "approved (limits, recommended): a TB4 attacker without key material is stopped by the AES-GCM tags, with the header tag ordered by VR-002; VR-015 covers only a data-key holder forging under a signed suite, whose forged footer fails before the final plaintext is released; the decryptor cannot require signed suites under the default policy, and unsigned suites can be forged by anyone with the data key",
+          "relies_on_text": "aws-lc-rs ECDSA verification; callers pass the real valid value, suite flag and key-present flag; the keyring binds the encryption context (and so the aws-crypto-public-key verification key) to the EDK (MPL/KMS, trusted)",
+          "source": "docs/threat-model.md §10.1 S2; §14 verification status"
+        }
+      ],
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "no verification target"
+        "text": "Cannot be proven by Verus",
+        "reason": "Whether a forged message is caught rests on the AES-GCM tags and the ECDSA signature, which are trusted to aws-lc-rs; Verus cannot prove that the cryptography is hard to break. VR-015 limits it for signed suites only."
       },
+      "no_target_category": "not_provable",
+      "no_target_reason": "Whether a forged message is caught rests on the AES-GCM tags and the ECDSA signature, which are trusted to aws-lc-rs; Verus cannot prove that the cryptography is hard to break. VR-015 limits it for signed suites only.",
+      "no_target_source": "docs/threat-model.md §10.1 S2; §14 note under the table (VR-015 limits S2)",
       "notes": null,
       "source": "docs/threat-model.md §8.1; §10.1 S2",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "none",
+      "coverage_group": "not_provable"
     },
     {
       "id": "S3",
@@ -4994,12 +5030,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "no verification target"
+        "text": "Cannot be proven by Verus",
+        "reason": "The keyring is a trusted MPL component that supplies the data key, and the ESDK cannot check that the key is honest. VR-011 only keeps the ESDK from leaking the key (limits)."
       },
+      "no_target_category": "not_provable",
+      "no_target_reason": "The keyring is a trusted MPL component that supplies the data key, and the ESDK cannot check that the key is honest. VR-011 only keeps the ESDK from leaking the key (limits).",
+      "no_target_source": "docs/threat-model.md §8.1; §13 RR5; §14 row 8 (VR-011)",
       "notes": null,
       "source": "docs/threat-model.md §8.1; severity and likelihood from Appendix A",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "none",
+      "coverage_group": "not_provable"
     },
     {
       "id": "S4",
@@ -5030,13 +5071,17 @@
         "text": "Outside the ESDK",
         "reason": "MPL (aws-crypto-mpl), AWS KMS"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": null,
       "source": "docs/threat-model.md §8.1",
       "outside_components": [
         "aws-crypto-mpl",
         "ext::aws-kms"
       ],
-      "coverage": "outside_scope"
+      "coverage": "outside_scope",
+      "coverage_group": "outside_scope"
     },
     {
       "id": "T1",
@@ -5140,10 +5185,14 @@
         ],
         "text": "Verus gate + compiler order"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": "Appendix A places T1 in the High-impact column; §10.1 says Severity Critical.",
       "source": "docs/threat-model.md §8.2; §10.1 T1",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "T2",
@@ -5216,10 +5265,14 @@
         ],
         "text": "Verus-proven, shipped code · Model only"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": null,
       "source": "docs/threat-model.md §8.2; §10.1 T2/T3",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "T3",
@@ -5292,10 +5345,14 @@
         ],
         "text": "Verus-proven, shipped code · Model only"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": null,
       "source": "docs/threat-model.md §8.2; §10.1 T2/T3",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "T4",
@@ -5347,10 +5404,14 @@
         ],
         "text": "Verus gate + compiler order"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": null,
       "source": "docs/threat-model.md §8.2; severity and likelihood from Appendix A",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "T5",
@@ -5426,10 +5487,14 @@
         ],
         "text": "Verus gate + compiler order"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": "§8.2 note at 9964b20b: the encryption context is authenticated through the header AAD (T1); VR-020 bears on it.",
       "source": "docs/threat-model.md §8.2 (table and the T5 status note)",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "T6",
@@ -5481,10 +5546,14 @@
         ],
         "text": "Verus gate + compiler order"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": null,
       "source": "docs/threat-model.md §8.2",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "T7",
@@ -5555,10 +5624,14 @@
         ],
         "text": "Verus gate + compiler order"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": null,
       "source": "docs/threat-model.md §8.2",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "T8",
@@ -5620,10 +5693,14 @@
         ],
         "text": "Verus-proven, shipped code · Verus gate + compiler order · Trusted (TCB row)"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": null,
       "source": "docs/threat-model.md §8.2",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "R1",
@@ -5668,12 +5745,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "no verification target"
+        "text": "By design",
+        "reason": "The spec allows suites without an ECDSA signature, and a message under such a suite carries no proof of who created it. VR-019 narrows this for signing suites only (limits)."
       },
+      "no_target_category": "by_design",
+      "no_target_reason": "The spec allows suites without an ECDSA signature, and a message under such a suite carries no proof of who created it. VR-019 narrows this for signing suites only (limits).",
+      "no_target_source": "docs/threat-model.md §8.3; §14 note under the table (VR-019 limits R1)",
       "notes": null,
       "source": "docs/threat-model.md §8.3",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "none",
+      "coverage_group": "by_design"
     },
     {
       "id": "R2",
@@ -5700,12 +5782,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "no verification target"
+        "text": "By design",
+        "reason": "Anyone who can decrypt holds the same symmetric data key and can create a valid message under a suite without a signature. This is inherent to symmetric keys; only signing suites prevent it."
       },
+      "no_target_category": "by_design",
+      "no_target_reason": "Anyone who can decrypt holds the same symmetric data key and can create a valid message under a suite without a signature. This is inherent to symmetric keys; only signing suites prevent it.",
+      "no_target_source": "docs/threat-model.md §8.3 (entry point 'Shared symmetric key material'); §10.1 S2 residual risk",
       "notes": null,
       "source": "docs/threat-model.md §8.3",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "none",
+      "coverage_group": "by_design"
     },
     {
       "id": "R3",
@@ -5790,10 +5877,14 @@
         ],
         "text": "Verus gate + compiler order"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": "Appendix A places R3 in the Medium-impact column; §10.2 says Severity High. §10.2 also puts the encrypt side (VR-019, encrypt_gate) under R3.",
       "source": "docs/threat-model.md §8.3; §10.2 R3",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "I1",
@@ -5874,10 +5965,14 @@
         ],
         "text": "Verus-proven, shipped code · Compiler / clippy"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": "Appendix A places I1 in the Medium-impact column; §10.2 says Severity Critical (if exploited).",
       "source": "docs/threat-model.md §8.4; §10.2 I1",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "I2",
@@ -5904,12 +5999,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "no verification target"
+        "text": "By design",
+        "reason": "The encryption context is stored in the message header in plaintext by design (asset A5 is rated public). Callers must not put sensitive data in it."
       },
+      "no_target_category": "by_design",
+      "no_target_reason": "The encryption context is stored in the message header in plaintext by design (asset A5 is rated public). Callers must not put sensitive data in it.",
+      "no_target_source": "docs/threat-model.md §4 (A5 confidentiality 'Low (public)'); §8.4; §15 ('EC is stored in cleartext')",
       "notes": null,
       "source": "docs/threat-model.md §8.4",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "none",
+      "coverage_group": "by_design"
     },
     {
       "id": "I3",
@@ -5938,12 +6038,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "no verification target"
+        "text": "By design",
+        "reason": "Frame lengths are visible in the message format, so the ciphertext length shows the plaintext size. The spec has no padding; callers who need to hide the length must pad first (accepted risk RR3)."
       },
+      "no_target_category": "by_design",
+      "no_target_reason": "Frame lengths are visible in the message format, so the ciphertext length shows the plaintext size. The spec has no padding; callers who need to hide the length must pad first (accepted risk RR3).",
+      "no_target_source": "docs/threat-model.md §10.3 I3; §13 RR3",
       "notes": "Appendix A places I3 in the Medium-likelihood row; §10.3 says Likelihood High (always observable).",
       "source": "docs/threat-model.md §8.4; §10.3 I3",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "none",
+      "coverage_group": "by_design"
     },
     {
       "id": "I4",
@@ -5982,12 +6087,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "no verification target"
+        "text": "Cannot be proven by Verus",
+        "reason": "Verus does not model timing. Constant-time tag and commit-key comparison is trusted to aws-lc-rs, and microarchitectural side channels are outside the application's control."
       },
+      "no_target_category": "not_provable",
+      "no_target_reason": "Verus does not model timing. Constant-time tag and commit-key comparison is trusted to aws-lc-rs, and microarchitectural side channels are outside the application's control.",
+      "no_target_source": "docs/threat-model.md §10.3 I4",
       "notes": "Appendix A places I4 in the Low-impact column; §10.3 says Severity Medium.",
       "source": "docs/threat-model.md §8.4; §10.3 I4",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "none",
+      "coverage_group": "not_provable"
     },
     {
       "id": "I5",
@@ -6069,10 +6179,14 @@
         ],
         "text": "Verus-proven, shipped code · Compiler / clippy"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": null,
       "source": "docs/threat-model.md §8.4",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "I6",
@@ -6120,12 +6234,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "no verification target"
+        "text": "Cannot be proven by Verus",
+        "reason": "Whether an error message reveals internal state is a code-review question, not something Verus checks. VR-011 shows that ESDK errors cannot carry the data key or message key (limits)."
       },
+      "no_target_category": "not_provable",
+      "no_target_reason": "Whether an error message reveals internal state is a code-review question, not something Verus checks. VR-011 shows that ESDK errors cannot carry the data key or message key (limits).",
+      "no_target_source": "docs/threat-model.md §14 note under the table (VR-011 limits I6); docs/verification-recommendations.md VR-2026-011",
       "notes": null,
       "source": "docs/threat-model.md §8.4",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "none",
+      "coverage_group": "not_provable"
     },
     {
       "id": "D1",
@@ -6225,10 +6344,14 @@
         ],
         "text": "Verus-proven, shipped code · Model only · Not started"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": null,
       "source": "docs/threat-model.md §8.5; §10.1 D1",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "D2",
@@ -6294,12 +6417,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "no verification target"
+        "text": "No verification target",
+        "reason": "The SDK has no maximum message size, so nothing bounds the memory a crafted message with very many frames can use (RR7). VR-004 and VR-005 are related only."
       },
+      "no_target_category": "gap",
+      "no_target_reason": "The SDK has no maximum message size, so nothing bounds the memory a crafted message with very many frames can use (RR7). VR-004 and VR-005 are related only.",
+      "no_target_source": "docs/threat-model.md §13 RR7; §14 note under the table (rows 4 and 5)",
       "notes": null,
       "source": "docs/threat-model.md §8.5",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "none",
+      "coverage_group": "gap"
     },
     {
       "id": "D3",
@@ -6358,10 +6486,14 @@
         ],
         "text": "Verus-proven, shipped code · Model only"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": null,
       "source": "docs/threat-model.md §8.5; severity and likelihood from Appendix A",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "D4",
@@ -6410,12 +6542,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "no verification target"
+        "text": "No verification target",
+        "reason": "VR-007 caps the EDKs, and so the KMS calls, per message only when a maximum is configured. The default has no maximum, and nothing limits calls across many messages."
       },
+      "no_target_category": "gap",
+      "no_target_reason": "VR-007 caps the EDKs, and so the KMS calls, per message only when a maximum is configured. The default has no maximum, and nothing limits calls across many messages.",
+      "no_target_source": "docs/threat-model.md §14 note under the table (VR-007 limits D4)",
       "notes": "In scope: the ESDK's own control is the EDK count limit checked while parsing the header (§10.1 D1, §15.1); the KMS calls happen in the MPL keyrings.",
       "source": "docs/threat-model.md §8.5",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "none",
+      "coverage_group": "gap"
     },
     {
       "id": "D5",
@@ -6449,12 +6586,16 @@
         "text": "Outside the ESDK",
         "reason": "MPL (aws-crypto-mpl)"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": "docs/threat-model.md §2 lists the Caching CMM in scope; this (ESDK) dashboard follows the profile scope, which treats MPL caches as a trusted dependency.",
       "source": "docs/threat-model.md §8.5",
       "outside_components": [
         "aws-crypto-mpl"
       ],
-      "coverage": "outside_scope"
+      "coverage": "outside_scope",
+      "coverage_group": "outside_scope"
     },
     {
       "id": "E1",
@@ -6542,12 +6683,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "no verification target"
+        "text": "No verification target",
+        "reason": "A suite downgrade is stopped by the commitment-policy checks (CommitmentPolicy::allows_for_decrypt in the MPL default CMM), which are not proven. VR-001 and VR-002 are related only."
       },
+      "no_target_category": "gap",
+      "no_target_reason": "A suite downgrade is stopped by the commitment-policy checks (CommitmentPolicy::allows_for_decrypt in the MPL default CMM), which are not proven. VR-001 and VR-002 are related only.",
+      "no_target_source": "docs/threat-model.md §14 note under the table (row 1); §10.1 E3",
       "notes": "Stopped by commitment-policy enforcement (§7.2 step 3: esdk/src/decrypt.rs, esdk/src/materials.rs, mpl/src/cmm/default_cmm.rs); §10.1 E3 says the policy checks remain unproven.",
       "source": "docs/threat-model.md §8.6",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "none",
+      "coverage_group": "gap"
     },
     {
       "id": "E2",
@@ -6580,13 +6726,17 @@
         "text": "Outside the ESDK",
         "reason": "MPL (aws-crypto-mpl), AWS KMS"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": null,
       "source": "docs/threat-model.md §8.6; §10.2 E2",
       "outside_components": [
         "aws-crypto-mpl",
         "ext::aws-kms"
       ],
-      "coverage": "outside_scope"
+      "coverage": "outside_scope",
+      "coverage_group": "outside_scope"
     },
     {
       "id": "E3",
@@ -6661,10 +6811,14 @@
         ],
         "text": "Verus-proven, shipped code · Verus gate + compiler order · Trusted (TCB row)"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": "§10.1 says Likelihood Low; the Appendix A matrix puts E3 in the Medium-likelihood row.",
       "source": "docs/threat-model.md §8.6; §10.1 E3",
       "outside_components": [],
-      "coverage": "mitigated"
+      "coverage": "mitigated",
+      "coverage_group": "mitigated"
     },
     {
       "id": "E4",
@@ -6696,12 +6850,16 @@
         "text": "Outside the ESDK",
         "reason": "MPL (aws-crypto-mpl)"
       },
+      "no_target_category": null,
+      "no_target_reason": null,
+      "no_target_source": null,
       "notes": "docs/threat-model.md §2 lists the Caching CMM in scope; this (ESDK) dashboard follows the profile scope, which treats MPL caches as a trusted dependency.",
       "source": "docs/threat-model.md §8.6",
       "outside_components": [
         "aws-crypto-mpl"
       ],
-      "coverage": "outside_scope"
+      "coverage": "outside_scope",
+      "coverage_group": "outside_scope"
     },
     {
       "id": "E5",
@@ -6731,12 +6889,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "no verification target"
+        "text": "Not applicable",
+        "reason": "Header parsing is one sequential task with no shared mutable state, so there is no race to exploit. A wrong count check would be D1 (VR-007)."
       },
+      "no_target_category": "not_applicable",
+      "no_target_reason": "Header parsing is one sequential task with no shared mutable state, so there is no race to exploit. A wrong count check would be D1 (VR-007).",
+      "no_target_source": "register E5 notes (code reading of esdk/src, encrypted_data_keys.rs read_edks)",
       "notes": "The Target column says A9 (AWS credentials) although the threat is about the EDK limit; kept as written. Not applicable: header parsing is not concurrent. It is one sequential async task with no shared mutable state (no spawn, locks, atomics or interior mutability in esdk/src); the maximum is passed by value and the count is checked before the entries are read (encrypted_data_keys.rs read_edks). A wrong check is D1 (VR-007).",
       "source": "docs/threat-model.md §8.6",
       "outside_components": [],
-      "coverage": "none"
+      "coverage": "none",
+      "coverage_group": "not_applicable"
     }
   ],
   "threat_coverage": {
@@ -6744,7 +6907,15 @@
     "mitigated": 14,
     "none": 12,
     "outside_scope": 5,
-    "outside_label": "Outside the ESDK"
+    "outside_label": "Outside the ESDK",
+    "groups": {
+      "mitigated": 14,
+      "gap": 3,
+      "by_design": 4,
+      "not_provable": 4,
+      "not_applicable": 1,
+      "outside_scope": 5
+    }
   },
   "residual_risks": [
     {
