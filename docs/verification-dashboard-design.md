@@ -43,6 +43,18 @@ follows them.
   "Outside the ESDK" with the external components it is tagged with, instead of
   "no verification target" (§5.4, §8). This follows "Keep MPL seperate": the
   MPL is one external node here, with its own pipeline and future dashboard.
+- "Do the following: 1) Add the reason to the "no verification target" message in the dashboard.  2)Do not count the ones that are by design like I2 and I3 since they are not going to have a proof. or are not applicable 3) Add the three more categories "By Design" and "Cannot be proven by verus" and "Not Applicable" 3) For S2 Forged message (impersonating the encryptor), it is Possible missing link: for signed suites, VR-015 proves the signature is verified before release, so it may deserve a "limits" or "mitigates" link. It wasn't part of the last check."
+  Applied as: every threat with no `mitigates` link that is not outside the
+  library carries an explicit register `no_target_category` (`gap`,
+  `by_design`, `not_provable`, `not_applicable`) and a plain-language
+  `no_target_reason`, never inferred from text. The dashboard shows the
+  category label ("No verification target" for real gaps only, "By design",
+  "Cannot be proven by Verus", "Not applicable") with the reason wherever the
+  threat's coverage appears (§5.4, §8). The summary counts six groups
+  separately; "No verification target" counts real gaps only, and those are
+  shown most prominently. "Outside the ESDK" keeps precedence.
+  S2 decision: "limits (recommended)." Applied as a VR-015 `limits` S2 link;
+  S2 has no `mitigates` link and is in "Cannot be proven by Verus".
 - Generator language and location: "Go with the easiest option for you." Applied
   as: a standalone Python 3 script (standard library only, like the prototype),
   kept with the toolkit at `.kiro/verification-toolkit/dashboard/`, so any
@@ -285,14 +297,16 @@ meaning. v2 adds the data for the Components and Threat model tabs:
 | `assets[]` | `id`, `name`, `confidentiality`, `integrity`, `availability`, `components[]`, `source` |
 | `adversary_models[]` | `id`, `name`, `capabilities`, `relevant_attacks`, `components[]` (may be empty), `source` |
 | `threat_actors[]` | `id`, `name`, `kind` (`threat` / `legitimate`), `adversary_model` (id or `null`), `capabilities`, `components[]`, `source` |
-| `threats[]` | `id`, `stride` (`S`/`T`/`R`/`I`/`D`/`E`), `title`, `assets[]`, `boundaries[]`, `entry_point`, `actors[]` (or `null` when the register does not say), `components[]`, `scope` (`in_scope` / `out_of_scope` with `scope_reason`; the register's value, cross-checked against the tags by `scope-vs-tags`), `coverage` (`mitigated` / `none` / `outside_scope`, §8), `outside_components[]` (the tags when every tag is an external node, else empty), `level_summary` (`levels[]`, `text`, and for `outside_scope` a `reason` naming the external components), `severity`, `likelihood` (or `null`), `residual_risks[]` (`RR1`…), `spec_mitigation` (text; a design mitigation, never a level), `relies_on[]` (dependency checks the mitigation rests on, each with `boundary` and `level`), `links[]` (each `target`, `relation` (`mitigates` / `limits` / `related`), `parts[]` with `label` and `level` copied from the target, `in_register`, `in_recommendations`), `link_drift`, `source` |
+| `threats[]` | `id`, `stride` (`S`/`T`/`R`/`I`/`D`/`E`), `title`, `assets[]`, `boundaries[]`, `entry_point`, `actors[]` (or `null` when the register does not say), `components[]`, `scope` (`in_scope` / `out_of_scope` with `scope_reason`; the register's value, cross-checked against the tags by `scope-vs-tags`), `coverage` (`mitigated` / `none` / `outside_scope`, §8), `coverage_group` (`mitigated` / `gap` / `by_design` / `not_provable` / `not_applicable` / `outside_scope`; for a `none` threat its category), `no_target_category`, `no_target_reason` and `no_target_source` (the register's values, or `null`), `outside_components[]` (the tags when every tag is an external node, else empty), `level_summary` (`levels[]`, `text`, and for `outside_scope` a `reason` naming the external components; for `none` the category label as `text` and the `no_target_reason` as `reason`), `severity`, `likelihood` (or `null`), `residual_risks[]` (`RR1`…), `spec_mitigation` (text; a design mitigation, never a level), `relies_on[]` (dependency checks the mitigation rests on, each with `boundary` and `level`), `links[]` (each `target`, `relation` (`mitigates` / `limits` / `related`), `parts[]` with `label` and `level` copied from the target, `in_register`, `in_recommendations`), `link_drift`, `source` |
 
 Targets gain one computed field, `components[]` (from the `where` of each part,
 §5.3). A top-level `threat_coverage` holds the three-way threat counts:
 `total`, `mitigated`, `none`, `outside_scope` and `outside_label`
-("Outside the <library short name>"). These fields are additions within v2:
-no v2 field changes meaning (the threat `scope` keeps its values), so
-`schema_version` stays `2`.
+("Outside the <library short name>"), and `groups`, the six counts keyed by
+`coverage_group` (they sum to `total`; `groups.gap` counts real gaps only).
+These fields are additions within v2: no v2 field changes meaning (the threat
+`scope` and `coverage` keep their values; `level_summary.text` stays the label
+shown), so `schema_version` stays `2`.
 
 Example (abridged; one entry of each new array; component ids use the Rust
 module path, as decided for §9 Q1):
@@ -650,19 +664,25 @@ All rows come from the structured threat register (§6.1), which mirrors
 
 - Each threat card lists its linked targets. Each link shows the target id, the
   relation (`mitigates`, `limits`, `related`) and **one level chip per target
-  part**, with the part label. A threat with no `mitigates` link shows
-  "no verification target", except a threat outside the library (every
-  component tag is an external node, §8), which shows "Outside the ESDK"
-  (library short name from the profile) with the names of those external
-  components (for example "MPL (aws-crypto-mpl), AWS KMS") and the register's
-  `scope_reason`, in a blue-grey badge distinct from the red gap text. Its card
-  heading carries the same badge.
-- Above the STRIDE register, one line gives the three groups separately:
-  mitigated (at least one `mitigates` link), no verification target, and
-  Outside the ESDK, so gaps are never folded into the outside group. The JSON
-  has the same counts in `threat_coverage`. In the Components tab, each threat
-  listed under a component carries the same marker ("no verification target"
-  or "Outside the ESDK"; nothing when mitigated).
+  part**, with the part label. A threat with no `mitigates` link shows its
+  register category with its `no_target_reason`: "No verification target"
+  (real gaps only, a solid red badge), "By design", "Cannot be proven by
+  Verus" or "Not applicable" (grey badges). Its `limits` and `related` links
+  stay visible in their own lines. The exception is a threat outside the
+  library (every component tag is an external node, §8), which shows "Outside
+  the ESDK" (library short name from the profile) with the names of those
+  external components (for example "MPL (aws-crypto-mpl), AWS KMS") and the
+  register's `scope_reason`, in a blue-grey badge. The card heading carries
+  the same badge.
+- Above the STRIDE register, the summary gives the six groups separately:
+  mitigated (at least one `mitigates` link); No verification target, on its
+  own red-highlighted line; By design, Cannot be proven by Verus and Not
+  applicable on one "accepted" line; and Outside the ESDK. "No verification
+  target" counts real gaps only, so accepted threats never inflate it and gaps
+  are never folded into another group. The JSON has the same counts in
+  `threat_coverage.groups`. In the Components tab, each threat listed under a
+  component carries the same marker (its category label with the reason as a
+  tooltip, or "Outside the ESDK"; nothing when mitigated).
 - A "targets" sub-view lists each target with the threats it traces to and the
   same per-part chips, so the reader can go from a target to its threats without
   leaving tab 3.
@@ -756,6 +776,7 @@ runs the same checks in its drift pass and reports them in
 | `modules-covered` | every `mod` in `esdk/src/lib.rs`, `esdk/src/message/mod.rs`, `esdk/src/message/body/mod.rs` and `prim/src/lib.rs` is a component or in the "no spec" list | warn |
 | `tags-known` | every component tag in the register is a known component id (and none is an MPL module) | fail |
 | `scope-vs-tags` | a threat's register `scope` vs its tags: `out_of_scope` with any in-scope tag, or `in_scope` with only external tags (the tags decide the label) | warn |
+| `no-target-category` | each threat's register `no_target_category` / `no_target_reason` vs its coverage (§8) | fail for an unknown category, or a threat with no `mitigates` link, not outside, missing a category or reason; warn for a category or reason on a mitigated threat, or a category on an outside threat |
 | `target-components` | every target part's `where` path maps to a component | warn |
 | `tag-vs-target` | a threat linked to a target whose part lives in a component the threat is not tagged with (at module or crate level) | warn |
 | `diagram-nodes` | every crate, profile `components` entry and profile `trust_boundaries` id appears in the architecture diagram; every gate in profile `typestate_gates` appears in the dataflow diagrams; no node names an unknown id | warn for missing, fail for unknown |
@@ -807,9 +828,25 @@ Rules for the Components and Threat model tabs:
 - Only `mitigates` links count toward the summary. `limits` (VR-011 for S3) and
   `related` (VR-020 for T1 and T5) are shown in their own lines and do not
   count.
-- A threat with no `mitigates` link shows "no verification target", even when
+- A threat with no `mitigates` link is never shown as mitigated, even when
   `docs/threat-model.md` lists a spec mitigation; the spec mitigation is text,
-  not a level.
+  not a level. Unless it is outside the library, it shows its register
+  category and reason:
+  - `gap`, "No verification target": a real gap that a proof or a code change
+    could close (ESDK: E1, D2, D4).
+  - `by_design`, "By design": the message format or the spec accepts it
+    (ESDK: I2, I3, R1, R2).
+  - `not_provable`, "Cannot be proven by Verus": timing, cryptographic
+    hardness or a trusted component (ESDK: I4, S2, S3, I6).
+  - `not_applicable`, "Not applicable": the threat cannot happen in this code
+    (ESDK: E5).
+  The category and reason are explicit register data with a
+  `no_target_source`, never inferred from text. Check `no-target-category`
+  (§6.4): an unknown category, or a missing category or reason on a threat
+  with no `mitigates` link that is not outside, fails the run; a category or
+  reason on a mitigated threat, or a category on an outside threat, warns and
+  is not shown. A `limits` link (for example VR-015 for S2, VR-011 for S3 and
+  I6, VR-019 for R1) never moves a threat out of its category.
 - **Outside the library.** A threat is outside when it has at least one
   component tag and every tag is an external node of the component tree
   (profile `crates[]` with `verus_enabled: false`, or `components.yaml`
@@ -823,13 +860,16 @@ Rules for the Components and Threat model tabs:
   in the gap group, and a disagreement warns (`scope-vs-tags`).
 - A threat with ANY in-scope tag (for example D4, tagged
   `aws-esdk::message::header` and `aws-crypto-mpl`) is never labelled outside;
-  with no `mitigates` link it shows "no verification target", even when the
-  register says `out_of_scope`. An unknown tag counts as in scope.
+  with no `mitigates` link it shows its category (D4: "No verification
+  target"), even when the register says `out_of_scope`. An unknown tag counts
+  as in scope.
 - An outside threat that has a `mitigates` link shows the link and its levels
   normally and counts as mitigated; its card heading still carries the outside
   badge.
-- The summary counts keep three groups: mitigated, no verification target,
-  and outside the library.
+- The summary counts keep six groups: mitigated, No verification target
+  (real gaps only, shown most prominently), By design, Cannot be proven by
+  Verus, Not applicable, and outside the library. They sum to the threat
+  count.
 - Reliance on the MPL, aws-lc-rs or another trusted dependency is shown at the
   boundary's `ladder_level` from the profile (`code_reading` for facts resting on
   MPL invariants, `trusted` / `assumed_labeled` for aws-lc-rs).

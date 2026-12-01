@@ -131,7 +131,7 @@ class LevelSummaryTest(unittest.TestCase):
     def test_no_mitigates_and_out_of_scope(self):
         th = {"id": "T5", "scope": "in_scope",
               "links": [{"target": "XT-001", "relation": "related", "parts": parts3()}]}
-        self.assertEqual(dr.level_summary_text(self.status, th), "no verification target")
+        self.assertEqual(dr.level_summary_text(self.status, th), "No verification target")
 
     def outside(self):
         return {"id": "S1", "stride": "S", "title": "spoof", "scope": "out_of_scope",
@@ -142,7 +142,49 @@ class LevelSummaryTest(unittest.TestCase):
     def mixed(self):
         return {"id": "D4", "stride": "D", "title": "flood", "scope": "in_scope", "links": [],
                 "components": ["lib-a", "dep-x"], "coverage": "none", "outside_components": [],
-                "level_summary": {"levels": [], "text": "no verification target"}}
+                "coverage_group": "gap", "no_target_category": "gap",
+                "no_target_reason": "no limit across messages",
+                "level_summary": {"levels": [], "text": "No verification target",
+                                  "reason": "no limit across messages"}}
+
+    def categorised(self, tid, cat, reason, links=()):
+        return {"id": tid, "stride": tid[0], "title": "t", "scope": "in_scope", "links": list(links),
+                "components": ["lib-a"], "coverage": "none", "outside_components": [],
+                "coverage_group": cat, "no_target_category": cat, "no_target_reason": reason}
+
+    def test_each_category_shows_label_and_reason(self):
+        want = {"gap": ("No verification target", "nogap"), "by_design": ("By design", "accepted"),
+                "not_provable": ("Cannot be proven by Verus", "accepted"),
+                "not_applicable": ("Not applicable", "accepted")}
+        ix = dr.Index(self.status)
+        for cat, (label, cls) in want.items():
+            with self.subTest(cat=cat):
+                th = self.categorised("I2", cat, "the <EC> is plaintext")
+                self.assertEqual(dr.level_summary_text(self.status, th), f"{label}: the <EC> is plaintext")
+                html_ = dr.level_summary_html(self.status, th)
+                self.assertIn(f'<span class="{cls}">{label}</span>', html_)
+                self.assertIn("the &lt;EC&gt; is plaintext", html_)
+                card = dr.render_threat_card(self.status, ix, th, 0)
+                self.assertEqual(card.count(f'<span class="{cls}">{label}</span>'), 3)  # heading, summary, targets
+                self.assertEqual(card.count("the &lt;EC&gt; is plaintext"), 2)
+                if cat != "gap":
+                    self.assertNotIn("No verification target", card)
+                tag = dr.coverage_tag(self.status, th)
+                self.assertIn(f'class="{cls}" title="the &lt;EC&gt; is plaintext">{label}<', tag)
+
+    def test_limits_link_stays_visible_next_to_category(self):
+        th = self.categorised("S3", "not_provable", "trusted keyring",
+                              [{"target": "XT-001", "relation": "limits", "parts": parts3()}])
+        card = dr.render_threat_card(self.status, dr.Index(self.status), th, 0)
+        self.assertIn("Limits (shown, not counted)", card)
+        self.assertIn("Cannot be proven by Verus", card)
+        self.assertEqual(dr.coverage_group(self.status, th), "not_provable")
+
+    def test_missing_category_is_shown_as_gap(self):
+        th = self.categorised("X9", None, None)
+        th.pop("coverage_group")
+        self.assertEqual(dr.coverage_group(self.status, th), "gap")
+        self.assertEqual(dr.level_summary_text(self.status, th), "No verification target")
 
     def test_outside_threat_shows_outside_label(self):
         th = self.outside()
@@ -156,7 +198,8 @@ class LevelSummaryTest(unittest.TestCase):
 
     def test_mixed_threat_keeps_no_verification_target(self):
         th = self.mixed()
-        self.assertEqual(dr.level_summary_text(self.status, th), "no verification target")
+        self.assertEqual(dr.level_summary_text(self.status, th),
+                         "No verification target: no limit across messages")
         card = dr.render_threat_card(self.status, dr.Index(self.status), th, 0)
         self.assertNotIn("Outside the", card)
 
@@ -164,11 +207,25 @@ class LevelSummaryTest(unittest.TestCase):
         mit = {"id": "T1", "stride": "T", "title": "t", "links": [
             {"target": "XT-001", "relation": "mitigates", "parts": parts3()}], "components": ["lib-a"],
             "coverage": "mitigated", "outside_components": []}
-        status = base_status(threats=[mit, self.mixed(), self.outside()])
-        self.assertEqual(dr.coverage_counts(status), {"mitigated": 1, "none": 1, "outside_scope": 1})
-        text = re.sub(r"<[^>]+>", "", dr.coverage_summary_html(status))
-        self.assertIn("3 threats: 1 mitigated (at least one mitigates link) · 1 no verification target "
-                      "· 1 Outside the LIB", text)
+        status = base_status(threats=[mit, self.mixed(), self.outside(),
+                                      self.categorised("I2", "by_design", "r"),
+                                      self.categorised("I3", "by_design", "r"),
+                                      self.categorised("I4", "not_provable", "r"),
+                                      self.categorised("E5", "not_applicable", "r")])
+        self.assertEqual(dr.coverage_counts(status),
+                         {"mitigated": 1, "gap": 1, "by_design": 2, "not_provable": 1,
+                          "not_applicable": 1, "outside_scope": 1})
+        html_ = dr.coverage_summary_html(status)
+        text = re.sub(r"<[^>]+>", "", html_)
+        self.assertIn("7 threats: 1 mitigated (at least one mitigates link)", text)
+        self.assertIn("1 No verification target (real gaps", text)
+        self.assertIn("2 By design", text)
+        self.assertIn("1 Cannot be proven by Verus", text)
+        self.assertIn("1 Not applicable", text)
+        self.assertIn("1 Outside the LIB", text)
+        # The real gaps get their own highlighted line, ahead of the accepted groups.
+        self.assertLess(html_.index('class="gapline"'), html_.index("By design"))
+        self.assertIn('<p class="gapline"><b>1</b> <span class="nogap">No verification target</span>', html_)
         with tempfile.TemporaryDirectory() as d:
             make_vendor(d)
             page = dr.render_html(status, vendor_dir=d)

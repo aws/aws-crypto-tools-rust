@@ -273,6 +273,13 @@ trust_boundaries:
 
 # docs/threat-model.md §8 tables. severity/likelihood: the §10 attribute table when
 # the threat has one, else the Appendix A matrix (impact column as severity), else null.
+# A threat with no `mitigates` link and not outside the library (some tag is an
+# esdk/prim/shim component) carries no_target_category, a plain-language
+# no_target_reason and its no_target_source. Categories: gap (shown as "No
+# verification target"; a real gap), by_design (the format or spec accepts it),
+# not_provable ("Cannot be proven by Verus": timing, crypto hardness or a trusted
+# component), not_applicable. The generator check no-target-category fails when
+# one is missing and warns when a mitigated threat carries one.
 threats:
   # ---- Spoofing (§8.1)
   - id: S1
@@ -300,6 +307,9 @@ threats:
     severity: "High"
     likelihood: "Medium"
     spec_mitigation: "AES-GCM authentication tags on header and every frame; ECDSA signature in footer (signing suites); key commitment binds the message to a data key."
+    no_target_category: not_provable
+    no_target_reason: "Whether a forged message is caught rests on the AES-GCM tags and the ECDSA signature, which are trusted to aws-lc-rs; Verus cannot prove that the cryptography is hard to break. VR-015 limits it for signed suites only."
+    no_target_source: "docs/threat-model.md §10.1 S2; §14 note under the table (VR-015 limits S2)"
     source: "docs/threat-model.md §8.1; §10.1 S2"
   - id: S3
     stride: S
@@ -312,6 +322,9 @@ threats:
     severity: "High"
     likelihood: "Low"
     spec_mitigation: null
+    no_target_category: not_provable
+    no_target_reason: "The keyring is a trusted MPL component that supplies the data key, and the ESDK cannot check that the key is honest. VR-011 only keeps the ESDK from leaking the key (limits)."
+    no_target_source: "docs/threat-model.md §8.1; §13 RR5; §14 row 8 (VR-011)"
     source: "docs/threat-model.md §8.1; severity and likelihood from Appendix A"
   - id: S4
     stride: S
@@ -451,6 +464,9 @@ threats:
     severity: null
     likelihood: null
     spec_mitigation: null
+    no_target_category: by_design
+    no_target_reason: "The spec allows suites without an ECDSA signature, and a message under such a suite carries no proof of who created it. VR-019 narrows this for signing suites only (limits)."
+    no_target_source: "docs/threat-model.md §8.3; §14 note under the table (VR-019 limits R1)"
     source: "docs/threat-model.md §8.3"
   - id: R2
     stride: R
@@ -463,6 +479,9 @@ threats:
     severity: null
     likelihood: null
     spec_mitigation: null
+    no_target_category: by_design
+    no_target_reason: "Anyone who can decrypt holds the same symmetric data key and can create a valid message under a suite without a signature. This is inherent to symmetric keys; only signing suites prevent it."
+    no_target_source: "docs/threat-model.md §8.3 (entry point 'Shared symmetric key material'); §10.1 S2 residual risk"
     source: "docs/threat-model.md §8.3"
   - id: R3
     stride: R
@@ -513,6 +532,9 @@ threats:
     severity: null
     likelihood: null
     spec_mitigation: null
+    no_target_category: by_design
+    no_target_reason: "The encryption context is stored in the message header in plaintext by design (asset A5 is rated public). Callers must not put sensitive data in it."
+    no_target_source: "docs/threat-model.md §4 (A5 confidentiality 'Low (public)'); §8.4; §15 ('EC is stored in cleartext')"
     source: "docs/threat-model.md §8.4"
   - id: I3
     stride: I
@@ -526,6 +548,9 @@ threats:
     likelihood: "High (always observable)"
     spec_mitigation: null
     notes: "Appendix A places I3 in the Medium-likelihood row; §10.3 says Likelihood High (always observable)."
+    no_target_category: by_design
+    no_target_reason: "Frame lengths are visible in the message format, so the ciphertext length shows the plaintext size. The spec has no padding; callers who need to hide the length must pad first (accepted risk RR3)."
+    no_target_source: "docs/threat-model.md §10.3 I3; §13 RR3"
     source: "docs/threat-model.md §8.4; §10.3 I3"
   - id: I4
     stride: I
@@ -543,6 +568,9 @@ threats:
         where: "esdk/src/message/header.rs"
         boundary: TB-aws-lc-rs
     notes: "Appendix A places I4 in the Low-impact column; §10.3 says Severity Medium."
+    no_target_category: not_provable
+    no_target_reason: "Verus does not model timing. Constant-time tag and commit-key comparison is trusted to aws-lc-rs, and microarchitectural side channels are outside the application's control."
+    no_target_source: "docs/threat-model.md §10.3 I4"
     source: "docs/threat-model.md §8.4; §10.3 I4"
   - id: I5
     stride: I
@@ -571,6 +599,9 @@ threats:
     severity: null
     likelihood: null
     spec_mitigation: null
+    no_target_category: not_provable
+    no_target_reason: "Whether an error message reveals internal state is a code-review question, not something Verus checks. VR-011 shows that ESDK errors cannot carry the data key or message key (limits)."
+    no_target_source: "docs/threat-model.md §14 note under the table (VR-011 limits I6); docs/verification-recommendations.md VR-2026-011"
     source: "docs/threat-model.md §8.4"
   # ---- Denial of Service (§8.5)
   - id: D1
@@ -603,6 +634,9 @@ threats:
     severity: null
     likelihood: null
     spec_mitigation: null
+    no_target_category: gap
+    no_target_reason: "The SDK has no maximum message size, so nothing bounds the memory a crafted message with very many frames can use (RR7). VR-004 and VR-005 are related only."
+    no_target_source: "docs/threat-model.md §13 RR7; §14 note under the table (rows 4 and 5)"
     source: "docs/threat-model.md §8.5"
   - id: D3
     stride: D
@@ -630,6 +664,9 @@ threats:
     likelihood: null
     spec_mitigation: null
     notes: "In scope: the ESDK's own control is the EDK count limit checked while parsing the header (§10.1 D1, §15.1); the KMS calls happen in the MPL keyrings."
+    no_target_category: gap
+    no_target_reason: "VR-007 caps the EDKs, and so the KMS calls, per message only when a maximum is configured. The default has no maximum, and nothing limits calls across many messages."
+    no_target_source: "docs/threat-model.md §14 note under the table (VR-007 limits D4)"
     source: "docs/threat-model.md §8.5"
   - id: D5
     stride: D
@@ -666,6 +703,9 @@ threats:
         where: "mpl/src/structures/commitment_policy.rs"
         boundary: TB-mpl
     notes: "Stopped by commitment-policy enforcement (§7.2 step 3: esdk/src/decrypt.rs, esdk/src/materials.rs, mpl/src/cmm/default_cmm.rs); §10.1 E3 says the policy checks remain unproven."
+    no_target_category: gap
+    no_target_reason: "A suite downgrade is stopped by the commitment-policy checks (CommitmentPolicy::allows_for_decrypt in the MPL default CMM), which are not proven. VR-001 and VR-002 are related only."
+    no_target_source: "docs/threat-model.md §14 note under the table (row 1); §10.1 E3"
     source: "docs/threat-model.md §8.6"
   - id: E2
     stride: E
@@ -728,6 +768,9 @@ threats:
     likelihood: null
     spec_mitigation: null
     notes: "The Target column says A9 (AWS credentials) although the threat is about the EDK limit; kept as written. Not applicable: header parsing is not concurrent. It is one sequential async task with no shared mutable state (no spawn, locks, atomics or interior mutability in esdk/src); the maximum is passed by value and the count is checked before the entries are read (encrypted_data_keys.rs read_edks). A wrong check is D1 (VR-007)."
+    no_target_category: not_applicable
+    no_target_reason: "Header parsing is one sequential task with no shared mutable state, so there is no race to exploit. A wrong count check would be D1 (VR-007)."
+    no_target_source: "register E5 notes (code reading of esdk/src, encrypted_data_keys.rs read_edks)"
     source: "docs/threat-model.md §8.6"
 
 attack_trees:

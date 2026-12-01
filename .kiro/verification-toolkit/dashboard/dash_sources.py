@@ -451,6 +451,18 @@ def level_summary(links):
 # library.
 COVERAGE = ("mitigated", "none", "outside_scope")
 
+# Why a threat in the `none` group has no mitigating target: the register's
+# explicit `no_target_category` (never inferred from text). Only `gap` is a
+# real gap and is shown as "No verification target".
+NO_TARGET_CATEGORIES = {
+    "gap": "No verification target",
+    "by_design": "By design",
+    "not_provable": "Cannot be proven by Verus",
+    "not_applicable": "Not applicable",
+}
+# The six display groups (`coverage_group`), in the order the summary shows them.
+COVERAGE_GROUPS = ("mitigated", "gap", "by_design", "not_provable", "not_applicable", "outside_scope")
+
 
 def outside_label(library):
     """The label for a threat outside the library, from profile library.short_name."""
@@ -479,14 +491,18 @@ def declared_scopes(register):
 
 
 def apply_threat_coverage(threats, register, nodes, library):
-    """Set each threat's `coverage`, `outside_components` and `level_summary`,
-    and return the three-way counts. A threat is outside when every component
-    tag is an external node and the register does not say `scope: in_scope`.
-    A `mitigates` link always wins: such a threat counts as mitigated (and
-    keeps its outside_components)."""
+    """Set each threat's `coverage`, `coverage_group`, `outside_components` and
+    `level_summary`, and return the three-way counts plus the six `groups`. A
+    threat is outside when every component tag is an external node and the
+    register does not say `scope: in_scope`. A `mitigates` link always wins:
+    such a threat counts as mitigated (and keeps its outside_components). A
+    `none` threat's group is its register `no_target_category`; a missing or
+    unknown category is shown as a gap (the no-target-category check fails the
+    run in that case)."""
     declared = declared_scopes(register)
     label = outside_label(library)
     counts = {k: 0 for k in COVERAGE}
+    groups = {k: 0 for k in COVERAGE_GROUPS}
     for th in threats:
         outside = external_only(th["components"], nodes) and declared.get(th["id"]) != "in_scope"
         th["outside_components"] = list(th["components"]) if outside else []
@@ -499,9 +515,18 @@ def apply_threat_coverage(threats, register, nodes, library):
             summary = {"levels": [], "text": label, "reason": ", ".join(names)}
         else:
             th["coverage"] = "none"
+        if th["coverage"] == "none":
+            cat = th.get("no_target_category")
+            group = cat if cat in NO_TARGET_CATEGORIES else "gap"
+            summary = {"levels": [], "text": NO_TARGET_CATEGORIES[group],
+                       "reason": th.get("no_target_reason")}
+        else:
+            group = th["coverage"]
+        th["coverage_group"] = group
         th["level_summary"] = summary
         counts[th["coverage"]] += 1
-    return {"total": len(threats), **counts, "outside_label": label}
+        groups[group] += 1
+    return {"total": len(threats), **counts, "outside_label": label, "groups": groups}
 
 
 # Link relations that claim the target acts on the threat; these are compared
@@ -616,6 +641,9 @@ def process_register(reg, profile, targets_by_id, recs, threat_doc):
             "spec_mitigation": t.get("spec_mitigation"), "relies_on": relies,
             "links": links, "link_drift": any(l["drift"] for l in links),
             "level_summary": level_summary(links),
+            "no_target_category": t.get("no_target_category"),
+            "no_target_reason": t.get("no_target_reason"),
+            "no_target_source": t.get("no_target_source"),
             "notes": t.get("notes"), "source": src(t, threat_doc),
         })
     residual = [{"id": r.get("id"), "risk": r.get("risk"), "severity": r.get("severity"),

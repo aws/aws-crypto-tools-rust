@@ -8,9 +8,11 @@ Mermaid diagrams from the vendored, pinned copy inlined into the page.
 Honesty rules (design §8): a part is shown at its own level, a target shows
 every part, level 2 is labelled "Verus gate + compiler order", only
 `mitigates` links count toward a threat's level summary, a spec mitigation is
-text and never a level, a threat with no `mitigates` link shows "no
-verification target" unless every component tag is external ("Outside the
-<library>"), and a missing source shows "source missing".
+text and never a level, a threat with no `mitigates` link shows "Outside the
+<library>" when every component tag is external, else its register category
+("No verification target" for real gaps, "By design", "Cannot be proven by
+Verus", "Not applicable") with its reason, and a missing source shows
+"source missing".
 """
 import hashlib
 import html
@@ -178,6 +180,51 @@ def threat_coverage(status, threat):
     return "mitigated" if summary_levels(status, threat) else "none"
 
 
+# Why a `none` threat has no mitigating target (register `no_target_category`).
+# Only `gap` is a real gap; it is the most prominent (red badge).
+CATEGORY_LABELS = {
+    "gap": "No verification target",
+    "by_design": "By design",
+    "not_provable": "Cannot be proven by Verus",
+    "not_applicable": "Not applicable",
+}
+CATEGORY_MEANING = {
+    "gap": "real gaps: a proof or a code change could close them",
+    "by_design": "the message format or the spec accepts it",
+    "not_provable": "timing, crypto hardness or a trusted component; Verus cannot prove it",
+    "not_applicable": "the threat cannot happen in this code",
+}
+GROUPS = ("mitigated", "gap", "by_design", "not_provable", "not_applicable", "outside_scope")
+
+
+def coverage_group(status, threat):
+    """One of GROUPS. A `none` threat's group is its category; a missing or
+    unknown category is shown as a gap (the generator fails the run on it)."""
+    cov = threat_coverage(status, threat)
+    if cov != "none":
+        return cov
+    group = threat.get("coverage_group") or threat.get("no_target_category")
+    return group if group in CATEGORY_LABELS else "gap"
+
+
+def category_reason(threat):
+    return threat.get("no_target_reason") or (threat.get("level_summary") or {}).get("reason")
+
+
+def category_badge(group):
+    cls = "nogap" if group == "gap" else "accepted"
+    return f'<span class="{cls}">{esc(CATEGORY_LABELS[group])}</span>'
+
+
+def category_html(status, threat):
+    group = coverage_group(status, threat)
+    reason = category_reason(threat)
+    out = category_badge(group)
+    if reason:
+        out += f' <span class="catreason">{esc(reason)}</span>'
+    return out
+
+
 def outside_reason(threat):
     return ((threat.get("level_summary") or {}).get("reason")
             or ", ".join(threat.get("outside_components") or []))
@@ -194,7 +241,7 @@ def outside_html(status, threat):
 
 
 def nogap_html():
-    return '<span class="nogap">no verification target</span>'
+    return category_badge("gap")
 
 
 def level_summary_text(status, threat):
@@ -203,7 +250,8 @@ def level_summary_text(status, threat):
         return outside_label(status) + (f": {reason}" if reason else "")
     levels = summary_levels(status, threat)
     if not levels:
-        return "no verification target"
+        reason = category_reason(threat)
+        return CATEGORY_LABELS[coverage_group(status, threat)] + (f": {reason}" if reason else "")
     return " · ".join(level_label(status, lv) for lv in levels)
 
 
@@ -212,35 +260,48 @@ def level_summary_html(status, threat):
         return outside_html(status, threat)
     levels = summary_levels(status, threat)
     if not levels:
-        return nogap_html()
+        return category_html(status, threat)
     return " · ".join(chip(status, lv) for lv in levels)
 
 
 def coverage_tag(status, threat):
-    """Short marker after a threat in a list (Components tab): the gap or the
-    outside label; nothing for a mitigated threat."""
+    """Short marker after a threat in a list (Components tab): the category
+    (with its reason as a tooltip) or the outside label; nothing for a
+    mitigated threat."""
     cov = threat_coverage(status, threat)
     if cov == "outside_scope":
         return f' <span class="outside">{esc(outside_label(status))}</span>'
     if cov == "none":
-        return " " + nogap_html()
+        group = coverage_group(status, threat)
+        reason = category_reason(threat)
+        cls = "nogap" if group == "gap" else "accepted"
+        tip = f' title="{esc(reason)}"' if reason else ""
+        return f' <span class="{cls}"{tip}>{esc(CATEGORY_LABELS[group])}</span>'
     return ""
 
 
 def coverage_counts(status):
-    counts = {"mitigated": 0, "none": 0, "outside_scope": 0}
+    """The six groups, counted separately; "No verification target" (`gap`)
+    counts real gaps only."""
+    counts = {g: 0 for g in GROUPS}
     for th in status.get("threats") or []:
-        counts[threat_coverage(status, th)] += 1
+        counts[coverage_group(status, th)] += 1
     return counts
 
 
 def coverage_summary_html(status):
     c = coverage_counts(status)
-    return (f'<p class="covsum" id="threat-coverage">{sum(c.values())} threats: '
-            f'<b>{c["mitigated"]}</b> mitigated (at least one mitigates link) · '
-            f'<b>{c["none"]}</b> {nogap_html()} · '
-            f'<b>{c["outside_scope"]}</b> <span class="outside">{esc(outside_label(status))}</span> '
-            '<span class="muted">(no mitigates link, and every component tag is an external node)</span></p>')
+    accepted = " · ".join(
+        f'<b>{c[g]}</b> {category_badge(g)} <span class="muted">({esc(CATEGORY_MEANING[g])})</span>'
+        for g in ("by_design", "not_provable", "not_applicable"))
+    return (f'<div class="covsum" id="threat-coverage"><p>{sum(c.values())} threats: '
+            f'<b>{c["mitigated"]}</b> mitigated (at least one mitigates link)</p>'
+            f'<p class="gapline"><b>{c["gap"]}</b> {nogap_html()} '
+            f'<span class="muted">({esc(CATEGORY_MEANING["gap"])})</span></p>'
+            f'<p>No mitigates link, accepted: {accepted}</p>'
+            f'<p><b>{c["outside_scope"]}</b> <span class="outside">{esc(outside_label(status))}</span> '
+            '<span class="muted">(no mitigates link, and every component tag is an external node)</span></p>'
+            '</div>')
 
 
 # ---------------------------------------------------------------- small pieces
@@ -775,7 +836,9 @@ def render_threat_card(status, ix, th, n):
         ("spec mitigation (text, not a level)", dash(th.get("spec_mitigation"))),
         ("Relies on", "<ul>" + "".join(relies) + "</ul>" if relies else "—"),
     ]
-    empty = outside_html(status, th) if threat_coverage(status, th) == "outside_scope" else None
+    cov = threat_coverage(status, th)
+    empty = (outside_html(status, th) if cov == "outside_scope"
+             else category_html(status, th) if cov == "none" else None)
     rows += links_block(status, ix, th.get("links"), empty)
     if th.get("link_drift"):
         tids = sorted({ln.get("target") for ln in th.get("links") or [] if ln.get("drift")})
@@ -786,7 +849,9 @@ def render_threat_card(status, ix, th, n):
         rows.append(("Notes", esc(th.get("notes"))))
     rows.append(("Source", esc(th.get("source"))))
     oos = (f' <span class="outside">{esc(outside_label(status))}</span>'
-           if th.get("outside_components") or threat_coverage(status, th) == "outside_scope" else "")
+           if th.get("outside_components") or cov == "outside_scope" else "")
+    if cov == "none":
+        oos += " " + category_badge(coverage_group(status, th))
     return (f'<div class="card fi" id="th-{esc(th["id"])}" data-ord="{n}" '
             f'data-comps="{attrs_comps(th.get("components"))}" data-tbs="{attrs_comps(ix.threat_boundaries(th))}">'
             f'<h4>{esc(th["id"])} {esc(th.get("title"))}{oos}</h4>{kv(rows)}</div>')
@@ -888,7 +953,11 @@ h2{margin:18px 0 8px} h3{margin:22px 0 8px} h4{margin:14px 0 6px}
 .drift{background:#fde8e8;color:#9a3b3b;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px}
 .oos{background:#eee;color:#555;border-radius:4px;padding:1px 6px;font-size:12px}
 .outside{background:#e7eef7;color:#2b4a6f;border-radius:4px;padding:1px 6px;font-size:12px;font-weight:600}
-.nogap{color:#9a3b3b;font-weight:600} .nospec{color:#9a3b3b;font-weight:600}
+.nogap{background:#c62828;color:#fff;border-radius:4px;padding:1px 6px;font-size:12px;font-weight:700}
+.nospec{color:#9a3b3b;font-weight:600}
+.accepted{background:#efefef;color:#555;border:1px solid #d6d6d6;border-radius:4px;padding:0 6px;font-size:12px}
+.catreason{color:#444;font-size:12px}
+.covsum p{margin:2px 0} .gapline{background:#fdecea;border-left:4px solid #c62828;padding:4px 8px}
 .missing{background:#fff4e5;border:1px solid #f0c36d;padding:6px 10px;border-radius:6px}
 .muted{color:#777;font-size:12px} .mono{font:11px monospace;color:#555;word-break:break-word}
 .rel{font-size:11px;background:#eef0f3;border-radius:4px;padding:0 5px}

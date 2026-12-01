@@ -6,8 +6,9 @@ import os
 import re
 import tomllib
 
-from dash_sources import (as_list, entries_with_ids, external_only, is_claim_link,
-                          is_external_component, link_relation, node_id, norm_path, related)
+from dash_sources import (NO_TARGET_CATEGORIES, as_list, entries_with_ids, external_only,
+                          is_claim_link, is_external_component, link_relation, node_id, norm_path,
+                          related)
 
 MD_ID_RE = re.compile(r"^(A\d+|TB\d+|[STRIDE]\d+|RR\d+)$")
 ATTACK_TREE_RE = re.compile(r"^###\s+Attack Tree\s+(\d+)\b")
@@ -254,6 +255,43 @@ def check_scope_vs_tags(ctx):
     return warn_if(cid, detail)
 
 
+def check_no_target_category(ctx):
+    """The register's `no_target_category` / `no_target_reason` (design §8).
+    Fail: an unknown category, or a threat with no `mitigates` link that is not
+    outside the library and lacks a category or a reason. Warn: a category or
+    reason on a mitigated threat, or a category on an outside threat (the
+    outside label takes precedence); in both cases it is not shown."""
+    cid = "no-target-category"
+    if ctx["register"] is None:
+        return skipped(cid, "threat register missing")
+    bad, notes = [], []
+    allowed = ", ".join(NO_TARGET_CATEGORIES)
+    for th in ctx["reg"]["threats"]:
+        tid, cat, reason = th["id"], th.get("no_target_category"), th.get("no_target_reason")
+        has_reason = isinstance(reason, str) and reason.strip() != ""
+        if cat is not None and cat not in NO_TARGET_CATEGORIES:
+            bad.append(f"{tid}: no_target_category {cat!r} is not one of {allowed}")
+            continue
+        cov = th.get("coverage")
+        if cov == "mitigated":
+            if cat is not None or reason is not None:
+                notes.append(f"{tid}: has a mitigates link, so its no_target_category/no_target_reason "
+                             "is not shown; remove it")
+        elif cov == "outside_scope":
+            if cat is not None:
+                notes.append(f"{tid}: every tag is external, so it is shown as outside the library; "
+                             f"no_target_category {cat!r} is not shown")
+        else:
+            missing = [f for f, ok in (("no_target_category", cat is not None),
+                                       ("no_target_reason", has_reason)) if not ok]
+            if missing:
+                bad.append(f"{tid}: no mitigates link and not outside the library; "
+                           f"missing {' and '.join(missing)}")
+    if bad:
+        return result(cid, "fail", bad + notes)
+    return warn_if(cid, notes)
+
+
 def check_target_components(ctx):
     cid = "target-components"
     detail = [f"{t['id']} ({p['label'] or '-'}): where {p['where']!r} maps to no component"
@@ -456,7 +494,8 @@ def check_sources_present(ctx):
 ALL_CHECKS = [
     check_sources_present, check_ids_markdown_register, check_register_baseline,
     check_threat_links_agree, check_link_targets_exist, check_components_exist,
-    check_modules_covered, check_tags_known, check_scope_vs_tags, check_target_components,
+    check_modules_covered, check_tags_known, check_scope_vs_tags, check_no_target_category,
+    check_target_components,
     check_tag_vs_target,
     check_diagram_nodes, check_gate_tokens_in_code, check_levels_vs_oracle,
     check_yaml_status_drift, check_direct_deps,

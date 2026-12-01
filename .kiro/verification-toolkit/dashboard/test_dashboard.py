@@ -222,7 +222,7 @@ class PathTest(unittest.TestCase):
                  {"relation": "related", "parts": [{"label": "", "level": "model_only"}]}]
         s = ds.level_summary(links)
         self.assertEqual(s["levels"], ["verus_in_crate", "trusted"])
-        self.assertEqual(ds.level_summary(links[1:])["text"], "no verification target")
+        self.assertEqual(ds.level_summary(links[1:])["levels"], [])
 
 
 class ThreatCoverageTest(unittest.TestCase):
@@ -255,7 +255,8 @@ class ThreatCoverageTest(unittest.TestCase):
         self.run_coverage([th], {"threats": [{"id": "D4", "scope": "out_of_scope"}]})
         self.assertEqual(th["coverage"], "none")
         self.assertEqual(th["outside_components"], [])
-        self.assertEqual(th["level_summary"]["text"], "no verification target")
+        self.assertEqual(th["level_summary"]["text"], "No verification target")
+        self.assertEqual(th["coverage_group"], "gap")
 
     def test_unknown_or_missing_tags_are_not_outside(self):
         a, b = self.threat("X1", ["nope"]), self.threat("X2", [])
@@ -280,7 +281,80 @@ class ThreatCoverageTest(unittest.TestCase):
                    self.threat("S4", ["ext::svc"])]
         self.assertEqual(self.run_coverage(threats),
                          {"total": 5, "mitigated": 1, "none": 2, "outside_scope": 2,
-                          "outside_label": "Outside the LIB"})
+                          "outside_label": "Outside the LIB",
+                          "groups": {"mitigated": 1, "gap": 2, "by_design": 0, "not_provable": 0,
+                                     "not_applicable": 0, "outside_scope": 2}})
+
+    def categorised(self, tid, cat, comps=("lib-a",), links=()):
+        th = self.threat(tid, comps, links)
+        th.update(no_target_category=cat, no_target_reason=f"why {tid}")
+        return th
+
+    def test_each_category_has_its_group_label_and_reason(self):
+        want = {"gap": "No verification target", "by_design": "By design",
+                "not_provable": "Cannot be proven by Verus", "not_applicable": "Not applicable"}
+        for cat, label in want.items():
+            with self.subTest(cat=cat):
+                th = self.categorised("X1", cat)
+                self.run_coverage([th])
+                self.assertEqual(th["coverage"], "none")
+                self.assertEqual(th["coverage_group"], cat)
+                self.assertEqual(th["level_summary"], {"levels": [], "text": label, "reason": "why X1"})
+
+    def test_gap_count_holds_only_real_gaps(self):
+        threats = [self.threat("T1", ["lib-a"], self.MIT), self.categorised("E1", "gap"),
+                   self.categorised("I2", "by_design"), self.categorised("I3", "by_design"),
+                   self.categorised("I4", "not_provable"), self.categorised("E5", "not_applicable"),
+                   self.threat("S1", ["dep-x"])]
+        c = self.run_coverage(threats)
+        self.assertEqual(c["groups"], {"mitigated": 1, "gap": 1, "by_design": 2, "not_provable": 1,
+                                       "not_applicable": 1, "outside_scope": 1})
+        self.assertEqual(c["none"], 5)
+        self.assertEqual(sum(c["groups"].values()), c["total"])
+
+    def test_outside_and_mitigated_take_precedence_over_category(self):
+        out = self.categorised("S1", "by_design", comps=("dep-x",))
+        mit = self.categorised("T1", "gap", links=self.MIT)
+        self.run_coverage([out, mit])
+        self.assertEqual((out["coverage_group"], mit["coverage_group"]), ("outside_scope", "mitigated"))
+        self.assertEqual(out["level_summary"]["text"], "Outside the LIB")
+
+    def check(self, threats):
+        self.run_coverage(threats)
+        return dash_checks.check_no_target_category({"register": {"threats": []},
+                                                     "reg": {"threats": threats}})
+
+    def test_check_ok_when_every_unmitigated_threat_has_category_and_reason(self):
+        c = self.check([self.categorised("E1", "gap"), self.threat("T1", ["lib-a"], self.MIT),
+                        self.threat("S1", ["dep-x"])])
+        self.assertEqual(c, {"id": "no-target-category", "status": "ok", "detail": []})
+
+    def test_check_fails_on_missing_category_or_reason(self):
+        no_cat = self.threat("D2", ["lib-a"])
+        no_reason = self.categorised("D4", "gap")
+        no_reason["no_target_reason"] = "  "
+        c = self.check([no_cat, no_reason])
+        self.assertEqual(c["status"], "fail")
+        self.assertIn("D2: no mitigates link and not outside the library; missing no_target_category "
+                      "and no_target_reason", c["detail"][0])
+        self.assertIn("D4: no mitigates link and not outside the library; missing no_target_reason",
+                      c["detail"][1])
+
+    def test_check_fails_on_unknown_category(self):
+        c = self.check([self.categorised("I2", "by-design")])
+        self.assertEqual(c["status"], "fail")
+        self.assertIn("I2: no_target_category 'by-design' is not one of gap, by_design, not_provable, "
+                      "not_applicable", c["detail"][0])
+
+    def test_check_warns_on_mitigated_threat_with_category(self):
+        c = self.check([self.categorised("T1", "gap", links=self.MIT)])
+        self.assertEqual(c["status"], "warn")
+        self.assertIn("T1: has a mitigates link", c["detail"][0])
+
+    def test_check_warns_on_outside_threat_with_category(self):
+        c = self.check([self.categorised("S1", "not_provable", comps=("dep-x",))])
+        self.assertEqual(c["status"], "warn")
+        self.assertIn("S1: every tag is external", c["detail"][0])
 
     def test_label_comes_from_library_name(self):
         self.assertEqual(ds.outside_label("MPL"), "Outside the MPL")
@@ -409,7 +483,8 @@ FILES = {
         threats:
           - {id: S1, stride: S, title: spoof, components: [lib-a::other, ext-b::inner, nope]}
           - {id: S2, stride: S, title: dep only, components: [ext-b], scope: out_of_scope}
-          - {id: S3, stride: S, title: mixed, components: [lib-a, ext-b], scope: out_of_scope}
+          - {id: S3, stride: S, title: mixed, components: [lib-a, ext-b], scope: out_of_scope,
+             no_target_category: by_design, no_target_reason: "the format shows it"}
         target_links:
           - {target: XT-001, threat: S1, relation: mitigates, source: "docs/tm.md §14"}
           - {target: XT-002, threat: S1, relation: related}
@@ -509,7 +584,12 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(cov, {"S1": "mitigated", "S2": "outside_scope", "S3": "none"})
         self.assertEqual(self.status["threat_coverage"],
                          {"total": 3, "mitigated": 1, "none": 1, "outside_scope": 1,
-                          "outside_label": "Outside the LIB"})
+                          "outside_label": "Outside the LIB",
+                          "groups": {"mitigated": 1, "gap": 0, "by_design": 1, "not_provable": 0,
+                                     "not_applicable": 0, "outside_scope": 1}})
+        s3 = self.status["threats"][2]
+        self.assertEqual((s3["coverage_group"], s3["no_target_reason"]), ("by_design", "the format shows it"))
+        self.assertEqual(self.checks["no-target-category"]["status"], "ok")
 
     def test_threat_links_and_summary(self):
         th = self.status["threats"][0]
