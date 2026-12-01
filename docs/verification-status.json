@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
-  "generated": "2026-12-01T13:05:56",
+  "generated": "2026-12-01T13:12:59",
   "toolkit_version": "1",
   "profile": "ESDK",
-  "repo_sha": "20d19c1b",
+  "repo_sha": "554af5f6",
   "snapshot_note": "Counts are a snapshot of one live run at generation time (cache busted); re-run the commands for current numbers.",
   "counts": [
     {
@@ -1635,7 +1635,7 @@
     {
       "path": ".kiro/verification-profile/threat-register.yaml",
       "role": "threat_register",
-      "sha256": "9d9bcaf386c7707f7020dc9616b9abf2702705547e6c2a5fc4ddb3fa6d8e2fd6",
+      "sha256": "481ffb764e200cbd714ac64439cbf153269ce2362192f53fd3f5c27a01fc8dc8",
       "baseline": "9964b20b"
     },
     {
@@ -4969,17 +4969,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "Cannot be proven by Verus",
-        "reason": "Whether a forged message is caught rests on the AES-GCM tags and the ECDSA signature, which are trusted to aws-lc-rs; Verus cannot prove that the cryptography is hard to break. VR-015 limits it for signed suites only."
+        "text": "Trusted to crypto and dependencies",
+        "reason": "Catching a forged message rests on the AES-GCM tags and the ECDSA signature, which are computed and checked by aws-lc-rs and trusted. VR-015 limits it for signed suites only: the footer signature is verified before the final plaintext is released."
       },
-      "no_target_category": "not_provable",
-      "no_target_reason": "Whether a forged message is caught rests on the AES-GCM tags and the ECDSA signature, which are trusted to aws-lc-rs; Verus cannot prove that the cryptography is hard to break. VR-015 limits it for signed suites only.",
-      "no_target_source": "docs/threat-model.md §10.1 S2; §14 note under the table (VR-015 limits S2)",
+      "no_target_category": "trusted_dependency",
+      "no_target_reason": "Catching a forged message rests on the AES-GCM tags and the ECDSA signature, which are computed and checked by aws-lc-rs and trusted. VR-015 limits it for signed suites only: the footer signature is verified before the final plaintext is released.",
+      "no_target_source": "docs/threat-model.md §10.1 S2 (implementation mitigation: aws-lc-rs); §14 note under the table (VR-015 limits S2)",
       "notes": null,
       "source": "docs/threat-model.md §8.1; §10.1 S2",
       "outside_components": [],
       "coverage": "none",
-      "coverage_group": "not_provable"
+      "coverage_group": "trusted_dependency"
     },
     {
       "id": "S3",
@@ -5030,17 +5030,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "Cannot be proven by Verus",
-        "reason": "The keyring is a trusted MPL component that supplies the data key, and the ESDK cannot check that the key is honest. VR-011 only keeps the ESDK from leaking the key (limits)."
+        "text": "Trusted to crypto and dependencies",
+        "reason": "The keyring is a trusted MPL component chosen by the caller, and it supplies the data key; the ESDK cannot check that the key is honest. VR-011 only keeps the ESDK from leaking the key (limits)."
       },
-      "no_target_category": "not_provable",
-      "no_target_reason": "The keyring is a trusted MPL component that supplies the data key, and the ESDK cannot check that the key is honest. VR-011 only keeps the ESDK from leaking the key (limits).",
-      "no_target_source": "docs/threat-model.md §8.1; §13 RR5; §14 row 8 (VR-011)",
+      "no_target_category": "trusted_dependency",
+      "no_target_reason": "The keyring is a trusted MPL component chosen by the caller, and it supplies the data key; the ESDK cannot check that the key is honest. VR-011 only keeps the ESDK from leaking the key (limits).",
+      "no_target_source": "docs/threat-model.md §8.1; §13 RR5; §14 row 8 (VR-011; keyrings/CMMs trusted)",
       "notes": null,
       "source": "docs/threat-model.md §8.1; severity and likelihood from Appendix A",
       "outside_components": [],
       "coverage": "none",
-      "coverage_group": "not_provable"
+      "coverage_group": "trusted_dependency"
     },
     {
       "id": "S4",
@@ -6087,17 +6087,17 @@
       "link_drift": false,
       "level_summary": {
         "levels": [],
-        "text": "Cannot be proven by Verus",
-        "reason": "Verus does not model timing. Constant-time tag and commit-key comparison is trusted to aws-lc-rs, and microarchitectural side channels are outside the application's control."
+        "text": "Trusted to crypto and dependencies",
+        "reason": "The defense is the constant-time tag and commit-key comparison in aws-lc-rs, which is trusted; Verus does not model timing. Microarchitectural side channels are outside the application's control."
       },
-      "no_target_category": "not_provable",
-      "no_target_reason": "Verus does not model timing. Constant-time tag and commit-key comparison is trusted to aws-lc-rs, and microarchitectural side channels are outside the application's control.",
+      "no_target_category": "trusted_dependency",
+      "no_target_reason": "The defense is the constant-time tag and commit-key comparison in aws-lc-rs, which is trusted; Verus does not model timing. Microarchitectural side channels are outside the application's control.",
       "no_target_source": "docs/threat-model.md §10.3 I4",
       "notes": "Appendix A places I4 in the Low-impact column; §10.3 says Severity Medium.",
       "source": "docs/threat-model.md §8.4; §10.3 I4",
       "outside_components": [],
       "coverage": "none",
-      "coverage_group": "not_provable"
+      "coverage_group": "trusted_dependency"
     },
     {
       "id": "I5",
@@ -6912,7 +6912,8 @@
       "mitigated": 14,
       "gap": 3,
       "by_design": 4,
-      "not_provable": 4,
+      "trusted_dependency": 3,
+      "not_provable": 1,
       "not_applicable": 1,
       "outside_scope": 5
     }
