@@ -257,7 +257,36 @@
     "H_KEYRING_FRAME": {"kind": "code_reading", "text": "The keyring call goes through the keyring's send(), which rejects a returned suite that differs from the one given. C07 proves this for its model of the check."},
     "H_NO_POLICY_IN_MATERIALS": {"kind": "code_reading", "text": "The materials have no policy field, and the completeness checks take the materials only. So those checks cannot test a policy. SharedCmm::send() has the request but its body does not read the policy."},
     "H_ESDK_REGATE": {"kind": "code_reading", "text": "The ESDK applies the same two policy checks after the CMM returns, in esdk/src/materials.rs. A person read this."},
-    "H_ONLY_DEFAULT_CMM": {"kind": "code_reading", "text": "The only CMM in mpl/src is the default one. Other CMMs exist in tests and one example, and a user crate can add more."}
+    "H_ONLY_DEFAULT_CMM": {"kind": "code_reading", "text": "The only CMM in mpl/src is the default one. Other CMMs exist in tests and one example, and a user crate can add more."},
+    "A_UTF8": {"kind": "assumed", "text": "The Rust steps that decode bytes to a string and encode a string to bytes are free inputs of the model. Only the round trip below is used."},
+    "A_UTF8_ROUNDTRIP": {"kind": "assumed", "text": "For the id a theorem names, decoding the encoded id gives the id back. The standard library does this for every string, by reading, not by proof."},
+    "A_SUPPLIER": {"kind": "assumed", "text": "The supplier's answer is whatever it returned in this call. It may be wrong or hostile. The model assumes nothing about validation."},
+    "A_ORACLE_PER_EDK": {"kind": "assumed", "text": "Whether one attempt on an EDK succeeds is an arbitrary yes or no that depends on the EDK alone. The real outcome can also depend on the cache, the clock, the key store and the encryption context."},
+    "A_DDB_KEY": {"kind": "assumed", "text": "The database item that comes back has the branch key id and item type that were asked for. The keyring does not check this."},
+    "A_KS_ECHO": {"kind": "assumed", "text": "The key store returns materials with the requested branch key id and version. For the DynamoDB key store this follows from the previous assumption. A user-written key store is not covered."},
+    "A_CACHE_ECHO": {"kind": "assumed", "text": "A cache hit returns materials with the requested id and version. The keyring does not guarantee this. The cache identifier alone does not give it (BUG-06)."},
+    "H_FILTER_BEFORE_CALLS": {"kind": "code_reading", "text": "In the loop of on_decrypt, an EDK that fails a test is skipped before the only call, try_decrypt_edk. So it makes no cache, key store or unwrap call. A person read the lines."},
+    "H_RESOLVE_ONCE": {"kind": "code_reading", "text": "resolve_branch_key_id is called once per operation, before any EDK is handled. A person read the lines."},
+    "H_SAME_ARGS": {"kind": "code_reading", "text": "The resolved id and the version text go unchanged to the cache identifier and to the key store. The EDK's own provider info is read only in the filter."},
+    "H_ONLY_CALLERS": {"kind": "code_reading", "text": "try_decrypt_edk and decrypt_edk_at_version each have one caller. The key store is called at one place on encrypt and one on decrypt. Checked with grep."},
+    "H_SAME_MATERIALS": {"kind": "code_reading", "text": "on_decrypt does not change the decryption materials between the supplier call and the unwrap. So the context the supplier saw is the context that unwrap binds."},
+    "H_AAD_SOURCE": {"kind": "code_reading", "text": "wrap and unwrap build the AAD from the id and version of the materials. unwrap reads the version bytes in the ciphertext and does not use them. The EDK's provider info never reaches the AAD."},
+    "H_VER_TEXT": {"kind": "code_reading", "text": "The version text is a function of the 16 bytes at positions 28 to 43 of the EDK ciphertext."},
+    "H_KS_PATH": {"kind": "code_reading", "text": "The DynamoDB key store reads the item at the requested key and rebuilds the materials from it. It uses the requested id only to name errors."},
+    "A_UTF8_HOOK": {"kind": "assumed", "text": "The standard library's UTF-8 test is a pure function of the bytes. The model does not say which bytes it accepts, so every result holds for any such test."},
+    "A_STR_ORD": {"kind": "assumed", "text": "String equality and order compare the UTF-8 bytes, with a proper prefix smaller. The sorted map uses the same order. Taken from the Rust documentation."},
+    "A_SPEC_STRICT": {"kind": "assumed", "text": "The spec's 'no duplicate entries' is read as no repeated key, and 'sorted in ascending order' as strictly ascending. The code is at least this strict. No result depends on this reading."},
+    "H_BTREE_LIST": {"kind": "code_reading", "text": "A BTreeMap keeps unique keys and walks them in ascending order. So a context is its strictly ascending list of entries. A person read std."},
+    "H_STRING_VALID": {"kind": "code_reading", "text": "Every key and value inside a context is a Rust String, so valid UTF-8. Every way to add an entry takes a String or checks the bytes first."},
+    "H_SLICE_LEN": {"kind": "code_reading", "text": "A slice or vector has at most isize::MAX bytes. With this, the additions in from_bytes cannot overflow."},
+    "H_PURE": {"kind": "code_reading", "text": "The functions named in the proof read only their arguments. They use no global state, clock or input and output. A person read them."},
+    "H_ERR_ONE_KIND": {"kind": "code_reading", "text": "Every error return in both functions has the same kind, Validation. The model has one failure value."},
+    "H_CALLERS": {"kind": "code_reading", "text": "aws_kms_mrk_match_for_decrypt is called only in kms_config.rs. is_arn_compatible is called in kms_ops.rs and kms_config.rs. No result uses this. Checked with grep."},
+    "A_SPEC_RESOURCE": {"kind": "assumed", "text": "The spec's resource part in the comparison is the text after the first slash of the sixth piece. Reading it as the whole sixth piece changes nothing for two multi-Region ARNs."},
+    "A_SPEC_INVALID_NOT_MRK": {"kind": "assumed", "text": "The spec says identifying an invalid ARN must give an error, but the match returns true or false. The model reads an invalid ARN as not a multi-Region key, so the match is false."},
+    "A_SPEC_ARN_ONLY": {"kind": "assumed", "text": "The five-part comparison is defined for ARNs only. Two different bare identifiers, or a bare id against an ARN, do not match. The spec is silent on two different bare mrk- ids."},
+    "A_SPEC_LINK": {"kind": "assumed", "text": "The match spec links to a heading that does not exist. The model uses the section on multi-Region ARNs, which the five-part comparison needs."},
+    "A_SPEC_FIVE_COLONS": {"kind": "assumed", "text": "The spec says a valid ARN has 5 colons and 6 parts. The model reads this as exactly five colons. The reading 'at least five' would add a third kind of disagreement. The model does not carry it."}
   },
   "proofs": {
     "T02": {
@@ -441,6 +470,38 @@
       "failure_explanation": "The failing check states that for every commitment policy, the code's default suite is the default the spec text names. That is false for the Forbid policy (ESDK.FORBID_ENCRYPT_ALLOW_DECRYPT). The code returns suite 03 78. The spec text names suite 00 78. A code comment says the spec text is out of date, and a test checks that the code returns 03 78. Both suites are non-committing and both pass the Forbid encrypt gate, so the allow tables are not affected. Verus rejects the claim. A second check shows the claim is false and not only unproved. The check was left failing and was not weakened. It records a known difference between code and spec text. It is not a broken proof. Whether to change the spec text or the code is an owner decision.",
       "result_clause": "intentional failure F1 (Forbid default differs from spec text); partly a consistency check",
       "sources": [{"doc": "verus-proofs/README.md", "locator": "## T09: commitment policy and"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T09, F1: the Forbid default suite differs from the spec text"}]
+    },
+    "T19": {
+      "hypotheses": ["A_STR", "A_UTF8", "A_UTF8_ROUNDTRIP", "A_SUPPLIER", "A_ORACLE_PER_EDK", "A_DDB_KEY", "A_KS_ECHO", "A_CACHE_ECHO", "H_MODEL_MATCH", "H_FILTER_BEFORE_CALLS", "H_RESOLVE_ONCE", "H_SAME_ARGS", "H_ONLY_CALLERS", "H_SAME_MATERIALS", "H_AAD_SOURCE", "H_VER_TEXT", "H_KS_PATH"],
+      "hypothesis_overrides": {
+        "A_STR": {"text": "Strings are sequences of characters in the model. Id equality is exact character equality, with no case folding, normalization or trimming."}
+      },
+      "expected_failures": [],
+      "result_clause": "no gap was found, and the supplier's answer is not checked",
+      "sources": [{"doc": "verus-proofs/README.md", "locator": "## T19: hierarchical keyring branch key id binding"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T19: no gap found at model level"}]
+    },
+    "T15": {
+      "hypotheses": ["A_BYTES", "A_UTF8_HOOK", "A_STR_ORD", "A_STD", "A_ALLOC", "A_VSTD", "A_SPEC_STRICT", "H_MODEL_MATCH", "H_BTREE_LIST", "H_STRING_VALID", "H_SLICE_LEN", "H_PURE", "H_ERR_ONE_KIND"],
+      "hypothesis_overrides": {
+        "A_BYTES": {"text": "Keys and values are byte sequences, the UTF-8 bytes of a string. String equality is byte equality."},
+        "A_STD": {"text": "u16::from_be_bytes and u16::to_be_bytes convert as documented. u16::try_from succeeds exactly for values up to 65535."},
+        "A_VSTD": {"text": "Verus, Z3 and the Verus library rules for sequences, vectors and slices are correct."}
+      },
+      "expected_failures": [],
+      "result_clause": "no gap was found; part of this is a consistency check",
+      "sources": [{"doc": "verus-proofs/README.md", "locator": "## T15: encryption context codec"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T15: no gap found at model level"}]
+    },
+    "T11": {
+      "hypotheses": ["A_STR", "A_STD", "A_ALLOC", "A_VSTD", "A_SPEC_RESOURCE", "A_SPEC_INVALID_NOT_MRK", "A_SPEC_ARN_ONLY", "A_SPEC_LINK", "A_SPEC_FIVE_COLONS", "H_MODEL_MATCH", "H_PURE", "H_CALLERS"],
+      "hypothesis_overrides": {
+        "A_STR": {"text": "Strings are sequences of characters in the model. Rust splits text at bytes. The two agree because the colon and the slash are ASCII."},
+        "A_STD": {"text": "The models of split, split_once, splitn and starts_with follow the documented behavior of Rust. Verus has no specs for them."},
+        "A_VSTD": {"text": "Verus, Z3 and the Verus library rules for sequences are correct."}
+      },
+      "expected_failures": ["lemma_spec_identical_returns_true_EXPECTED_FAIL", "lemma_code_no_looser_than_spec_text_EXPECTED_FAIL"],
+      "failure_explanation": "Two checks fail on purpose. Each states a rule from the spec text, and the code does not meet it. F1: the spec says that identical identifiers must return true. The code returns false for two byte-identical alias ARNs. A code comment documents this as a deviation, and a test pins it. The code is stricter than the spec here and fails closed. F2: the spec text says a valid ARN has a non-empty partition, Region and account, and an invalid ARN is not a multi-Region key. The code tests only six parts, the words arn and kms, and the key/mrk- prefix. So arn:aws:kms:us-east-1:111122223333:key/mrk-x matches arn:aws:kms::111122223333:key/mrk-x, which has an empty Region. The stored ARN comes from a database record, so the stored side can be malformed. F2 depends on how the spec text is read. Neither check was weakened. Each is a recorded difference, not a broken proof. No exposure is shown and no severity is assigned. Whether to change the code or the spec text is an owner decision.",
+      "result_clause": "both failing checks are intentional (F1 and F2); partly a consistency check",
+      "sources": [{"doc": "verus-proofs/README.md", "locator": "## T11: MRK match for decrypt"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T11, F1: identical alias ARNs"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T11, F2: an empty partition"}]
     }
   },
   "c03_other_branch": {
@@ -461,7 +522,7 @@
     },
     "BUG-03": {
       "plain": "Two different byte strings could decode to the same encryption context. Fixed on main.",
-      "relation": {"kind": "none", "target": "", "text": "Fixed. Target T15 would check that only one byte form is accepted. No proof yet."},
+      "relation": {"kind": "none", "target": "", "text": "Fixed. The T15 model proof shows that the fixed decoder accepts exactly the bytes that to_bytes writes for a well-formed context. It rejects a repeated key, a key below an earlier key, and a key or value that fails the UTF-8 test. Model level only."},
       "sources": [{"doc": "docs/mpl-bug-reports/BUG-03-encryption-context-deserialize-accepts-unsorted.md", "locator": "# BUG-03"}]
     },
     "BUG-04": {
@@ -611,13 +672,19 @@
       "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T10"}, {"doc": "verus-proofs/README.md", "locator": "## T10: branch-key AAD and UUID codec"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T10, F1: the branch-key AAD has no length or separator"}]
     },
     "T11": {
-      "title": "Key ARN matching accepts only the intended keys",
-      "area": "The code that decides whether two KMS key ARNs (names of keys) refer to the same key, including multi-Region keys, which have copies in other Regions.",
-      "risk": "A match test that is too loose could accept a key that is not the configured one. This is threat TM-MPL-004.",
-      "checks": "That the match is true exactly when neither input is an alias and the inputs are identical, or both are multi-Region key ARNs that differ at most in Region. That the match is symmetric. That the compatibility test is exact equality for a single key, the multi-Region match for a multi-Region key, and always true for the discovery modes.",
-      "not_shown": "The docs flag one thing to settle: the match splits an ARN into exactly 6 parts, while the ARN parser splits into at most 6. The proof would not settle which is intended.",
-      "notes": [],
-      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T11"}]
+      "title": "Under stated readings, the model's key match differs from the spec text only for identical aliases and empty ARN parts",
+      "area": "The code that decides, on decrypt, whether a stored KMS key ARN is compatible with the configured one. An ARN (Amazon Resource Name) identifies an AWS resource. Its six parts, split by colons, are arn, partition, service, Region, account and resource. A Region is an AWS location such as us-east-1. A partition is an AWS cloud such as aws. A multi-Region key (MRK) has replicas, copies in other Regions, and its resource starts with key/mrk-. An alias is a name that points at a key, and its resource starts with alias/. The function is aws_kms_mrk_match_for_decrypt in mrk_match.rs. It calls the helpers is_alias_arn and is_multi_region_arn. is_arn_compatible in kms_config.rs calls it for a multi-Region key configuration.",
+      "risk": "A match that is too loose could accept a stored key ARN that is not the configured key. This is threat TM-MPL-004 (a match that accepts a non-matching key ARN). For the two differences the proof finds, it does not show an exposure, and it does not show that there is none.",
+      "checks": "The proof writes the match from the code and again from the spec text, and compares them. This is partly a consistency check. The spec side is a reading of the spec prose, so the differences hold only under the readings in the assumptions. The code returns true only if neither input is an alias ARN. Then the inputs must be identical, or two multi-Region key ARNs that differ at most in the Region. Swapping the inputs gives the same answer. If a matches b and b matches c, then a matches c. is_arn_compatible is equality for a single-Region key, this match for a multi-Region key, and always true for the two discovery configurations (any key accepted). The two differ in exactly these cases. F1: identical alias ARNs, where the code says false and the spec says true. F2: ARNs with an empty partition, Region or account, where the code is looser.",
+      "not_shown": "It does not show that the shipped code has these properties. A person compared the code with the model by reading. A run of the shipped function on 5.2 million string pairs found no difference from the code-only form of the model. That run is evidence, not proof, and it did not run is_arn_compatible. It does not show that TM-MPL-004 is handled. It does not show that those readings are what the spec authors meant. It does not show that the stored key ARN is authentic, or that KMS treats two replicas as one key. It does not show that an alias cannot reach the function on the decrypt path. A code comment says so, and nobody checked. It does not cover bare key ids, validate_kms_key_arn or the error paths of parse_arn.",
+      "notes": [
+        "Open question: the match needs exactly six colon-separated parts, while parse_arn splits into at most six. A resource id that contains a colon passes parse_arn and fails the match. So two such ARNs that differ only in Region do not match. The spec says a valid ARN has 5 colons. The proof reads that as exactly five, so the spec text rejects them too. Under the reading 'at least five', the code would be stricter than the spec for them. The model does not carry that reading, and a key id of that shape was not examined.",
+        "Observation, not a gap: for two different inputs the alias test changes nothing, because an alias ARN is never a multi-Region key ARN.",
+        "Observation, not a gap: the service and resource-type comparisons in the code are implied by the multi-Region test. They are redundant, not wrong.",
+        "The spec is silent on two different bare mrk- ids, and on a bare id against an ARN. The proof reads them as not matching.",
+        "The spec's link to the heading identifying-an-aws-kms-multi-region-key does not resolve. This is a text defect outside the code."
+      ],
+      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T11"}, {"doc": "verus-proofs/README.md", "locator": "## T11: MRK match for decrypt"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T11, F1: identical alias ARNs"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T11, F2: an empty partition"}]
     },
     "T12": {
       "title": "In the model, a successful merge of encryption contexts on decrypt keeps every entry of both inputs and changes none. The merge fails if the two contexts disagree on a shared key",
@@ -658,13 +725,19 @@
       "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T14"}, {"doc": "verus-proofs/README.md", "locator": "## T14: hierarchical keyring cache gates"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T14, F1: a creation time in the future counts as fresh"}]
     },
     "T15": {
-      "title": "An encryption context has exactly one valid byte form",
-      "area": "The EncryptionContext type, in the code that turns a context into bytes (to_bytes) and bytes back into a context (from_bytes).",
-      "risk": "If two different byte strings decoded to the same context, the bytes could be changed without notice. This was BUG-03, now fixed. The threats are TM-MPL-013 and TM-MPL-017.",
-      "checks": "That to_bytes succeeds exactly when the context has at most 65535 entries and every key and value is at most 65535 bytes. That it writes the sorted spec layout, that different contexts give different bytes, and that reading the bytes back returns the context. That any bytes that from_bytes accepts are exactly the canonical form.",
-      "not_shown": "The docs expect this proof to succeed because BUG-03 is fixed. It would not cover the ESDK header parser, which has its own code.",
-      "notes": [],
-      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T15"}, {"doc": "docs/mpl-bug-reports/BUG-03-encryption-context-deserialize-accepts-unsorted.md", "locator": "Severity: Low. No production caller"}]
+      "title": "In the model, from_bytes accepts only bytes that to_bytes would write, so an encryption context has one valid byte form",
+      "area": "The EncryptionContext type, in encryption_context.rs. An encryption context is a set of labelled text values bound to a message. to_bytes turns a context into bytes. from_bytes turns bytes back into a context. Together they are a codec, a pair of functions that encode and decode. The byte form is canonical if each context has exactly one valid byte string. The ESDK (the AWS Encryption SDK) header reader calls from_bytes. compute_aad, which builds the AAD (data that encryption authenticates), and the raw AES keyring call to_bytes.",
+      "risk": "If two byte strings decoded to the same context, the bytes could change while the context stays the same. Then a context read from the message could be written back as different bytes. The two sides could then build different AAD for one context (TM-MPL-013). This was BUG-03, now fixed: from_bytes once accepted entries in any order. The threats are TM-MPL-013 (the AAD built inconsistently) and TM-MPL-017 (bound context dropped or altered).",
+      "checks": "A context is well-formed if its keys strictly ascend, so none repeats. Every key and value must also pass the UTF-8 test (the text encoding of Rust strings). from_bytes accepts exactly the bytes that to_bytes writes for a well-formed context. Decode then encode returns the same bytes. Encode then decode returns the same context. For any input bytes, Verus checks every index, slice range and arithmetic step in a model of from_bytes. So the model is total: it returns a result and never panics. Bad input is rejected: unordered or repeated keys, bad UTF-8, trailing bytes, truncation, a wrong count or length. to_bytes succeeds exactly when there are at most 65535 entries, each key and value at most 65535 bytes. The byte layout is written once, from the spec table, and used for both to_bytes and the accept check. A wrongly typed layout would pass. That part is a consistency check.",
+      "not_shown": "It does not show that the shipped code has these properties. A person compared the code with the model by reading. A separate run of the shipped functions on 31.9 million inputs found no difference from a copy of the model. That run is evidence, not proof. The model does not define UTF-8. It shows that whatever the UTF-8 test rejects is rejected. It does not cover panics, allocation failure or run time of the shipped code. It does not cover write_aad, the separate ESDK writer of the header context. So the proved round trip is not the header's write-then-read path. It does not show that TM-MPL-013 or TM-MPL-017 is handled. Both need the same context on the encrypt and decrypt sides, which this codec does not show.",
+      "notes": [
+        "Observation, not a gap: from_bytes accepts an empty key and an empty value. Each has one encoding, so canonicity is unaffected. Whether empty keys should be allowed is a question for the spec owner.",
+        "Observation, not a gap: a repeated key is rejected even when the two values differ. A map holds one value per key, so this is the reading a map needs.",
+        "Observation, not a gap: a context that to_bytes cannot write gives an error, never a truncated string. The decoder never returns such a context.",
+        "BUG-03 is fixed on main (e9bde48), and the model has the fixed behavior. The proof does not fix or close anything in the code.",
+        "Evidence, not proof: a scratch crate outside the repository compared the shipped functions with a copy of the model on 31,936,244 inputs. It found no difference. The copy was written from the model, so this does not check the model against the spec."
+      ],
+      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T15"}, {"doc": "verus-proofs/README.md", "locator": "## T15: encryption context codec"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T15: no gap found at model level"}, {"doc": "docs/mpl-bug-reports/BUG-03-encryption-context-deserialize-accepts-unsorted.md", "locator": "## Formal check (T15)"}]
     },
     "T16": {
       "title": "Malformed input should return an error, not crash (BUG-05a panics today)",
@@ -704,13 +777,19 @@
       "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T18"}, {"doc": "verus-proofs/README.md", "locator": "## T18: `version_key` encryption context derivation"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T18: no gap found at model level.**"}]
     },
     "T19": {
-      "title": "The hierarchical keyring tries only encrypted data keys that name the right branch key",
-      "area": "The hierarchical keyring, in the step that picks the branch key id (a fixed one, or one from a supplier) and filters encrypted data keys on decrypt.",
-      "risk": "A malicious or message-driven supplier could return a branch key id chosen by an attacker. This is threat TM-MPL-003.",
-      "checks": "That with a fixed id the resolved id is exactly that id. That on decrypt a key is tried only if its provider id and provider info match the resolved id. That the cache and key-store query use that id and the version bytes from the key. That encrypt writes the resolved id as provider info.",
-      "not_shown": "It would show the id is bound consistently. It would not show the id is one the application should serve. Which tenant ids may be decrypted is the application's job. The returned materials are not compared with the request, because decrypt fails closed through the AAD.",
-      "notes": [],
-      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T19"}]
+      "title": "In the model, the hierarchical keyring tries only encrypted data keys that name its own branch key id",
+      "area": "The hierarchical keyring protects data keys with branch keys. A branch key is a key, kept in a key store, that protects other keys. On decrypt, on_decrypt in hierarchical_keyring.rs first calls resolve_branch_key_id. That returns the branch key id, the name of the branch key to use. The id is a fixed one or the answer of a supplier, which is caller code. Then on_decrypt checks each EDK (encrypted data key). An EDK is the protected copy of the data key, kept in the message. The test reads two labels on the EDK, the provider id and the provider info. An EDK that passes goes to try_decrypt_edk, which calls decrypt_edk_at_version.",
+      "risk": "An EDK that names another branch key id could be tried, and the keyring could ask for the wrong branch key. A supplier that returns an attacker-chosen id could do the same. This is threat TM-MPL-003 (spoofing, acting as another party). The model finds no gap in the filter.",
+      "checks": "An EDK is attempted only if two things hold. Its provider id is aws-kms-hierarchy. Its provider info, read as UTF-8 text (the text encoding of Rust strings), equals the resolved id. An EDK that fails this test has no effect on the attempts, the requests or the outcome. The requests are the cache read (the cache holds branch keys already fetched) and the key store call. They ask for the resolved id and for 16 version bytes from the EDK, which name the branch key version it was made with. They never ask for the EDK's own provider info. The EDK that on_encrypt writes names the resolved id, so a keyring with another id would skip it. The model treats whether one attempt succeeds as depending on the EDK alone. That the shipped loop skips a failing EDK before any call is code reading.",
+      "not_shown": "It does not show that the shipped code behaves like the model. A person compared them by reading. It does not show that TM-MPL-003 is handled. On decrypt the supplier receives the encryption context, labelled text values bound to the message. That context is not authenticated until a data key is recovered. So the supplier's answer can depend on it. The proof shows the id is used consistently. It does not show the id is one the application should serve. It does not show that an EDK relabeled with another id fails to decrypt. That depends on the AAD (additional authenticated data), which has the T10 finding F1: the AAD can be the same for ids of different length. It assumes, and does not show, that the cache and the key store return materials for the requested id and version. In the real code an attempt can also depend on the cache, the clock, the key store and the encryption context.",
+      "notes": [
+        "Observation, not a gap: the keyring uses materials from the cache or the key store without comparing their id or version with the request.",
+        "Observation, not a gap: no test can tell a skipped EDK from an EDK that is tried and fails. Removing or replacing any one of the three skip tests in a scratch copy of the code left all 58 tests passing. The UTF-8 test is nearly redundant, because the id comparison skips the same EDKs.",
+        "Observation, not a gap: an EDK that passes the filter and is 44 to 59 bytes long still makes a key store request. branch_key_wrap.rs rejects it later. This is BUG-05(b).",
+        "Observation, not a gap: the provider info is not part of the AAD, and the filter is its only reader. Ids are compared exactly, so case and Unicode form matter. A NUL (zero) byte in an id passes the filter, and its effect on the cache identifier is BUG-06.",
+        "With a fixed id, the resolved id is that id whatever the encryption context is. The model leaves out error returns, the cache itself (T14) and which settings share a cache identifier (T13)."
+      ],
+      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T19"}, {"doc": "verus-proofs/README.md", "locator": "## T19: hierarchical keyring branch key id binding"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T19: no gap found at model level"}]
     },
     "T20": {
       "title": "In the model, the raw AES provider info can be written and read back, and its parser handles any input without an out-of-range read",

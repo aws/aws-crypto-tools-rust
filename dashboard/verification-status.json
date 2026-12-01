@@ -1,15 +1,11 @@
 {
   "generated": {
-    "commit": "f8b390e2ac6e385880fcd18b09be0fbfc8d712b4",
-    "commit_short": "f8b390e",
+    "commit": "cd2c99412445970e6053637d267067de0c33b84e",
+    "commit_short": "cd2c994",
     "branch": "MPL-Verus",
-    "sources_clean": false,
-    "dirty_paths": [
-      "docs/mpl-verification-targets/01-threat-driven.md",
-      "ocs/mpl-verification-targets.md",
-      "verus-proofs/t14_hierarchical_cache_gates.rs"
-    ],
-    "timestamp_utc": "2026-11-30T21:08:55Z",
+    "sources_clean": true,
+    "dirty_paths": [],
+    "timestamp_utc": "2026-12-01T21:26:01Z",
     "generator": "dashboard/generate_dashboard.py",
     "schema_version": 1,
     "commit_meaning": "the commit whose docs/ and verus-proofs/ were read; the dashboard files are committed after it"
@@ -20,8 +16,8 @@
   "verus": {
     "version": "0.2026.07.12.0b42f4c",
     "platform": "release, macos_aarch64, 1.96.0-aarch64-apple-darwin",
-    "runs_recorded_at": "2026-11-30T21:08:33Z",
-    "runs_recorded_on_commit": "f8b390e",
+    "runs_recorded_at": "2026-12-01T21:25:35Z",
+    "runs_recorded_on_commit": "cd2c994",
     "command": "~/verus/verus verus-proofs/<file>.rs, run from the repo root"
   },
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
@@ -78,14 +74,14 @@
     "level_counts": {
       "in_crate": 0,
       "in_crate_other_branch": 1,
-      "model_proved": 15,
-      "model_partly": 7,
-      "not_started": 10
+      "model_proved": 17,
+      "model_partly": 8,
+      "not_started": 7
     },
-    "targets_with_model_proof_on_this_branch": 22,
+    "targets_with_model_proof_on_this_branch": 25,
     "targets_with_proof_in_shipped_code_on_this_branch": 0,
     "targets_with_proof_on_other_branch_only": 1,
-    "targets_without_proof": 10,
+    "targets_without_proof": 7,
     "high_threat_count": 3,
     "high_threats_with_current_model_proof": 3,
     "threat_count": 26,
@@ -119,10 +115,11 @@
       "T06",
       "T14",
       "T10",
+      "T11",
       "T09",
       "T17"
     ],
-    "intentional_failing_checks": 10,
+    "intentional_failing_checks": 12,
     "stale_proofs": [],
     "proofs_not_run": [],
     "unexpected_failures": [],
@@ -242,22 +239,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T01",
-            "line": 244
+            "line": 267
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T01: key-store authenticated encryption context",
-            "line": 204
+            "line": 210
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T01: no gap found at model level.**",
-            "line": 278
+            "line": 310
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -298,22 +295,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T02",
-            "line": 310
+            "line": 333
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T02: record reconstruction",
-            "line": 73
+            "line": 79
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**G1 confirmed formally (T02).**",
-            "line": 274
+            "line": 306
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -359,17 +356,17 @@
           {
             "doc": "verus-proofs/README.md",
             "locator": "## C01: encryption-context builders",
-            "line": 110
+            "line": 116
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "- **BUG-08 (C01).**",
-            "line": 367
+            "line": 416
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -413,17 +410,17 @@
           {
             "doc": "verus-proofs/README.md",
             "locator": "## C02: bounded ECDSA signing loop",
-            "line": 158
+            "line": 164
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "C02 and VR-008.",
-            "line": 140
+            "line": 146
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -466,12 +463,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "### C03: in-crate proof on branch Mahnush_Verus (not on this branch)",
-            "line": 87
+            "line": 93
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -515,7 +512,7 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T03",
-            "line": 391
+            "line": 414
           },
           {
             "doc": "verus-proofs/README-t03-t05.md",
@@ -525,12 +522,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**O1, DEV-ALIAS (T03).**",
-            "line": 275
+            "line": 307
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -583,17 +580,17 @@
           {
             "doc": "verus-proofs/README.md",
             "locator": "## C07: materials transition checks",
-            "line": 516
+            "line": 522
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**C07: no gap found that fails a proof at model level",
-            "line": 314
+            "line": 346
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -636,22 +633,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T04",
-            "line": 435
+            "line": 458
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T04: branch-key wrap",
-            "line": 286
+            "line": 292
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T04, what is not proved (TM-MPL-012).**",
-            "line": 285
+            "line": 317
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -695,22 +692,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T13",
-            "line": 480
+            "line": 503
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T13: cache identifier",
-            "line": 249
+            "line": 255
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**BUG-06 confirmed formally (T13).**",
-            "line": 281
+            "line": 313
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -754,7 +751,7 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T05",
-            "line": 543
+            "line": 566
           },
           {
             "doc": "verus-proofs/README-t03-t05.md",
@@ -764,12 +761,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**F1 (T05).**",
-            "line": 277
+            "line": 309
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -814,22 +811,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T06",
-            "line": 585
+            "line": 608
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T06: `SystemTime + Duration` additions",
-            "line": 332
+            "line": 338
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**BUG-01 confirmed formally (T06).**",
-            "line": 289
+            "line": 321
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -877,22 +874,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T07",
-            "line": 641
+            "line": 664
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T07: raw AES keyring wrap and unwrap",
-            "line": 720
+            "line": 726
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T07: no gap found at model level.**",
-            "line": 351
+            "line": 383
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -941,22 +938,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T14",
-            "line": 691
+            "line": 714
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T14: hierarchical keyring cache gates",
-            "line": 747
+            "line": 753
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T14, F1: a creation time in the future counts as fresh",
-            "line": 356
+            "line": 388
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -997,12 +994,12 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T27",
-            "line": 747
+            "line": 770
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1043,12 +1040,12 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T26",
-            "line": 831
+            "line": 854
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1097,22 +1094,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T10",
-            "line": 916
+            "line": 939
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T10: branch-key AAD and UUID codec",
-            "line": 556
+            "line": 562
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T10, F1: the branch-key AAD has no length or separator",
-            "line": 321
+            "line": 353
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1129,37 +1126,61 @@
       "effort": "2 weeks",
       "agent": "mpl-verus-header-parsing-proofs",
       "technical_name": "aws_kms_mrk_match_for_decrypt (mrk_match.rs:24), is_arn_compatible",
-      "title": "Key ARN matching accepts only the intended keys",
+      "title": "Under stated readings, the model's key match differs from the spec text only for identical aliases and empty ARN parts",
       "threats": [
         "TM-MPL-004"
       ],
       "threats_note": "",
       "bugs": [],
-      "level": "not_started",
-      "proof": null,
+      "level": "model_partly",
+      "proof": {
+        "file": "verus-proofs/t11_mrk_match_for_decrypt.rs",
+        "state": "current"
+      },
       "card": {
-        "area": "The code that decides whether two KMS key ARNs (names of keys) refer to the same key, including multi-Region keys, which have copies in other Regions.",
-        "risk": "A match test that is too loose could accept a key that is not the configured one. This is threat TM-MPL-004.",
-        "checks_label": "What a proof would check",
-        "checks": "That the match is true exactly when neither input is an alias and the inputs are identical, or both are multi-Region key ARNs that differ at most in Region. That the match is symmetric. That the compatibility test is exact equality for a single key, the multi-Region match for a multi-Region key, and always true for the discovery modes.",
-        "not_shown": "No proof exists yet, so nothing here is machine-checked. The docs flag one thing to settle: the match splits an ARN into exactly 6 parts, while the ARN parser splits into at most 6. The proof would not settle which is intended.",
-        "result": "No proof exists yet, so there is no result.",
-        "notes": [],
-        "expected_failure_explanation": "",
+        "area": "The code that decides, on decrypt, whether a stored KMS key ARN is compatible with the configured one. An ARN (Amazon Resource Name) identifies an AWS resource. Its six parts, split by colons, are arn, partition, service, Region, account and resource. A Region is an AWS location such as us-east-1. A partition is an AWS cloud such as aws. A multi-Region key (MRK) has replicas, copies in other Regions, and its resource starts with key/mrk-. An alias is a name that points at a key, and its resource starts with alias/. The function is aws_kms_mrk_match_for_decrypt in mrk_match.rs. It calls the helpers is_alias_arn and is_multi_region_arn. is_arn_compatible in kms_config.rs calls it for a multi-Region key configuration.",
+        "risk": "A match that is too loose could accept a stored key ARN that is not the configured key. This is threat TM-MPL-004 (a match that accepts a non-matching key ARN). For the two differences the proof finds, it does not show an exposure, and it does not show that there is none.",
+        "checks_label": "What the proof checks",
+        "checks": "The proof writes the match from the code and again from the spec text, and compares them. This is partly a consistency check. The spec side is a reading of the spec prose, so the differences hold only under the readings in the assumptions. The code returns true only if neither input is an alias ARN. Then the inputs must be identical, or two multi-Region key ARNs that differ at most in the Region. Swapping the inputs gives the same answer. If a matches b and b matches c, then a matches c. is_arn_compatible is equality for a single-Region key, this match for a multi-Region key, and always true for the two discovery configurations (any key accepted). The two differ in exactly these cases. F1: identical alias ARNs, where the code says false and the spec says true. F2: ARNs with an empty partition, Region or account, where the code is looser.",
+        "not_shown": "It does not show that the shipped code has these properties. A person compared the code with the model by reading. A run of the shipped function on 5.2 million string pairs found no difference from the code-only form of the model. That run is evidence, not proof, and it did not run is_arn_compatible. It does not show that TM-MPL-004 is handled. It does not show that those readings are what the spec authors meant. It does not show that the stored key ARN is authentic, or that KMS treats two replicas as one key. It does not show that an alias cannot reach the function on the decrypt path. A code comment says so, and nobody checked. It does not cover bare key ids, validate_kms_key_arn or the error paths of parse_arn.",
+        "result": "Verus reports 56 passing checks and 2 failing checks on a model of this code, not on the shipped code; both failing checks are intentional (F1 and F2); partly a consistency check.",
+        "notes": [
+          "Open question: the match needs exactly six colon-separated parts, while parse_arn splits into at most six. A resource id that contains a colon passes parse_arn and fails the match. So two such ARNs that differ only in Region do not match. The spec says a valid ARN has 5 colons. The proof reads that as exactly five, so the spec text rejects them too. Under the reading 'at least five', the code would be stricter than the spec for them. The model does not carry that reading, and a key id of that shape was not examined.",
+          "Observation, not a gap: for two different inputs the alias test changes nothing, because an alias ARN is never a multi-Region key ARN.",
+          "Observation, not a gap: the service and resource-type comparisons in the code are implied by the multi-Region test. They are redundant, not wrong.",
+          "The spec is silent on two different bare mrk- ids, and on a bare id against an ARN. The proof reads them as not matching.",
+          "The spec's link to the heading identifying-an-aws-kms-multi-region-key does not resolve. This is a text defect outside the code."
+        ],
+        "expected_failure_explanation": "Two checks fail on purpose. Each states a rule from the spec text, and the code does not meet it. F1: the spec says that identical identifiers must return true. The code returns false for two byte-identical alias ARNs. A code comment documents this as a deviation, and a test pins it. The code is stricter than the spec here and fails closed. F2: the spec text says a valid ARN has a non-empty partition, Region and account, and an invalid ARN is not a multi-Region key. The code tests only six parts, the words arn and kms, and the key/mrk- prefix. So arn:aws:kms:us-east-1:111122223333:key/mrk-x matches arn:aws:kms::111122223333:key/mrk-x, which has an empty Region. The stored ARN comes from a database record, so the stored side can be malformed. F2 depends on how the spec text is read. Neither check was weakened. Each is a recorded difference, not a broken proof. No exposure is shown and no severity is assigned. Whether to change the code or the spec text is an owner decision.",
         "sources": [
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T11",
-            "line": 958
+            "line": 981
+          },
+          {
+            "doc": "verus-proofs/README.md",
+            "locator": "## T11: MRK match for decrypt",
+            "line": 863
+          },
+          {
+            "doc": "docs/mpl-verification-targets.md",
+            "locator": "**T11, F1: identical alias ARNs",
+            "line": 410
+          },
+          {
+            "doc": "docs/mpl-verification-targets.md",
+            "locator": "**T11, F2: an empty partition",
+            "line": 411
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
-      "docs_proof_status": "None yet"
+      "docs_proof_status": "Partly proved (model level, not the shipped code, under stated hypotheses and readings): 56 verified, 2 errors"
     },
     {
       "id": "T12",
@@ -1201,22 +1222,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T12",
-            "line": 997
+            "line": 1022
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T12: reproduced encryption context merge",
-            "line": 602
+            "line": 608
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T12: no gap found at model level.**",
-            "line": 328
+            "line": 360
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1266,17 +1287,17 @@
           {
             "doc": "verus-proofs/README.md",
             "locator": "## C04: plaintext data key length invariant",
-            "line": 479
+            "line": 485
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**C04: no gap found at model level.**",
-            "line": 309
+            "line": 341
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1324,27 +1345,27 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T09",
-            "line": 1038
+            "line": 1063
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T09: commitment policy and",
-            "line": 775
+            "line": 781
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T09, F1: the Forbid default suite differs from the spec text",
-            "line": 361
+            "line": 393
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T09, the `SharedCmm::send()` and C07 boundary.**",
-            "line": 363
+            "line": 395
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1391,17 +1412,17 @@
           {
             "doc": "verus-proofs/README.md",
             "locator": "## C05: algorithm suite table",
-            "line": 370
+            "line": 376
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**C05: no gap found at model level",
-            "line": 295
+            "line": 327
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1441,12 +1462,12 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T16",
-            "line": 1096
+            "line": 1121
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1486,12 +1507,12 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T21",
-            "line": 1149
+            "line": 1174
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1508,7 +1529,7 @@
       "effort": "2 weeks",
       "agent": "mpl-verus-header-parsing-proofs",
       "technical_name": "EncryptionContext::{to_bytes, from_bytes} (:91, :145)",
-      "title": "An encryption context has exactly one valid byte form",
+      "title": "In the model, from_bytes accepts only bytes that to_bytes would write, so an encryption context has one valid byte form",
       "threats": [
         "TM-MPL-013",
         "TM-MPL-017"
@@ -1517,36 +1538,55 @@
       "bugs": [
         "BUG-03"
       ],
-      "level": "not_started",
-      "proof": null,
+      "level": "model_proved",
+      "proof": {
+        "file": "verus-proofs/t15_encryption_context_codec.rs",
+        "state": "current"
+      },
       "card": {
-        "area": "The EncryptionContext type, in the code that turns a context into bytes (to_bytes) and bytes back into a context (from_bytes).",
-        "risk": "If two different byte strings decoded to the same context, the bytes could be changed without notice. This was BUG-03, now fixed. The threats are TM-MPL-013 and TM-MPL-017.",
-        "checks_label": "What a proof would check",
-        "checks": "That to_bytes succeeds exactly when the context has at most 65535 entries and every key and value is at most 65535 bytes. That it writes the sorted spec layout, that different contexts give different bytes, and that reading the bytes back returns the context. That any bytes that from_bytes accepts are exactly the canonical form.",
-        "not_shown": "No proof exists yet, so nothing here is machine-checked. The docs expect this proof to succeed because BUG-03 is fixed. It would not cover the ESDK header parser, which has its own code.",
-        "result": "No proof exists yet, so there is no result.",
-        "notes": [],
+        "area": "The EncryptionContext type, in encryption_context.rs. An encryption context is a set of labelled text values bound to a message. to_bytes turns a context into bytes. from_bytes turns bytes back into a context. Together they are a codec, a pair of functions that encode and decode. The byte form is canonical if each context has exactly one valid byte string. The ESDK (the AWS Encryption SDK) header reader calls from_bytes. compute_aad, which builds the AAD (data that encryption authenticates), and the raw AES keyring call to_bytes.",
+        "risk": "If two byte strings decoded to the same context, the bytes could change while the context stays the same. Then a context read from the message could be written back as different bytes. The two sides could then build different AAD for one context (TM-MPL-013). This was BUG-03, now fixed: from_bytes once accepted entries in any order. The threats are TM-MPL-013 (the AAD built inconsistently) and TM-MPL-017 (bound context dropped or altered).",
+        "checks_label": "What the proof checks",
+        "checks": "A context is well-formed if its keys strictly ascend, so none repeats. Every key and value must also pass the UTF-8 test (the text encoding of Rust strings). from_bytes accepts exactly the bytes that to_bytes writes for a well-formed context. Decode then encode returns the same bytes. Encode then decode returns the same context. For any input bytes, Verus checks every index, slice range and arithmetic step in a model of from_bytes. So the model is total: it returns a result and never panics. Bad input is rejected: unordered or repeated keys, bad UTF-8, trailing bytes, truncation, a wrong count or length. to_bytes succeeds exactly when there are at most 65535 entries, each key and value at most 65535 bytes. The byte layout is written once, from the spec table, and used for both to_bytes and the accept check. A wrongly typed layout would pass. That part is a consistency check.",
+        "not_shown": "It does not show that the shipped code has these properties. A person compared the code with the model by reading. A separate run of the shipped functions on 31.9 million inputs found no difference from a copy of the model. That run is evidence, not proof. The model does not define UTF-8. It shows that whatever the UTF-8 test rejects is rejected. It does not cover panics, allocation failure or run time of the shipped code. It does not cover write_aad, the separate ESDK writer of the header context. So the proved round trip is not the header's write-then-read path. It does not show that TM-MPL-013 or TM-MPL-017 is handled. Both need the same context on the encrypt and decrypt sides, which this codec does not show.",
+        "result": "Verus reports 84 passing checks and 0 failing checks on a model of this code, not on the shipped code; no gap was found; part of this is a consistency check.",
+        "notes": [
+          "Observation, not a gap: from_bytes accepts an empty key and an empty value. Each has one encoding, so canonicity is unaffected. Whether empty keys should be allowed is a question for the spec owner.",
+          "Observation, not a gap: a repeated key is rejected even when the two values differ. A map holds one value per key, so this is the reading a map needs.",
+          "Observation, not a gap: a context that to_bytes cannot write gives an error, never a truncated string. The decoder never returns such a context.",
+          "BUG-03 is fixed on main (e9bde48), and the model has the fixed behavior. The proof does not fix or close anything in the code.",
+          "Evidence, not proof: a scratch crate outside the repository compared the shipped functions with a copy of the model on 31,936,244 inputs. It found no difference. The copy was written from the model, so this does not check the model against the spec."
+        ],
         "expected_failure_explanation": "",
         "sources": [
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T15",
-            "line": 1244
+            "line": 1269
+          },
+          {
+            "doc": "verus-proofs/README.md",
+            "locator": "## T15: encryption context codec",
+            "line": 837
+          },
+          {
+            "doc": "docs/mpl-verification-targets.md",
+            "locator": "**T15: no gap found at model level",
+            "line": 404
           },
           {
             "doc": "docs/mpl-bug-reports/BUG-03-encryption-context-deserialize-accepts-unsorted.md",
-            "locator": "Severity: Low. No production caller",
-            "line": 9
+            "locator": "## Formal check (T15)",
+            "line": 145
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
-      "docs_proof_status": "None yet"
+      "docs_proof_status": "Proved (model level, not the shipped code, under stated hypotheses): 84 verified, 0 errors"
     },
     {
       "id": "T17",
@@ -1590,22 +1630,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T17",
-            "line": 1287
+            "line": 1314
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T17: Discovery and MrDiscovery ARN construction",
-            "line": 693
+            "line": 699
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T17, F1: MrDiscovery rewrites the region of every accepted ARN",
-            "line": 344
+            "line": 376
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1651,22 +1691,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T18",
-            "line": 1333
+            "line": 1360
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T18: `version_key` encryption context derivation",
-            "line": 665
+            "line": 671
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T18: no gap found at model level.**",
-            "line": 339
+            "line": 371
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1683,7 +1723,7 @@
       "effort": "1 week",
       "agent": "mpl-verus-header-parsing-proofs",
       "technical_name": "hierarchical bkid binding",
-      "title": "The hierarchical keyring tries only encrypted data keys that name the right branch key",
+      "title": "In the model, the hierarchical keyring tries only encrypted data keys that name its own branch key id",
       "threats": [
         "TM-MPL-003"
       ],
@@ -1691,31 +1731,50 @@
       "bugs": [
         "BUG-06"
       ],
-      "level": "not_started",
-      "proof": null,
+      "level": "model_proved",
+      "proof": {
+        "file": "verus-proofs/t19_hierarchical_branch_key_binding.rs",
+        "state": "current"
+      },
       "card": {
-        "area": "The hierarchical keyring, in the step that picks the branch key id (a fixed one, or one from a supplier) and filters encrypted data keys on decrypt.",
-        "risk": "A malicious or message-driven supplier could return a branch key id chosen by an attacker. This is threat TM-MPL-003.",
-        "checks_label": "What a proof would check",
-        "checks": "That with a fixed id the resolved id is exactly that id. That on decrypt a key is tried only if its provider id and provider info match the resolved id. That the cache and key-store query use that id and the version bytes from the key. That encrypt writes the resolved id as provider info.",
-        "not_shown": "No proof exists yet, so nothing here is machine-checked. It would show the id is bound consistently. It would not show the id is one the application should serve. Which tenant ids may be decrypted is the application's job. The returned materials are not compared with the request, because decrypt fails closed through the AAD.",
-        "result": "No proof exists yet, so there is no result.",
-        "notes": [],
+        "area": "The hierarchical keyring protects data keys with branch keys. A branch key is a key, kept in a key store, that protects other keys. On decrypt, on_decrypt in hierarchical_keyring.rs first calls resolve_branch_key_id. That returns the branch key id, the name of the branch key to use. The id is a fixed one or the answer of a supplier, which is caller code. Then on_decrypt checks each EDK (encrypted data key). An EDK is the protected copy of the data key, kept in the message. The test reads two labels on the EDK, the provider id and the provider info. An EDK that passes goes to try_decrypt_edk, which calls decrypt_edk_at_version.",
+        "risk": "An EDK that names another branch key id could be tried, and the keyring could ask for the wrong branch key. A supplier that returns an attacker-chosen id could do the same. This is threat TM-MPL-003 (spoofing, acting as another party). The model finds no gap in the filter.",
+        "checks_label": "What the proof checks",
+        "checks": "An EDK is attempted only if two things hold. Its provider id is aws-kms-hierarchy. Its provider info, read as UTF-8 text (the text encoding of Rust strings), equals the resolved id. An EDK that fails this test has no effect on the attempts, the requests or the outcome. The requests are the cache read (the cache holds branch keys already fetched) and the key store call. They ask for the resolved id and for 16 version bytes from the EDK, which name the branch key version it was made with. They never ask for the EDK's own provider info. The EDK that on_encrypt writes names the resolved id, so a keyring with another id would skip it. The model treats whether one attempt succeeds as depending on the EDK alone. That the shipped loop skips a failing EDK before any call is code reading.",
+        "not_shown": "It does not show that the shipped code behaves like the model. A person compared them by reading. It does not show that TM-MPL-003 is handled. On decrypt the supplier receives the encryption context, labelled text values bound to the message. That context is not authenticated until a data key is recovered. So the supplier's answer can depend on it. The proof shows the id is used consistently. It does not show the id is one the application should serve. It does not show that an EDK relabeled with another id fails to decrypt. That depends on the AAD (additional authenticated data), which has the T10 finding F1: the AAD can be the same for ids of different length. It assumes, and does not show, that the cache and the key store return materials for the requested id and version. In the real code an attempt can also depend on the cache, the clock, the key store and the encryption context.",
+        "result": "Verus reports 34 passing checks and 0 failing checks on a model of this code, not on the shipped code; no gap was found, and the supplier's answer is not checked.",
+        "notes": [
+          "Observation, not a gap: the keyring uses materials from the cache or the key store without comparing their id or version with the request.",
+          "Observation, not a gap: no test can tell a skipped EDK from an EDK that is tried and fails. Removing or replacing any one of the three skip tests in a scratch copy of the code left all 58 tests passing. The UTF-8 test is nearly redundant, because the id comparison skips the same EDKs.",
+          "Observation, not a gap: an EDK that passes the filter and is 44 to 59 bytes long still makes a key store request. branch_key_wrap.rs rejects it later. This is BUG-05(b).",
+          "Observation, not a gap: the provider info is not part of the AAD, and the filter is its only reader. Ids are compared exactly, so case and Unicode form matter. A NUL (zero) byte in an id passes the filter, and its effect on the cache identifier is BUG-06.",
+          "With a fixed id, the resolved id is that id whatever the encryption context is. The model leaves out error returns, the cache itself (T14) and which settings share a cache identifier (T13)."
+        ],
         "expected_failure_explanation": "",
         "sources": [
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T19",
-            "line": 1376
+            "line": 1403
+          },
+          {
+            "doc": "verus-proofs/README.md",
+            "locator": "## T19: hierarchical keyring branch key id binding",
+            "line": 808
+          },
+          {
+            "doc": "docs/mpl-verification-targets.md",
+            "locator": "**T19: no gap found at model level",
+            "line": 399
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
-      "docs_proof_status": "None yet"
+      "docs_proof_status": "Proved (model level, not the shipped code, under stated hypotheses): 34 verified, 0 errors"
     },
     {
       "id": "T20",
@@ -1757,22 +1816,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T20",
-            "line": 1416
+            "line": 1445
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T20: raw AES keyring provider-info codec",
-            "line": 640
+            "line": 646
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T20: no gap found at model level.**",
-            "line": 334
+            "line": 366
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1810,12 +1869,12 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T22",
-            "line": 1457
+            "line": 1486
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1853,12 +1912,12 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T25",
-            "line": 1505
+            "line": 1534
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1896,12 +1955,12 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T23",
-            "line": 1582
+            "line": 1611
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -1945,22 +2004,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T24",
-            "line": 1619
+            "line": 1648
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T24: reserved `aws-kms` namespace",
-            "line": 406
+            "line": 412
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T24: no gap found at model level.**",
-            "line": 299
+            "line": 331
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -2008,17 +2067,17 @@
           {
             "doc": "verus-proofs/README.md",
             "locator": "## C08: cache usage counters",
-            "line": 443
+            "line": 449
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**C08: no gap found at model level.**",
-            "line": 303
+            "line": 335
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 415
+            "line": 464
           }
         ]
       },
@@ -2032,7 +2091,7 @@
       "state": "current",
       "file_sha256_now": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
       "file_sha256_at_run": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
-      "run_at": "2026-11-30T21:08:39Z",
+      "run_at": "2026-12-01T21:25:41Z",
       "verified": 52,
       "errors": 0,
       "exit_code": 0,
@@ -2109,7 +2168,7 @@
       "state": "current",
       "file_sha256_now": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
       "file_sha256_at_run": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
-      "run_at": "2026-11-30T21:08:40Z",
+      "run_at": "2026-12-01T21:25:42Z",
       "verified": 21,
       "errors": 1,
       "exit_code": 1,
@@ -2143,7 +2202,7 @@
       "state": "current",
       "file_sha256_now": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
       "file_sha256_at_run": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
-      "run_at": "2026-11-30T21:08:34Z",
+      "run_at": "2026-12-01T21:25:36Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -2190,7 +2249,7 @@
       "state": "current",
       "file_sha256_now": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
       "file_sha256_at_run": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
-      "run_at": "2026-11-30T21:08:35Z",
+      "run_at": "2026-12-01T21:25:37Z",
       "verified": 21,
       "errors": 0,
       "exit_code": 0,
@@ -2232,7 +2291,7 @@
       "state": "current",
       "file_sha256_now": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
       "file_sha256_at_run": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
-      "run_at": "2026-11-30T21:08:40Z",
+      "run_at": "2026-12-01T21:25:43Z",
       "verified": 39,
       "errors": 0,
       "exit_code": 0,
@@ -2279,7 +2338,7 @@
       "state": "current",
       "file_sha256_now": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
       "file_sha256_at_run": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
-      "run_at": "2026-11-30T21:08:37Z",
+      "run_at": "2026-12-01T21:25:39Z",
       "verified": 65,
       "errors": 0,
       "exit_code": 0,
@@ -2386,7 +2445,7 @@
       "state": "current",
       "file_sha256_now": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
       "file_sha256_at_run": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
-      "run_at": "2026-11-30T21:08:41Z",
+      "run_at": "2026-12-01T21:25:44Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -2473,7 +2532,7 @@
       "state": "current",
       "file_sha256_now": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
       "file_sha256_at_run": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
-      "run_at": "2026-11-30T21:08:48Z",
+      "run_at": "2026-12-01T21:25:52Z",
       "verified": 42,
       "errors": 1,
       "exit_code": 1,
@@ -2537,7 +2596,7 @@
       "state": "current",
       "file_sha256_now": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
       "file_sha256_at_run": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
-      "run_at": "2026-11-30T21:08:42Z",
+      "run_at": "2026-12-01T21:25:44Z",
       "verified": 33,
       "errors": 0,
       "exit_code": 0,
@@ -2584,7 +2643,7 @@
       "state": "current",
       "file_sha256_now": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
       "file_sha256_at_run": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
-      "run_at": "2026-11-30T21:08:43Z",
+      "run_at": "2026-12-01T21:25:45Z",
       "verified": 28,
       "errors": 4,
       "exit_code": 1,
@@ -2698,7 +2757,7 @@
       "state": "current",
       "file_sha256_now": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
       "file_sha256_at_run": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
-      "run_at": "2026-11-30T21:08:44Z",
+      "run_at": "2026-12-01T21:25:46Z",
       "verified": 53,
       "errors": 0,
       "exit_code": 0,
@@ -2805,7 +2864,7 @@
       "state": "current",
       "file_sha256_now": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
       "file_sha256_at_run": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
-      "run_at": "2026-11-30T21:08:49Z",
+      "run_at": "2026-12-01T21:25:52Z",
       "verified": 48,
       "errors": 1,
       "exit_code": 1,
@@ -2919,7 +2978,7 @@
       "state": "current",
       "file_sha256_now": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
       "file_sha256_at_run": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
-      "run_at": "2026-11-30T21:08:46Z",
+      "run_at": "2026-12-01T21:25:48Z",
       "verified": 55,
       "errors": 1,
       "exit_code": 1,
@@ -2993,12 +3052,106 @@
       ]
     },
     {
+      "target": "T11",
+      "file": "verus-proofs/t11_mrk_match_for_decrypt.rs",
+      "state": "current",
+      "file_sha256_now": "8c7a1e5485fbc1b96a0e2cd2362391701215b55fe32cb3058e7b7929f630a4c4",
+      "file_sha256_at_run": "8c7a1e5485fbc1b96a0e2cd2362391701215b55fe32cb3058e7b7929f630a4c4",
+      "run_at": "2026-12-01T21:25:49Z",
+      "verified": 56,
+      "errors": 2,
+      "exit_code": 1,
+      "verus_output_line": "verification results:: 56 verified, 2 errors",
+      "failing_obligations": [
+        {
+          "function": "lemma_spec_identical_returns_true_EXPECTED_FAIL",
+          "line": 2237
+        },
+        {
+          "function": "lemma_code_no_looser_than_spec_text_EXPECTED_FAIL",
+          "line": 2248
+        }
+      ],
+      "expected_failures": [
+        "lemma_spec_identical_returns_true_EXPECTED_FAIL",
+        "lemma_code_no_looser_than_spec_text_EXPECTED_FAIL"
+      ],
+      "unexpected_failures": [],
+      "expected_failures_not_seen": [],
+      "docs_result_line": "verification results:: 56 verified, 2 errors",
+      "docs_match_run": true,
+      "level": "model_partly",
+      "failure_explanation": "Two checks fail on purpose. Each states a rule from the spec text, and the code does not meet it. F1: the spec says that identical identifiers must return true. The code returns false for two byte-identical alias ARNs. A code comment documents this as a deviation, and a test pins it. The code is stricter than the spec here and fails closed. F2: the spec text says a valid ARN has a non-empty partition, Region and account, and an invalid ARN is not a multi-Region key. The code tests only six parts, the words arn and kms, and the key/mrk- prefix. So arn:aws:kms:us-east-1:111122223333:key/mrk-x matches arn:aws:kms::111122223333:key/mrk-x, which has an empty Region. The stored ARN comes from a database record, so the stored side can be malformed. F2 depends on how the spec text is read. Neither check was weakened. Each is a recorded difference, not a broken proof. No exposure is shown and no severity is assigned. Whether to change the code or the spec text is an owner decision.",
+      "hypotheses": [
+        {
+          "name": "A_STR",
+          "kind": "assumed",
+          "text": "Strings are sequences of characters in the model. Rust splits text at bytes. The two agree because the colon and the slash are ASCII."
+        },
+        {
+          "name": "A_STD",
+          "kind": "assumed",
+          "text": "The models of split, split_once, splitn and starts_with follow the documented behavior of Rust. Verus has no specs for them."
+        },
+        {
+          "name": "A_ALLOC",
+          "kind": "assumed",
+          "text": "Allocating the output vector succeeds."
+        },
+        {
+          "name": "A_VSTD",
+          "kind": "assumed",
+          "text": "Verus, Z3 and the Verus library rules for sequences are correct."
+        },
+        {
+          "name": "A_SPEC_RESOURCE",
+          "kind": "assumed",
+          "text": "The spec's resource part in the comparison is the text after the first slash of the sixth piece. Reading it as the whole sixth piece changes nothing for two multi-Region ARNs."
+        },
+        {
+          "name": "A_SPEC_INVALID_NOT_MRK",
+          "kind": "assumed",
+          "text": "The spec says identifying an invalid ARN must give an error, but the match returns true or false. The model reads an invalid ARN as not a multi-Region key, so the match is false."
+        },
+        {
+          "name": "A_SPEC_ARN_ONLY",
+          "kind": "assumed",
+          "text": "The five-part comparison is defined for ARNs only. Two different bare identifiers, or a bare id against an ARN, do not match. The spec is silent on two different bare mrk- ids."
+        },
+        {
+          "name": "A_SPEC_LINK",
+          "kind": "assumed",
+          "text": "The match spec links to a heading that does not exist. The model uses the section on multi-Region ARNs, which the five-part comparison needs."
+        },
+        {
+          "name": "A_SPEC_FIVE_COLONS",
+          "kind": "assumed",
+          "text": "The spec says a valid ARN has 5 colons and 6 parts. The model reads this as exactly five colons. The reading 'at least five' would add a third kind of disagreement. The model does not carry it."
+        },
+        {
+          "name": "H_MODEL_MATCH",
+          "kind": "code_reading",
+          "text": "The model equals the shipped code at the lines named in the proof file header. A person checked this by reading."
+        },
+        {
+          "name": "H_PURE",
+          "kind": "code_reading",
+          "text": "The functions named in the proof read only their arguments. They use no global state, clock or input and output. A person read them."
+        },
+        {
+          "name": "H_CALLERS",
+          "kind": "code_reading",
+          "text": "aws_kms_mrk_match_for_decrypt is called only in kms_config.rs. is_arn_compatible is called in kms_ops.rs and kms_config.rs. No result uses this. Checked with grep."
+        }
+      ]
+    },
+    {
       "target": "T12",
       "file": "verus-proofs/t12_merge_reproduced_ec.rs",
       "state": "current",
       "file_sha256_now": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
       "file_sha256_at_run": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
-      "run_at": "2026-11-30T21:08:46Z",
+      "run_at": "2026-12-01T21:25:50Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -3065,7 +3218,7 @@
       "state": "current",
       "file_sha256_now": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
       "file_sha256_at_run": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
-      "run_at": "2026-11-30T21:08:36Z",
+      "run_at": "2026-12-01T21:25:38Z",
       "verified": 24,
       "errors": 0,
       "exit_code": 0,
@@ -3197,7 +3350,7 @@
       "state": "current",
       "file_sha256_now": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
       "file_sha256_at_run": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
-      "run_at": "2026-11-30T21:08:44Z",
+      "run_at": "2026-12-01T21:25:47Z",
       "verified": 29,
       "errors": 1,
       "exit_code": 1,
@@ -3296,7 +3449,7 @@
       "state": "current",
       "file_sha256_now": "f4ac8ddd77869ef116bfcc2c9c747463416f845aea39b6b2ae434a6c844aaa9f",
       "file_sha256_at_run": "f4ac8ddd77869ef116bfcc2c9c747463416f845aea39b6b2ae434a6c844aaa9f",
-      "run_at": "2026-11-30T21:08:36Z",
+      "run_at": "2026-12-01T21:25:38Z",
       "verified": 22,
       "errors": 0,
       "exit_code": 0,
@@ -3393,12 +3546,99 @@
       ]
     },
     {
+      "target": "T15",
+      "file": "verus-proofs/t15_encryption_context_codec.rs",
+      "state": "current",
+      "file_sha256_now": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
+      "file_sha256_at_run": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
+      "run_at": "2026-12-01T21:25:55Z",
+      "verified": 84,
+      "errors": 0,
+      "exit_code": 0,
+      "verus_output_line": "verification results:: 84 verified, 0 errors",
+      "failing_obligations": [],
+      "expected_failures": [],
+      "unexpected_failures": [],
+      "expected_failures_not_seen": [],
+      "docs_result_line": "verification results:: 84 verified, 0 errors",
+      "docs_match_run": true,
+      "level": "model_proved",
+      "failure_explanation": "",
+      "hypotheses": [
+        {
+          "name": "A_BYTES",
+          "kind": "assumed",
+          "text": "Keys and values are byte sequences, the UTF-8 bytes of a string. String equality is byte equality."
+        },
+        {
+          "name": "A_UTF8_HOOK",
+          "kind": "assumed",
+          "text": "The standard library's UTF-8 test is a pure function of the bytes. The model does not say which bytes it accepts, so every result holds for any such test."
+        },
+        {
+          "name": "A_STR_ORD",
+          "kind": "assumed",
+          "text": "String equality and order compare the UTF-8 bytes, with a proper prefix smaller. The sorted map uses the same order. Taken from the Rust documentation."
+        },
+        {
+          "name": "A_STD",
+          "kind": "assumed",
+          "text": "u16::from_be_bytes and u16::to_be_bytes convert as documented. u16::try_from succeeds exactly for values up to 65535."
+        },
+        {
+          "name": "A_ALLOC",
+          "kind": "assumed",
+          "text": "Allocating the output vector succeeds."
+        },
+        {
+          "name": "A_VSTD",
+          "kind": "assumed",
+          "text": "Verus, Z3 and the Verus library rules for sequences, vectors and slices are correct."
+        },
+        {
+          "name": "A_SPEC_STRICT",
+          "kind": "assumed",
+          "text": "The spec's 'no duplicate entries' is read as no repeated key, and 'sorted in ascending order' as strictly ascending. The code is at least this strict. No result depends on this reading."
+        },
+        {
+          "name": "H_MODEL_MATCH",
+          "kind": "code_reading",
+          "text": "The model equals the shipped code at the lines named in the proof file header. A person checked this by reading."
+        },
+        {
+          "name": "H_BTREE_LIST",
+          "kind": "code_reading",
+          "text": "A BTreeMap keeps unique keys and walks them in ascending order. So a context is its strictly ascending list of entries. A person read std."
+        },
+        {
+          "name": "H_STRING_VALID",
+          "kind": "code_reading",
+          "text": "Every key and value inside a context is a Rust String, so valid UTF-8. Every way to add an entry takes a String or checks the bytes first."
+        },
+        {
+          "name": "H_SLICE_LEN",
+          "kind": "code_reading",
+          "text": "A slice or vector has at most isize::MAX bytes. With this, the additions in from_bytes cannot overflow."
+        },
+        {
+          "name": "H_PURE",
+          "kind": "code_reading",
+          "text": "The functions named in the proof read only their arguments. They use no global state, clock or input and output. A person read them."
+        },
+        {
+          "name": "H_ERR_ONE_KIND",
+          "kind": "code_reading",
+          "text": "Every error return in both functions has the same kind, Validation. The model has one failure value."
+        }
+      ]
+    },
+    {
       "target": "T17",
       "file": "verus-proofs/t17_discovery_arn_region.rs",
       "state": "current",
       "file_sha256_now": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
       "file_sha256_at_run": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
-      "run_at": "2026-11-30T21:08:52Z",
+      "run_at": "2026-12-01T21:25:58Z",
       "verified": 47,
       "errors": 1,
       "exit_code": 1,
@@ -3472,7 +3712,7 @@
       "state": "current",
       "file_sha256_now": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
       "file_sha256_at_run": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
-      "run_at": "2026-11-30T21:08:53Z",
+      "run_at": "2026-12-01T21:25:59Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -3544,12 +3784,119 @@
       ]
     },
     {
+      "target": "T19",
+      "file": "verus-proofs/t19_hierarchical_branch_key_binding.rs",
+      "state": "current",
+      "file_sha256_now": "0a1de7d9307f16c7ad7b0d120372f2a7a4eb5de213ee804471cf9ca7acec779d",
+      "file_sha256_at_run": "0a1de7d9307f16c7ad7b0d120372f2a7a4eb5de213ee804471cf9ca7acec779d",
+      "run_at": "2026-12-01T21:26:00Z",
+      "verified": 34,
+      "errors": 0,
+      "exit_code": 0,
+      "verus_output_line": "verification results:: 34 verified, 0 errors",
+      "failing_obligations": [],
+      "expected_failures": [],
+      "unexpected_failures": [],
+      "expected_failures_not_seen": [],
+      "docs_result_line": "verification results:: 34 verified, 0 errors",
+      "docs_match_run": true,
+      "level": "model_proved",
+      "failure_explanation": "",
+      "hypotheses": [
+        {
+          "name": "A_STR",
+          "kind": "assumed",
+          "text": "Strings are sequences of characters in the model. Id equality is exact character equality, with no case folding, normalization or trimming."
+        },
+        {
+          "name": "A_UTF8",
+          "kind": "assumed",
+          "text": "The Rust steps that decode bytes to a string and encode a string to bytes are free inputs of the model. Only the round trip below is used."
+        },
+        {
+          "name": "A_UTF8_ROUNDTRIP",
+          "kind": "assumed",
+          "text": "For the id a theorem names, decoding the encoded id gives the id back. The standard library does this for every string, by reading, not by proof."
+        },
+        {
+          "name": "A_SUPPLIER",
+          "kind": "assumed",
+          "text": "The supplier's answer is whatever it returned in this call. It may be wrong or hostile. The model assumes nothing about validation."
+        },
+        {
+          "name": "A_ORACLE_PER_EDK",
+          "kind": "assumed",
+          "text": "Whether one attempt on an EDK succeeds is an arbitrary yes or no that depends on the EDK alone. The real outcome can also depend on the cache, the clock, the key store and the encryption context."
+        },
+        {
+          "name": "A_DDB_KEY",
+          "kind": "assumed",
+          "text": "The database item that comes back has the branch key id and item type that were asked for. The keyring does not check this."
+        },
+        {
+          "name": "A_KS_ECHO",
+          "kind": "assumed",
+          "text": "The key store returns materials with the requested branch key id and version. For the DynamoDB key store this follows from the previous assumption. A user-written key store is not covered."
+        },
+        {
+          "name": "A_CACHE_ECHO",
+          "kind": "assumed",
+          "text": "A cache hit returns materials with the requested id and version. The keyring does not guarantee this. The cache identifier alone does not give it (BUG-06)."
+        },
+        {
+          "name": "H_MODEL_MATCH",
+          "kind": "code_reading",
+          "text": "The model equals the shipped code at the lines named in the proof file header. A person checked this by reading."
+        },
+        {
+          "name": "H_FILTER_BEFORE_CALLS",
+          "kind": "code_reading",
+          "text": "In the loop of on_decrypt, an EDK that fails a test is skipped before the only call, try_decrypt_edk. So it makes no cache, key store or unwrap call. A person read the lines."
+        },
+        {
+          "name": "H_RESOLVE_ONCE",
+          "kind": "code_reading",
+          "text": "resolve_branch_key_id is called once per operation, before any EDK is handled. A person read the lines."
+        },
+        {
+          "name": "H_SAME_ARGS",
+          "kind": "code_reading",
+          "text": "The resolved id and the version text go unchanged to the cache identifier and to the key store. The EDK's own provider info is read only in the filter."
+        },
+        {
+          "name": "H_ONLY_CALLERS",
+          "kind": "code_reading",
+          "text": "try_decrypt_edk and decrypt_edk_at_version each have one caller. The key store is called at one place on encrypt and one on decrypt. Checked with grep."
+        },
+        {
+          "name": "H_SAME_MATERIALS",
+          "kind": "code_reading",
+          "text": "on_decrypt does not change the decryption materials between the supplier call and the unwrap. So the context the supplier saw is the context that unwrap binds."
+        },
+        {
+          "name": "H_AAD_SOURCE",
+          "kind": "code_reading",
+          "text": "wrap and unwrap build the AAD from the id and version of the materials. unwrap reads the version bytes in the ciphertext and does not use them. The EDK's provider info never reaches the AAD."
+        },
+        {
+          "name": "H_VER_TEXT",
+          "kind": "code_reading",
+          "text": "The version text is a function of the 16 bytes at positions 28 to 43 of the EDK ciphertext."
+        },
+        {
+          "name": "H_KS_PATH",
+          "kind": "code_reading",
+          "text": "The DynamoDB key store reads the item at the requested key and rebuilds the materials from it. It uses the requested id only to name errors."
+        }
+      ]
+    },
+    {
       "target": "T20",
       "file": "verus-proofs/t20_raw_aes_provider_info.rs",
       "state": "current",
       "file_sha256_now": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
       "file_sha256_at_run": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
-      "run_at": "2026-11-30T21:08:54Z",
+      "run_at": "2026-12-01T21:26:01Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -3621,7 +3968,7 @@
       "state": "current",
       "file_sha256_now": "5079d2fa38e8ea851025fbff988566d00c23dbfa9f9efb4be0352724c2bca585",
       "file_sha256_at_run": "5079d2fa38e8ea851025fbff988566d00c23dbfa9f9efb4be0352724c2bca585",
-      "run_at": "2026-11-30T21:08:55Z",
+      "run_at": "2026-12-01T21:26:01Z",
       "verified": 19,
       "errors": 0,
       "exit_code": 0,
@@ -3703,7 +4050,7 @@
       "state": "current",
       "file_sha256_now": "898a969dcbd0eb033d17e0c695bf38125d2eeb73d8859724c59a4a2f6bbde2c6",
       "file_sha256_at_run": "898a969dcbd0eb033d17e0c695bf38125d2eeb73d8859724c59a4a2f6bbde2c6",
-      "run_at": "2026-11-30T21:08:37Z",
+      "run_at": "2026-12-01T21:25:39Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -3852,8 +4199,8 @@
       "related_targets": [
         {
           "id": "T19",
-          "level": "not_started",
-          "state": null
+          "level": "model_proved",
+          "state": "current"
         }
       ],
       "bugs": [
@@ -3873,8 +4220,8 @@
       "related_targets": [
         {
           "id": "T11",
-          "level": "not_started",
-          "state": null
+          "level": "model_partly",
+          "state": "current"
         }
       ],
       "bugs": []
@@ -4077,8 +4424,8 @@
         },
         {
           "id": "T15",
-          "level": "not_started",
-          "state": null
+          "level": "model_proved",
+          "state": "current"
         }
       ],
       "bugs": [
@@ -4163,8 +4510,8 @@
         },
         {
           "id": "T15",
-          "level": "not_started",
-          "state": null
+          "level": "model_proved",
+          "state": "current"
         }
       ],
       "bugs": [
@@ -4397,7 +4744,7 @@
         {
           "doc": "docs/mpl-verification-targets.md",
           "locator": "BUG-01 confirmed formally (T06)",
-          "line": 289
+          "line": 321
         }
       ]
     },
@@ -4454,7 +4801,7 @@
       "proof_relation": {
         "kind": "none",
         "target": "",
-        "text": "Fixed. Target T15 would check that only one byte form is accepted. No proof yet.",
+        "text": "Fixed. The T15 model proof shows that the fixed decoder accepts exactly the bytes that to_bytes writes for a well-formed context. It rejects a repeated key, a key below an earlier key, and a key or value that fails the UTF-8 test. Model level only.",
         "status": ""
       },
       "sources": [
@@ -4569,7 +4916,7 @@
         {
           "doc": "docs/mpl-verification-targets.md",
           "locator": "BUG-06 confirmed formally (T13)",
-          "line": 281
+          "line": 313
         }
       ]
     },
@@ -4609,7 +4956,7 @@
         {
           "doc": "docs/mpl-verification-targets.md",
           "locator": "BUG-07(a), prim side (C03, VR-014; not on this branch)",
-          "line": 369
+          "line": 418
         }
       ]
     },
@@ -4645,7 +4992,7 @@
         {
           "doc": "docs/mpl-verification-targets.md",
           "locator": "**BUG-08 (C01).**",
-          "line": 367
+          "line": 416
         }
       ]
     },
@@ -4882,27 +5229,27 @@
   "sources": [
     {
       "path": "docs/mpl-verification-targets.md",
-      "sha256": "afea55026decfaf891063290f09037efe6f4327dcd332c2aaf6b3f8af17aca06"
+      "sha256": "aa39b68967fad3171c964a91f1d51b2966e5625206cc8f90e871c94a78594521"
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
-      "sha256": "b134044167355886e045fabbd2980847d1b28bf86b35c3f3aaef5cc164e42701"
+      "sha256": "6687b736315cd3c9378e6fda6e5b40ee6a1353c48c22e2d1ec291662d4dbe80a"
     },
     {
       "path": "docs/mpl-verification-targets/02-capability-driven.md",
-      "sha256": "fd62b0d951b3498c658db8895d714c82b534e05311862721bb7fb81087a97b8c"
+      "sha256": "3017f4deae557c778279d7ec7e8eb914412897a10dd21da444a6548a8e8e1b61"
     },
     {
       "path": "docs/mpl-threat-model.md",
-      "sha256": "009089b21b9d4101e344d7b5a55c669e9f878b732d11fe75a58ae34be155baec"
+      "sha256": "066119018b2c5a8599575308d506d92b673aec1dd5ec952af1ab5dd1166f77ce"
     },
     {
       "path": "docs/mpl-bug-reports/README.md",
-      "sha256": "6a9cea50a0c456ad2824e4b7dbe9fda05ca44ab99f068ed07ae94924be45e0b5"
+      "sha256": "7c3b894c4fb72980544e86cb1c49e8a82ffb4684e8372ff73dc4f238cceed839"
     },
     {
       "path": "verus-proofs/README.md",
-      "sha256": "97ee72a1da97ee6dc5ee5d4285c4c3816b0f6e682e4c4b611c41ffca69fb0657"
+      "sha256": "fcdf54b9a9a679257dac0d096add4b9cd8499b5bfd450f3b40fa3a22ce5b4ff7"
     },
     {
       "path": "verus-proofs/README-t03-t05.md",
@@ -4961,6 +5308,10 @@
       "sha256": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18"
     },
     {
+      "path": "verus-proofs/t11_mrk_match_for_decrypt.rs",
+      "sha256": "8c7a1e5485fbc1b96a0e2cd2362391701215b55fe32cb3058e7b7929f630a4c4"
+    },
+    {
       "path": "verus-proofs/t12_merge_reproduced_ec.rs",
       "sha256": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e"
     },
@@ -4977,12 +5328,20 @@
       "sha256": "f4ac8ddd77869ef116bfcc2c9c747463416f845aea39b6b2ae434a6c844aaa9f"
     },
     {
+      "path": "verus-proofs/t15_encryption_context_codec.rs",
+      "sha256": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e"
+    },
+    {
       "path": "verus-proofs/t17_discovery_arn_region.rs",
       "sha256": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc"
     },
     {
       "path": "verus-proofs/t18_version_key_ec.rs",
       "sha256": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f"
+    },
+    {
+      "path": "verus-proofs/t19_hierarchical_branch_key_binding.rs",
+      "sha256": "0a1de7d9307f16c7ad7b0d120372f2a7a4eb5de213ee804471cf9ca7acec779d"
     },
     {
       "path": "verus-proofs/t20_raw_aes_provider_info.rs",
@@ -4998,7 +5357,7 @@
     },
     {
       "path": "dashboard/plain-english.json",
-      "sha256": "2f98b83784f19b241dcea7a87fd035cf35212b2f2335757f313b38c3cd704f5d"
+      "sha256": "85543fe31bff4b53efd0a8ee29548a61ca742933c4f9432d2deadb97745768ea"
     }
   ]
 }
