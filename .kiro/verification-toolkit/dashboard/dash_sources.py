@@ -453,15 +453,19 @@ COVERAGE = ("mitigated", "none", "outside_scope")
 
 # Why a threat in the `none` group has no mitigating target: the register's
 # explicit `no_target_category` (never inferred from text). Only `gap` is a
-# real gap and is shown as "No verification target".
+# real gap and is shown as "No verification target". The value is
+# `trusted_dependency`, not `trusted`, so it never collides with the honesty
+# ladder level `trusted` used for target parts.
 NO_TARGET_CATEGORIES = {
     "gap": "No verification target",
     "by_design": "By design",
+    "trusted_dependency": "Trusted to crypto and dependencies",
     "not_provable": "Cannot be proven by Verus",
     "not_applicable": "Not applicable",
 }
-# The six display groups (`coverage_group`), in the order the summary shows them.
-COVERAGE_GROUPS = ("mitigated", "gap", "by_design", "not_provable", "not_applicable", "outside_scope")
+# The seven display groups (`coverage_group`), in the order the summary shows them.
+COVERAGE_GROUPS = ("mitigated", "gap", "by_design", "trusted_dependency", "not_provable",
+                   "not_applicable", "outside_scope")
 
 
 def outside_label(library):
@@ -492,7 +496,7 @@ def declared_scopes(register):
 
 def apply_threat_coverage(threats, register, nodes, library):
     """Set each threat's `coverage`, `coverage_group`, `outside_components` and
-    `level_summary`, and return the three-way counts plus the six `groups`. A
+    `level_summary`, and return the three-way counts plus the seven `groups`. A
     threat is outside when every component tag is an external node and the
     register does not say `scope: in_scope`. A `mitigates` link always wins:
     such a threat counts as mitigated (and keeps its outside_components). A

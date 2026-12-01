@@ -154,6 +154,7 @@ class LevelSummaryTest(unittest.TestCase):
 
     def test_each_category_shows_label_and_reason(self):
         want = {"gap": ("No verification target", "nogap"), "by_design": ("By design", "accepted"),
+                "trusted_dependency": ("Trusted to crypto and dependencies", "accepted"),
                 "not_provable": ("Cannot be proven by Verus", "accepted"),
                 "not_applicable": ("Not applicable", "accepted")}
         ix = dr.Index(self.status)
@@ -179,6 +180,17 @@ class LevelSummaryTest(unittest.TestCase):
         self.assertIn("Limits (shown, not counted)", card)
         self.assertIn("Cannot be proven by Verus", card)
         self.assertEqual(dr.coverage_group(self.status, th), "not_provable")
+
+    def test_trusted_dependency_is_accepted_not_ladder_level(self):
+        th = self.categorised("I4", "trusted_dependency", "constant-time compare in aws-lc-rs")
+        self.assertEqual(dr.coverage_group(self.status, th), "trusted_dependency")
+        html_ = dr.level_summary_html(self.status, th)
+        self.assertIn('<span class="accepted">Trusted to crypto and dependencies</span>', html_)
+        self.assertNotIn("nogap", html_)
+        self.assertNotIn("Trusted (TCB row)", html_)  # the ladder level's label
+        self.assertEqual(dash_oracle.LEVELS["trusted"][0], "7 Trusted (TCB row)")
+        # The ladder level key `trusted` is not a category: shown as a gap.
+        self.assertEqual(dr.coverage_group(self.status, self.categorised("I4", "trusted", "r")), "gap")
 
     def test_missing_category_is_shown_as_gap(self):
         th = self.categorised("X9", None, None)
@@ -210,16 +222,18 @@ class LevelSummaryTest(unittest.TestCase):
         status = base_status(threats=[mit, self.mixed(), self.outside(),
                                       self.categorised("I2", "by_design", "r"),
                                       self.categorised("I3", "by_design", "r"),
-                                      self.categorised("I4", "not_provable", "r"),
+                                      self.categorised("I6", "not_provable", "r"),
+                                      self.categorised("I4", "trusted_dependency", "r"),
                                       self.categorised("E5", "not_applicable", "r")])
         self.assertEqual(dr.coverage_counts(status),
-                         {"mitigated": 1, "gap": 1, "by_design": 2, "not_provable": 1,
-                          "not_applicable": 1, "outside_scope": 1})
+                         {"mitigated": 1, "gap": 1, "by_design": 2, "trusted_dependency": 1,
+                          "not_provable": 1, "not_applicable": 1, "outside_scope": 1})
         html_ = dr.coverage_summary_html(status)
         text = re.sub(r"<[^>]+>", "", html_)
-        self.assertIn("7 threats: 1 mitigated (at least one mitigates link)", text)
+        self.assertIn("8 threats: 1 mitigated (at least one mitigates link)", text)
         self.assertIn("1 No verification target (real gaps", text)
         self.assertIn("2 By design", text)
+        self.assertIn("1 Trusted to crypto and dependencies", text)
         self.assertIn("1 Cannot be proven by Verus", text)
         self.assertIn("1 Not applicable", text)
         self.assertIn("1 Outside the LIB", text)

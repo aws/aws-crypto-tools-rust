@@ -10,9 +10,9 @@ every part, level 2 is labelled "Verus gate + compiler order", only
 `mitigates` links count toward a threat's level summary, a spec mitigation is
 text and never a level, a threat with no `mitigates` link shows "Outside the
 <library>" when every component tag is external, else its register category
-("No verification target" for real gaps, "By design", "Cannot be proven by
-Verus", "Not applicable") with its reason, and a missing source shows
-"source missing".
+("No verification target" for real gaps, "By design", "Trusted to crypto and
+dependencies", "Cannot be proven by Verus", "Not applicable") with its
+reason, and a missing source shows "source missing".
 """
 import hashlib
 import html
@@ -185,16 +185,19 @@ def threat_coverage(status, threat):
 CATEGORY_LABELS = {
     "gap": "No verification target",
     "by_design": "By design",
+    "trusted_dependency": "Trusted to crypto and dependencies",
     "not_provable": "Cannot be proven by Verus",
     "not_applicable": "Not applicable",
 }
 CATEGORY_MEANING = {
     "gap": "real gaps: a proof or a code change could close them",
     "by_design": "the message format or the spec accepts it",
-    "not_provable": "timing, crypto hardness or a trusted component; Verus cannot prove it",
+    "trusted_dependency": "the defense rests on the crypto library or a trusted dependency, not on proved code",
+    "not_provable": "a property Verus does not check, such as a code-review question",
     "not_applicable": "the threat cannot happen in this code",
 }
-GROUPS = ("mitigated", "gap", "by_design", "not_provable", "not_applicable", "outside_scope")
+GROUPS = ("mitigated", "gap", "by_design", "trusted_dependency", "not_provable", "not_applicable",
+          "outside_scope")
 
 
 def coverage_group(status, threat):
@@ -281,7 +284,7 @@ def coverage_tag(status, threat):
 
 
 def coverage_counts(status):
-    """The six groups, counted separately; "No verification target" (`gap`)
+    """The seven groups, counted separately; "No verification target" (`gap`)
     counts real gaps only."""
     counts = {g: 0 for g in GROUPS}
     for th in status.get("threats") or []:
@@ -293,7 +296,7 @@ def coverage_summary_html(status):
     c = coverage_counts(status)
     accepted = " · ".join(
         f'<b>{c[g]}</b> {category_badge(g)} <span class="muted">({esc(CATEGORY_MEANING[g])})</span>'
-        for g in ("by_design", "not_provable", "not_applicable"))
+        for g in ("by_design", "trusted_dependency", "not_provable", "not_applicable"))
     return (f'<div class="covsum" id="threat-coverage"><p>{sum(c.values())} threats: '
             f'<b>{c["mitigated"]}</b> mitigated (at least one mitigates link)</p>'
             f'<p class="gapline"><b>{c["gap"]}</b> {nogap_html()} '

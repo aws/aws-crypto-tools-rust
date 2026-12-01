@@ -277,8 +277,10 @@ trust_boundaries:
 # esdk/prim/shim component) carries no_target_category, a plain-language
 # no_target_reason and its no_target_source. Categories: gap (shown as "No
 # verification target"; a real gap), by_design (the format or spec accepts it),
-# not_provable ("Cannot be proven by Verus": timing, crypto hardness or a trusted
-# component), not_applicable. The generator check no-target-category fails when
+# trusted_dependency ("Trusted to crypto and dependencies": the defense rests on
+# aws-lc-rs or a trusted MPL keyring/CMM; the value is not `trusted`, which is a
+# ladder level), not_provable ("Cannot be proven by Verus": a property Verus does
+# not check, such as a code-review question), not_applicable. The generator check no-target-category fails when
 # one is missing and warns when a mitigated threat carries one.
 threats:
   # ---- Spoofing (§8.1)
@@ -307,9 +309,9 @@ threats:
     severity: "High"
     likelihood: "Medium"
     spec_mitigation: "AES-GCM authentication tags on header and every frame; ECDSA signature in footer (signing suites); key commitment binds the message to a data key."
-    no_target_category: not_provable
-    no_target_reason: "Whether a forged message is caught rests on the AES-GCM tags and the ECDSA signature, which are trusted to aws-lc-rs; Verus cannot prove that the cryptography is hard to break. VR-015 limits it for signed suites only."
-    no_target_source: "docs/threat-model.md §10.1 S2; §14 note under the table (VR-015 limits S2)"
+    no_target_category: trusted_dependency
+    no_target_reason: "Catching a forged message rests on the AES-GCM tags and the ECDSA signature, which are computed and checked by aws-lc-rs and trusted. VR-015 limits it for signed suites only: the footer signature is verified before the final plaintext is released."
+    no_target_source: "docs/threat-model.md §10.1 S2 (implementation mitigation: aws-lc-rs); §14 note under the table (VR-015 limits S2)"
     source: "docs/threat-model.md §8.1; §10.1 S2"
   - id: S3
     stride: S
@@ -322,9 +324,9 @@ threats:
     severity: "High"
     likelihood: "Low"
     spec_mitigation: null
-    no_target_category: not_provable
-    no_target_reason: "The keyring is a trusted MPL component that supplies the data key, and the ESDK cannot check that the key is honest. VR-011 only keeps the ESDK from leaking the key (limits)."
-    no_target_source: "docs/threat-model.md §8.1; §13 RR5; §14 row 8 (VR-011)"
+    no_target_category: trusted_dependency
+    no_target_reason: "The keyring is a trusted MPL component chosen by the caller, and it supplies the data key; the ESDK cannot check that the key is honest. VR-011 only keeps the ESDK from leaking the key (limits)."
+    no_target_source: "docs/threat-model.md §8.1; §13 RR5; §14 row 8 (VR-011; keyrings/CMMs trusted)"
     source: "docs/threat-model.md §8.1; severity and likelihood from Appendix A"
   - id: S4
     stride: S
@@ -568,8 +570,8 @@ threats:
         where: "esdk/src/message/header.rs"
         boundary: TB-aws-lc-rs
     notes: "Appendix A places I4 in the Low-impact column; §10.3 says Severity Medium."
-    no_target_category: not_provable
-    no_target_reason: "Verus does not model timing. Constant-time tag and commit-key comparison is trusted to aws-lc-rs, and microarchitectural side channels are outside the application's control."
+    no_target_category: trusted_dependency
+    no_target_reason: "The defense is the constant-time tag and commit-key comparison in aws-lc-rs, which is trusted; Verus does not model timing. Microarchitectural side channels are outside the application's control."
     no_target_source: "docs/threat-model.md §10.3 I4"
     source: "docs/threat-model.md §8.4; §10.3 I4"
   - id: I5

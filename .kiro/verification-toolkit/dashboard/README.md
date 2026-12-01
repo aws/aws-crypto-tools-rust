@@ -93,12 +93,13 @@ text after the generator adds level classes, its nodes, gates and check), `asset
 `adversary_models[]`, `threat_actors[]`, `attack_trees[]`, `threats[]` (each link carries the
 target's parts and levels copied from the status data, and a `level_summary`) and
 `residual_risks[]`. Each threat also has `coverage` (`mitigated` / `none` / `outside_scope`),
-`coverage_group` (`mitigated` / `gap` / `by_design` / `not_provable` / `not_applicable` /
+`coverage_group` (`mitigated` / `gap` / `by_design` / `trusted_dependency` / `not_provable` /
+`not_applicable` /
 `outside_scope`), the register's `no_target_category`, `no_target_reason` and `no_target_source`,
 `outside_components[]`, and a `level_summary` whose `reason` names the external components when
 it is outside, or holds the `no_target_reason` (with the category label as `text`) when it is
 `none`; the top-level `threat_coverage` holds the three counts (`total`, `mitigated`, `none`,
-`outside_scope`, `outside_label`) and `groups`, the six counts by `coverage_group`. These are
+`outside_scope`, `outside_label`) and `groups`, the seven counts by `coverage_group`. These are
 additions within v2. The authoritative field list is the design doc's schema section.
 
 **HTML.** One file: inline CSS, the status JSON in a `<script type="application/json">` block
@@ -118,15 +119,19 @@ scripts off, the three panels show one after another, with each diagram's Mermai
   panel of the selected node, and the diagrams (architecture always, the per-crate module diagram
   when a crate or one of its modules is selected, both dataflows).
 - Tab 3 Threat model: assets, adversary models, threat actors (legitimate actors collapsed), attack
-  trees, the six threat counts (mitigated; No verification target, real gaps only, on a red
-  line; By design, Cannot be proven by Verus and Not applicable; outside the library), the STRIDE
+  trees, the seven threat counts (mitigated; No verification target, real gaps only, on a red
+  line; By design, Trusted to crypto and dependencies, Cannot be proven by Verus and Not
+  applicable; outside the library), the STRIDE
   register as cards (a threat with no `mitigates` link shows its category and reason, with its
   `limits` and `related` links still listed), and a Targets sub-view listing each target with its
   threats.
 
 **Threat categories.** In the register, every threat with no `mitigates` link that is not outside
-the library needs `no_target_category` (`gap`, `by_design`, `not_provable`, `not_applicable`), a
-plain-language `no_target_reason` and a `no_target_source`. Check `no-target-category` fails the
+the library needs `no_target_category` (`gap`, `by_design`, `trusted_dependency`, `not_provable`,
+`not_applicable`), a plain-language `no_target_reason` and a `no_target_source`.
+`trusted_dependency` ("Trusted to crypto and dependencies") is for a defense that rests on the
+crypto library or a trusted dependency; it is not the ladder level `trusted`, which a category
+value of `trusted` would be confused with, so `trusted` is rejected as a category. Check `no-target-category` fails the
 run when one is missing or unknown, and warns when a mitigated (or outside) threat carries one.
 
 The page rejects itself (exit 2) when, outside the Mermaid script and its licence comment, it
@@ -169,8 +174,8 @@ written and the generator exits 1. A `warn` shows in the warning bar.
 - A threat's level summary is the set of levels over its `mitigates` links only. `limits` and
   `related` links are shown on their own lines and not counted. A threat with no `mitigates`
   link, unless it is outside the library, shows its register category and reason: "No
-  verification target" (real gaps only, red badge), "By design", "Cannot be proven by Verus" or
-  "Not applicable".
+  verification target" (real gaps only, red badge), "By design", "Trusted to crypto and
+  dependencies", "Cannot be proven by Verus" or "Not applicable".
 - A threat is outside the library when it has at least one component tag and every tag is an
   external node (a profile crate with `verus_enabled: false` or a components-source
   `externals` entry), never from a list of threat ids. With no `mitigates` link it shows
@@ -179,7 +184,7 @@ written and the generator exits 1. A `warn` shows in the warning bar.
   keeps it in the categorised groups. The register's `scope` does not override the tags;
   `scope: in_scope` on an all-external threat keeps it in the categorised groups, and a
   disagreement warns (`scope-vs-tags`). An outside threat with a `mitigates` link shows the link
-  and counts as mitigated. The page and the JSON count the six groups separately. A spec
+  and counts as mitigated. The page and the JSON count the seven groups separately. A spec
   mitigation is labelled as text, not a level. Reliance on a dependency shows the boundary's
   `ladder_level`.
 - A link the register and the recommendations YAML disagree on shows a drift marker with both lists.

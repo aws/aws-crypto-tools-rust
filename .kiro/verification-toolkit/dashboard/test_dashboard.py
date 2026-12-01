@@ -282,8 +282,8 @@ class ThreatCoverageTest(unittest.TestCase):
         self.assertEqual(self.run_coverage(threats),
                          {"total": 5, "mitigated": 1, "none": 2, "outside_scope": 2,
                           "outside_label": "Outside the LIB",
-                          "groups": {"mitigated": 1, "gap": 2, "by_design": 0, "not_provable": 0,
-                                     "not_applicable": 0, "outside_scope": 2}})
+                          "groups": {"mitigated": 1, "gap": 2, "by_design": 0, "trusted_dependency": 0,
+                                     "not_provable": 0, "not_applicable": 0, "outside_scope": 2}})
 
     def categorised(self, tid, cat, comps=("lib-a",), links=()):
         th = self.threat(tid, comps, links)
@@ -292,6 +292,7 @@ class ThreatCoverageTest(unittest.TestCase):
 
     def test_each_category_has_its_group_label_and_reason(self):
         want = {"gap": "No verification target", "by_design": "By design",
+                "trusted_dependency": "Trusted to crypto and dependencies",
                 "not_provable": "Cannot be proven by Verus", "not_applicable": "Not applicable"}
         for cat, label in want.items():
             with self.subTest(cat=cat):
@@ -304,12 +305,14 @@ class ThreatCoverageTest(unittest.TestCase):
     def test_gap_count_holds_only_real_gaps(self):
         threats = [self.threat("T1", ["lib-a"], self.MIT), self.categorised("E1", "gap"),
                    self.categorised("I2", "by_design"), self.categorised("I3", "by_design"),
-                   self.categorised("I4", "not_provable"), self.categorised("E5", "not_applicable"),
+                   self.categorised("I6", "not_provable"), self.categorised("E5", "not_applicable"),
+                   self.categorised("S2", "trusted_dependency"),
+                   self.categorised("I4", "trusted_dependency"),
                    self.threat("S1", ["dep-x"])]
         c = self.run_coverage(threats)
-        self.assertEqual(c["groups"], {"mitigated": 1, "gap": 1, "by_design": 2, "not_provable": 1,
-                                       "not_applicable": 1, "outside_scope": 1})
-        self.assertEqual(c["none"], 5)
+        self.assertEqual(c["groups"], {"mitigated": 1, "gap": 1, "by_design": 2, "trusted_dependency": 2,
+                                       "not_provable": 1, "not_applicable": 1, "outside_scope": 1})
+        self.assertEqual(c["none"], 7)
         self.assertEqual(sum(c["groups"].values()), c["total"])
 
     def test_outside_and_mitigated_take_precedence_over_category(self):
@@ -343,8 +346,29 @@ class ThreatCoverageTest(unittest.TestCase):
     def test_check_fails_on_unknown_category(self):
         c = self.check([self.categorised("I2", "by-design")])
         self.assertEqual(c["status"], "fail")
-        self.assertIn("I2: no_target_category 'by-design' is not one of gap, by_design, not_provable, "
-                      "not_applicable", c["detail"][0])
+        self.assertIn("I2: no_target_category 'by-design' is not one of gap, by_design, "
+                      "trusted_dependency, not_provable, not_applicable", c["detail"][0])
+
+    def test_trusted_dependency_counts_and_label(self):
+        th = self.categorised("I4", "trusted_dependency")
+        c = self.run_coverage([th, self.categorised("S3", "trusted_dependency")])
+        self.assertEqual(c["groups"]["trusted_dependency"], 2)
+        self.assertEqual(c["groups"]["gap"], 0)
+        self.assertEqual(th["level_summary"]["text"], "Trusted to crypto and dependencies")
+        self.assertEqual(self.check([self.categorised("I4", "trusted_dependency")])["status"], "ok")
+
+    def test_ladder_level_name_trusted_is_not_a_category(self):
+        # `trusted` is an honesty-ladder level for target parts; the category is
+        # `trusted_dependency`, so `trusted` is rejected and shown as a gap.
+        self.assertIn("trusted", dash_oracle.LEVELS)
+        self.assertNotIn("trusted", ds.NO_TARGET_CATEGORIES)
+        self.assertNotIn("trusted_dependency", dash_oracle.LEVELS)
+        th = self.categorised("I4", "trusted")
+        c = self.run_coverage([th])
+        self.assertEqual((th["coverage_group"], c["groups"]["gap"]), ("gap", 1))
+        chk = self.check([self.categorised("I4", "trusted")])
+        self.assertEqual(chk["status"], "fail")
+        self.assertIn("I4: no_target_category 'trusted' is not one of", chk["detail"][0])
 
     def test_check_warns_on_mitigated_threat_with_category(self):
         c = self.check([self.categorised("T1", "gap", links=self.MIT)])
@@ -585,8 +609,8 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(self.status["threat_coverage"],
                          {"total": 3, "mitigated": 1, "none": 1, "outside_scope": 1,
                           "outside_label": "Outside the LIB",
-                          "groups": {"mitigated": 1, "gap": 0, "by_design": 1, "not_provable": 0,
-                                     "not_applicable": 0, "outside_scope": 1}})
+                          "groups": {"mitigated": 1, "gap": 0, "by_design": 1, "trusted_dependency": 0,
+                                     "not_provable": 0, "not_applicable": 0, "outside_scope": 1}})
         s3 = self.status["threats"][2]
         self.assertEqual((s3["coverage_group"], s3["no_target_reason"]), ("by_design", "the format shows it"))
         self.assertEqual(self.checks["no-target-category"]["status"], "ok")
