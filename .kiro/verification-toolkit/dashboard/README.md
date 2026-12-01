@@ -120,8 +120,8 @@ scripts off, the four panels show one after another, with each diagram's Mermaid
 - Components tab: the tree (crates expand into modules; externals in their own group), the spec
   panel of the selected node, and the diagrams (architecture always, the per-crate module diagram
   when a crate or one of its modules is selected, both dataflows).
-- Threat model tab: assets, adversary models, threat actors (legitimate actors collapsed), the
-  threat coverage summary table (Status, Group, Count, What it means: Covered /
+- Threat model tab: assets, adversary models, threat actors (legitimate actors collapsed), attack
+  trees, the threat coverage summary table (Status, Group, Count, What it means: Covered /
   Mitigated; Open / No verification target, real gaps only, on a red row; Accepted, no
   "mitigates" link / By design, Trusted to crypto and dependencies, Cannot be proven by Verus,
   Not applicable; Out of scope / outside the library; then a Total equal to the number of

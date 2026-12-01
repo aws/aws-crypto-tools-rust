@@ -347,11 +347,8 @@ def target_link(tid, in_tab3=False):
 
 
 def threat_link(tid):
-    """A link to a threat card. Attack trees (AT ids) have no section on the
-    page, so their ids are shown as plain text."""
-    if str(tid).startswith("AT"):
-        return f'<span class="xl" title="attack tree">{esc(tid)}</span>'
-    return f'<a class="xl" href="#th-{esc(tid)}">{esc(tid)}</a>'
+    prefix = "at" if str(tid).startswith("AT") else "th"
+    return f'<a class="xl" href="#{prefix}-{esc(tid)}">{esc(tid)}</a>'
 
 
 def attrs_comps(ids):
@@ -835,6 +832,20 @@ def links_block(status, ix, links, empty=None):
     return rows
 
 
+def render_attack_trees(status, ix):
+    cards = []
+    for n, at in enumerate(status.get("attack_trees") or []):
+        rows = [("STRIDE goal", dash(at.get("stride_goal"))),
+                ("Threats", " ".join(threat_link(t) for t in at.get("threats") or []) or "—"),
+                ("Components", tags(at.get("components")))]
+        rows += links_block(status, ix, at.get("links"))
+        if at.get("note"):
+            rows.append(("Note", esc(at.get("note"))))
+        rows.append(("Source", esc(at.get("source"))))
+        cards.append(f'<div class="card fi" id="at-{esc(at["id"])}" data-ord="{n}" '
+                     f'data-comps="{attrs_comps(at.get("components"))}"><h4>{esc(at["id"])} {esc(at.get("name"))}</h4>'
+                     f'{kv(rows)}</div>')
+    return filter_section("sec-trees", "", "".join(cards), table=False)
 
 
 def render_threat_card(status, ix, th, n):
@@ -924,7 +935,7 @@ def render_target_subview(status, ix):
 def render_threats(status, ix):
     missing = source_missing(status, "threat_register")
     nav = ('<p class="subnav"><a href="#h3-assets">Assets</a> · <a href="#h3-adv">Adversary models</a> · '
-           '<a href="#h3-actors">Threat actors</a> · '
+           '<a href="#h3-actors">Threat actors</a> · <a href="#h3-trees">Attack trees</a> · '
            '<a href="#h3-stride">STRIDE register</a> · <a href="#h3-targets">Targets</a></p>')
     return (
         '<section class="panel" id="p-threats" data-tab="threats"><h2>Threat model</h2>' + missing + nav
@@ -935,6 +946,7 @@ def render_threats(status, ix):
         + '<h3 id="h3-assets">Assets</h3>' + render_assets(status, ix)
         + '<h3 id="h3-adv">Adversary models</h3>' + render_adversaries(status)
         + '<h3 id="h3-actors">Threat actors</h3>' + render_actors(status)
+        + '<h3 id="h3-trees">Attack trees</h3>' + render_attack_trees(status, ix)
         + '<h3 id="h3-stride">STRIDE register</h3>' + coverage_summary_html(status) + render_stride(status, ix)
         + '<h3 id="h3-targets">Targets and the threats they trace to</h3>' + render_target_subview(status, ix)
         + "</section>"
