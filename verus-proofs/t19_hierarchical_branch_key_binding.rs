@@ -149,8 +149,8 @@
 //                                  B accepts ring A's EDK exactly when both resolved and are equal; for
 //                                  two static ids, exactly when the ids are equal.
 //   R10 lemma_static_ring_attempts_its_own_edk
-//                                  a ring with a static id accepts the EDK it emitted, whatever the
-//                                  decrypt-side context.
+//                                  given A_UTF8_ROUNDTRIP for the static id: a ring with a static id
+//                                  accepts the EDK it emitted, whatever the decrypt-side context.
 //   R11 theorem_dynamodb_materials_echo_request
 //                                  given A_DDB_KEY: every `Ok` reconstruction from the item has the
 //                                  requested id and version (an empty version gives `Err`, so no premise
@@ -180,7 +180,8 @@
 //   W5  witness_roundtrip_is_needed         without A_UTF8_ROUNDTRIP R8 fails.
 //   W6  witness_cache_hit_does_not_name_its_id   T13's BUG-06 decrypt tuples: two different branch key ids
 //                                  with the same cache identifier input. A_CACHE_ECHO is not a lemma.
-//   W7  witness_echo_premises_are_needed    a key store that answers with another id breaks R12's conclusion.
+//   W7  witness_echo_premises_are_needed    key store arm only: materials with another id reach the AAD when
+//                                  nothing checks the echo (A_KS_ECHO; W6 is the cache side).
 //   W8  witness_ddb_key_is_needed           an item with another `branch-key-id` reconstructs to that id.
 //
 // WHAT IS NOT PROVED / WHAT THIS DOES NOT SHOW
@@ -370,7 +371,8 @@
 //    `DynamoDbKeyStore`.
 //  A_KS_ECHO (ASSUMED). The materials the key store returns for a request have that request's id and
 //    version. R11, R11a and A_DDB_KEY give it for `DynamoDbKeyStore`. For a `KeyStore` written by a user it
-//    is not guaranteed by the keyring (O1). W7 shows R12 fails without it.
+//    is not guaranteed by the keyring (O1). W7 shows, for the key store arm only, that materials with
+//    another id reach the AAD without it.
 //  A_CACHE_ECHO (ASSUMED). A cache hit for a request returns materials with that request's id and version.
 //    W6 shows that the identifier alone does not give it (BUG-06, T13). T13 gives injectivity of the identifier
 //    on tuples with NUL-free fields (its R4). An echo also needs every writer to store under an identifier
@@ -429,15 +431,17 @@
 //    materials' encryption context (:747, :850-852). Through `DefaultCmm` that is the message's context
 //    merged with the reproduced one (default_cmm.rs :198-201, :237, :242-249). It is not authenticated until a
 //    data key is recovered, and the EDK list is not either. The filter compares the EDKs with the supplier's
-//    own answer (:760). So an attacker who edits the context chooses, through the supplier, which EDKs are
-//    attempted and which branch key id the key store is asked for. R2 and R4 hold for that id. Which ids a
-//    deployment lets the supplier return is the application's job. The same input drives T27.
+//    own answer (:760). So an attacker who edits the context can influence, through the supplier and to the
+//    extent the supplier's answer depends on the context, which EDKs are attempted and which branch key id the
+//    key store is asked for. R2 and R4 hold for that id. Which ids a deployment lets the supplier return is
+//    the application's job. The same input drives T27.
 //  O3 (observation, tests). No test in mpl/tests/test_aws_kms_hierarchical_keyring.rs fails when one of the
 //    three skip conditions is removed. Each one was removed alone in a COPY of mpl/ under /tmp (not in the
 //    repo): the provider id test (:752-754), the UTF-8 test (:756-758, replaced by a lossy conversion, which
-//    the id comparison makes almost equivalent) and the id comparison (:760-762). The file's 58 tests passed
-//    in each case (record: .agents/tasks/mpl-batch5-proofs/t19-test-sensitivity.md). A skipped EDK and an
-//    attempted EDK whose unwrap fails look the same from outside, and `FakeKeyStore` answers the same
+//    changes behavior only for an id that contains U+FFFD, so no test can tell the two apart) and the id
+//    comparison (:760-762). The file's 58 tests passed in each case (record:
+//    .agents/tasks/mpl-batch5-proofs/t19-test-sensitivity.md). A skipped EDK and an attempted EDK whose
+//    unwrap fails look the same from outside, and `FakeKeyStore` answers the same
 //    materials for every request and ignores the id it is given (:1379-1388). R2 and R3 state that an EDK
 //    which fails the filter is not attempted, for the model. No test states it for the shipped code.
 //  O4 (observation, BUG-05(b)). An EDK that passes the filter and has 44 to 59 bytes makes a request (W3,
@@ -466,6 +470,20 @@
 //    shape of T20's `theorem_cross_keyring_rejected` (T24 has no such theorem). T27 (EDK loop bound, not
 //    proved) is not touched. T04 (wrap and unwrap) and T10 (AAD layout) are cited as the places that decide
 //    what the AAD binds.
+// =============================================================================
+// 7. SECTIONS OF THE CODE BELOW
+// =============================================================================
+//  The labels `SECTION 1` to `SECTION 10` in the code are separate from the numbered sections of this
+//  header. Where this header says "section 2", "section 4" or "section 5" it means a header section. The
+//  label `SECTION 2: Specification functions` sits inside the verbatim T01 copy (block B) and is copied.
+//  A second label `SECTION 2` (resolve_branch_key_id) is T19's own.
+//    1 types and constants (T01 block A copy)        6 lemmas about the loop
+//    2 specification functions (T01 block B and      7 the decrypt-side theorems
+//      T13 copies, copied labels)                    8 the encrypt/decrypt binding
+//    2 the branch key id the keyring resolves        9 what reaches unwrap (T01 copy; A_DDB_KEY, A_CACHE_ECHO)
+//    3 the on_decrypt filter and loop               10 witnesses W1 to W8
+//    4 what on_encrypt writes
+//    5 what the key store hands to unwrap
 // =============================================================================
 use vstd::prelude::*;
 
@@ -1939,9 +1957,11 @@ pub proof fn witness_cache_hit_does_not_name_its_id()
     assert(preimage(bug06_dec_a()) =~= preimage(bug06_dec_b()));
 }
 
-/// W7 (A_KS_ECHO and A_CACHE_ECHO are needed for R12). A key store that returns the materials of branch key
-/// "b" for a request for "a" satisfies every other premise, and `unwrap` then receives an AAD id that is not
-/// the resolved id. The keyring does not compare the returned id with the requested one (O1).
+/// W7 (the key store arm of A_KS_ECHO is needed for R12). When a key store answers a request for "a" with
+/// the materials of branch key "b" and nothing checks the echo, the materials that reach the AAD carry the id
+/// "b", not the requested id. The witness uses `hit == None` (the key store arm only), one request and one
+/// answer. It does not show that the loop makes this request, and it does not exercise A_CACHE_ECHO (W6 is
+/// the cache side evidence). The keyring does not compare the returned id with the requested one (O1).
 pub proof fn witness_echo_premises_are_needed()
     ensures
         ({

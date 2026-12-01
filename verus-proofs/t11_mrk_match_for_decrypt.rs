@@ -87,8 +87,9 @@
 //   R3  lemma_spec_mrk_iff_code       the spec's "identified as an MRK ARN" (written from
 //                                      aws-kms-key-arn.md :35-47, :72-83) equals the code's MRK test
 //                                      plus three extra clauses: partition, region, account non-empty.
-//                                      Every claim that mentions a `spec_*` function is stated under
-//                                      A_SPEC_FIVE_COLONS (R3 to R6, R13, R13b, O2, F1, F2, W).
+//                                      Claims that depend on A_SPEC_FIVE_COLONS: R3 to R6, R13, R13b, O2
+//                                      and the witnesses of O2. F1 and F2 name `spec_*` functions but hold
+//                                      under either reading (their witnesses have six pieces).
 //       lemma_piece_key_mrk_iff       the same on one piece: starts with "key/mrk-" <==> has a '/', the
 //                                      text before the first '/' is "key", the text after starts "mrk-"
 //   R3b lemma_alias_arn_is_resource_type_alias   the model's alias test equals "six pieces, arn, kms,
@@ -322,10 +323,11 @@
 //    two such ARNs that differ only in the region). F1 and F2 would not change: their witnesses have six
 //    pieces. The model does not carry that reading and records no finding for it: the text says "5" and
 //    "6 parts", and the `resource` clause that mentions extra characters speaks of `/` (:45), not ':'.
-//    Results that depend on this reading: every claim that names `spec_valid_arn`, `spec_is_mrk_arn`
-//    or `spec_match` (R3 to R6, R13, R13b, O2, F1, F2, W; `lemma_extra_colon_not_mr` and
-//    `witness_colon_in_resource_id` in particular). The code-side claims (R1, R2, R7 to R12, R14 to
-//    R18) do not use it.
+//    Results that depend on this reading: the claims that use `spec_valid_arn` on an ARN with a seventh
+//    piece, and the results built on them (R3 to R6, R13, R13b, O2; `lemma_extra_colon_not_mr` and
+//    `witness_colon_in_resource_id` in particular). F1 and F2 mention `spec_*` functions but hold under
+//    either reading, because their witnesses have six pieces. The code-side claims (R1, R2, R7 to R12,
+//    R14 to R18) do not use it.
 //  A_ALLOC (ASSUMED). Allocation succeeds; `collect`, `to_string` and the splits do not fail.
 //  A_VSTD (ASSUMED). Verus, Z3 and the vstd `Seq` axioms.
 //
@@ -1282,7 +1284,9 @@ pub open spec fn d2_empty_part(a: Str, b: Str) -> bool {
 /// R4. The exact set of inputs on which the code and the spec text disagree, in both directions.
 ///   code true,  spec false  <==>  D2
 ///   code false, spec true   <==>  D1
-/// So the code is never looser than the spec text except on D2, and never stricter except on D1.
+/// So, under A_SPEC_FIVE_COLONS and the other readings of header section 4, the code is never looser than
+/// the spec text except on D2, and never stricter except on D1. Under the other reading of the five colons
+/// there is a third class (a seven-piece ARN pair: code false, spec true).
 proof fn lemma_code_vs_spec_text_exact(a: Str, b: Str)
     ensures
         (mrk_match(a, b) && !spec_match(a, b)) <==> d2_empty_part(a, b),
@@ -1330,9 +1334,9 @@ proof fn lemma_d2_means_an_empty_part(a: Str, b: Str)
     assert(split_colon(a)[4] == split_colon(b)[4]);
 }
 
-/// R5. On the spec's own domain, two valid KMS ARNs (aws-kms-key-arn.md :35-47), the code equals
-/// the spec text except on identical alias ARNs. (D2 needs an empty partition, region or account,
-/// which a valid ARN does not have.)
+/// R5. On the spec's own domain, two valid KMS ARNs (aws-kms-key-arn.md :35-47, read as exactly five ':'
+/// by A_SPEC_FIVE_COLONS), the code equals the spec text except on identical alias ARNs. (D2 needs an
+/// empty partition, region or account, which a valid ARN does not have.)
 proof fn theorem_code_equals_spec_text_on_valid_arns(a: Str, b: Str)
     requires
         spec_valid_arn(a),
@@ -1868,7 +1872,10 @@ proof fn theorem_match_compares_parse_arn_parts(a: Str, b: Str)
     lemma_mr_not_alias(b);
 }
 
-/// A string with seven or more ':'-pieces is not a code-MRK ARN, however it parses.
+/// A string with seven or more ':'-pieces is not a code-MRK ARN, however it parses. The second ensures,
+/// `!spec_valid_arn(s)`, follows from `seg.len() == 6` in `spec_valid_arn`, which is the reading
+/// A_SPEC_FIVE_COLONS (exactly five ':'). Read as "at least five", the spec text would accept such a
+/// string, so "the spec rejects it" is true only under A_SPEC_FIVE_COLONS.
 proof fn lemma_extra_colon_not_mr(s: Str)
     requires
         split_colon(s).len() > 6,
@@ -1887,8 +1894,10 @@ pub open spec fn arn7(p: Str, r: Str, acct: Str, id1: Str, id2: Str) -> Str {
 /// seven-piece string. The code's MRK test (`split(':')`, six pieces) rejects it, so two such ARNs
 /// that differ only in the region do not match, even though `parse_arn` (`splitn(6, ':')`)
 /// accepts both and returns parts that are equal except for the region. The spec's rule
-/// "a string with 5 `:`" (aws-kms-key-arn.md :37) also rejects them, so on this input the match
-/// agrees with the spec text and `parse_arn` is the looser parser.
+/// "a string with 5 `:`" (aws-kms-key-arn.md :37), read as exactly five (A_SPEC_FIVE_COLONS), also rejects
+/// them, so on this input the match agrees with the spec text and `parse_arn` is the looser parser. Under
+/// "at least five, extra ':' in the resource id" the spec accepts them and the match disagrees (the
+/// third class of header O2).
 proof fn witness_colon_in_resource_id(p: Str, r1: Str, r2: Str, acct: Str, id1: Str, id2: Str)
     requires
         colon_free(p),
