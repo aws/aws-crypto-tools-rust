@@ -741,7 +741,14 @@ jobs:
           repository: aws/aws-crypto-tools-commons
           ref: lucmcdon/test-server-infra
           path: commons
-          sparse-checkout: test-server-common/tools
+          # The tool reads the examples catalog and each server-config.json too.
+          sparse-checkout: |
+            test-server-common/tools
+            dashboard/examples
+            esdk/test-server/config
+            mpl/test-server/config
+            dbesdk/test-server/config
+            primitives/test-server/config
           persist-credentials: false
 
       # The coverage checks leave test server code out, so the findings do too.
