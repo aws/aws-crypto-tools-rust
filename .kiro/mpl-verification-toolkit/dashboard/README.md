@@ -20,7 +20,7 @@ This directory is a copy of the ESDK dashboard generator.
 Two other things in this repository are related and stay as they are:
 - `dashboard/` is the earlier MPL prototype. It is not imported, edited or replaced.
   The parsers of `dash_mpl.py` are ported from its `generate_dashboard.py` (the comment in `dash_mpl.py` names it).
-- `docs/mpl-verification-dashboard.html` is the page this generator writes (added by the generation step).
+- `docs/mpl-verification-dashboard.html` is the page this generator writes (6.7 MB, Mermaid inlined) with `docs/mpl-verification-status.json` (0.55 MB).
 
 ## What changed from the ESDK copy
 
@@ -86,7 +86,21 @@ Unit tests (Verus is replaced by a shell script that prints canned output):
 $PY -m unittest discover -s .kiro/mpl-verification-toolkit/dashboard -p 'test_*.py' -v
 ```
 
-The exact regeneration and open commands for the committed page are added by the generation step.
+Regenerate the page and the status JSON (from the repo root; runs Verus on the 28 proof files, about 30 seconds):
+
+```bash
+.kiro/mpl-verification-toolkit/dashboard/.venv/bin/python .kiro/mpl-verification-toolkit/dashboard/gen_dashboard.py
+```
+
+Check the committed outputs against the docs with a separate script that does not import the generator
+(add `--no-verus` to use the docs result lines instead of a fresh Verus run):
+
+```bash
+.kiro/mpl-verification-toolkit/dashboard/.venv/bin/python .kiro/mpl-verification-toolkit/dashboard/verify_mpl_dashboard.py
+```
+
+Open the page by double-clicking `docs/mpl-verification-dashboard.html`. It needs no network.
+The page shows the commit the generator ran at, so regenerate after committing generator or profile changes.
 
 Exit status: 0 ok (warnings allowed); 1 a `fail` check, nothing written; 2 a hard failure, nothing
 written: a proof file that is missing or has no Verus result line, an unexpected or missing failing
