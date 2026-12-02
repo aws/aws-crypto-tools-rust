@@ -17,8 +17,8 @@ use aws_crypto_mpl::key_store::types::{
 use aws_crypto_mpl::key_store::{DynamoDbKeyStore, SharedKeyStore};
 use aws_crypto_mpl::keyring::{
     AwsKmsKeyring, BranchKeyIdSupplier, GetBranchKeyIdInput, GetBranchKeyIdOutput,
-    HierarchicalKeyring, Keyring, OnDecryptInput, OnDecryptOutput, OnEncryptInput, OnEncryptOutput,
-    SharedBranchKeyIdSupplier, SharedKeyring,
+    HierarchicalKeyring, Keyring, MultiKeyring, OnDecryptInput, OnDecryptOutput, OnEncryptInput,
+    OnEncryptOutput, SharedBranchKeyIdSupplier, SharedKeyring,
 };
 use aws_crypto_mpl::types::{
     AlgorithmSuiteId as MplSuiteId, CommitmentPolicy as MplCommitmentPolicy, DecryptionMaterials,
@@ -95,6 +95,29 @@ impl AppState {
             .expect("keyrings mutex")
             .insert(id.clone(), SharedKeyring::new(keyring));
         Ok(CreateStaticKeyringResponse { keyring_id: id })
+    }
+
+    pub fn create_multi_keyring(
+        &self,
+        req: CreateMultiKeyringRequest,
+    ) -> Result<CreateMultiKeyringResponse, ServerError> {
+        let generator = req.generator.map(|id| self.get_keyring(&id)).transpose()?;
+        let child_keyrings = req
+            .child_keyrings
+            .map(|ids| ids.iter().map(|id| self.get_keyring(id)).collect())
+            .transpose()?;
+        let keyring = MultiKeyring::builder()
+            .set_generator(generator)
+            .set_child_keyrings(child_keyrings)
+            .build()
+            .map_err(ServerError::from_mpl)?;
+
+        let id = uuid::Uuid::new_v4().to_string();
+        self.keyrings
+            .lock()
+            .expect("keyrings mutex")
+            .insert(id.clone(), SharedKeyring::new(keyring));
+        Ok(CreateMultiKeyringResponse { keyring_id: id })
     }
 
     pub async fn create_aws_kms_keyring(
