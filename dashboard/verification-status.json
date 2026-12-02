@@ -1,11 +1,11 @@
 {
   "generated": {
-    "commit": "dbd009439f67ddd0948ac7c129046fba3ed73848",
-    "commit_short": "dbd0094",
+    "commit": "0fd529c8851e5e0893113cac213b123a8b9a0a0e",
+    "commit_short": "0fd529c",
     "branch": "MPL-Verus",
     "sources_clean": true,
     "dirty_paths": [],
-    "timestamp_utc": "2026-12-02T19:23:33Z",
+    "timestamp_utc": "2026-12-02T19:38:39Z",
     "generator": "dashboard/generate_dashboard.py",
     "schema_version": 1,
     "commit_meaning": "the commit whose docs/ and verus-proofs/ were read; the dashboard files are committed after it"
@@ -16,8 +16,8 @@
   "verus": {
     "version": "0.2026.07.12.0b42f4c",
     "platform": "release, macos_aarch64, 1.96.0-aarch64-apple-darwin",
-    "runs_recorded_at": "2026-12-02T19:23:03Z",
-    "runs_recorded_on_commit": "dbd0094",
+    "runs_recorded_at": "2026-12-02T19:38:08Z",
+    "runs_recorded_on_commit": "0fd529c",
     "command": "~/verus/verus verus-proofs/<file>.rs, run from the repo root"
   },
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
@@ -250,12 +250,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T01: no gap found at model level.**",
-            "line": 388
+            "line": 391
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -306,12 +306,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**G1 confirmed formally (T02).**",
-            "line": 384
+            "line": 387
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -362,12 +362,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "- **BUG-08 (C01).**",
-            "line": 511
+            "line": 514
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -421,7 +421,7 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -469,7 +469,7 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -523,12 +523,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**O1, DEV-ALIAS (T03).**",
-            "line": 385
+            "line": 388
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -586,12 +586,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**C07: no gap found that fails a proof at model level",
-            "line": 424
+            "line": 427
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -644,12 +644,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T04, what is not proved (TM-MPL-012).**",
-            "line": 395
+            "line": 398
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -703,12 +703,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**BUG-06 confirmed formally (T13).**",
-            "line": 391
+            "line": 394
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -762,12 +762,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**F1 (T05).**",
-            "line": 387
+            "line": 390
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -822,12 +822,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**BUG-01 confirmed formally (T06).**",
-            "line": 399
+            "line": 402
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -885,12 +885,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T07: no gap found at model level.**",
-            "line": 461
+            "line": 464
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -949,12 +949,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T14, F1: a creation time in the future counts as fresh",
-            "line": 466
+            "line": 469
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1016,22 +1016,22 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T27, F1: no constant bound on key-store calls",
-            "line": 500
+            "line": 503
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T27, what the ESDK side does to the unbounded claim",
-            "line": 502
+            "line": 505
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "### T27 against Mahnush_Verus",
-            "line": 333
+            "line": 336
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1077,7 +1077,7 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1136,12 +1136,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T10, F1: the branch-key AAD has no length or separator",
-            "line": 431
+            "line": 434
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1198,17 +1198,17 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T11, F1: identical alias ARNs",
-            "line": 488
+            "line": 491
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T11, F2: an empty partition",
-            "line": 489
+            "line": 492
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1264,12 +1264,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T12: no gap found at model level.**",
-            "line": 438
+            "line": 441
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1324,12 +1324,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**C04: no gap found at model level.**",
-            "line": 419
+            "line": 422
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1387,17 +1387,17 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T09, F1: the Forbid default suite differs from the spec text",
-            "line": 471
+            "line": 474
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T09, the `SharedCmm::send()` and C07 boundary.**",
-            "line": 473
+            "line": 476
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1449,12 +1449,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**C05: no gap found at model level",
-            "line": 405
+            "line": 408
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1499,7 +1499,7 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1544,7 +1544,7 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1604,7 +1604,7 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T15: no gap found at model level",
-            "line": 482
+            "line": 485
           },
           {
             "doc": "docs/mpl-bug-reports/BUG-03-encryption-context-deserialize-accepts-unsorted.md",
@@ -1614,7 +1614,7 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1672,12 +1672,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T17, F1: MrDiscovery rewrites the region of every accepted ARN",
-            "line": 454
+            "line": 457
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1733,12 +1733,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T18: no gap found at model level.**",
-            "line": 449
+            "line": 452
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1797,12 +1797,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T19: no gap found at model level",
-            "line": 477
+            "line": 480
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1858,12 +1858,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T20: no gap found at model level.**",
-            "line": 444
+            "line": 447
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1921,22 +1921,22 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T22: no gap found at model level",
-            "line": 494
+            "line": 497
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T22, what `NoMatchingDataKey` exposes",
-            "line": 496
+            "line": 499
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "### T22 against Mahnush_Verus",
-            "line": 316
+            "line": 319
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -1991,22 +1991,22 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T25: no gap found at model level",
-            "line": 506
+            "line": 509
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T25, observations (not gaps)",
-            "line": 508
+            "line": 511
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "### T25 against Mahnush_Verus",
-            "line": 346
+            "line": 349
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -2049,7 +2049,7 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -2103,12 +2103,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T24: no gap found at model level.**",
-            "line": 409
+            "line": 412
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -2161,12 +2161,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**C08: no gap found at model level.**",
-            "line": 413
+            "line": 416
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 559
+            "line": 562
           }
         ]
       },
@@ -2180,7 +2180,7 @@
       "state": "current",
       "file_sha256_now": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
       "file_sha256_at_run": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
-      "run_at": "2026-12-02T19:23:08Z",
+      "run_at": "2026-12-02T19:38:13Z",
       "verified": 52,
       "errors": 0,
       "exit_code": 0,
@@ -2257,7 +2257,7 @@
       "state": "current",
       "file_sha256_now": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
       "file_sha256_at_run": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
-      "run_at": "2026-12-02T19:23:09Z",
+      "run_at": "2026-12-02T19:38:14Z",
       "verified": 21,
       "errors": 1,
       "exit_code": 1,
@@ -2291,7 +2291,7 @@
       "state": "current",
       "file_sha256_now": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
       "file_sha256_at_run": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
-      "run_at": "2026-12-02T19:23:04Z",
+      "run_at": "2026-12-02T19:38:09Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -2338,7 +2338,7 @@
       "state": "current",
       "file_sha256_now": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
       "file_sha256_at_run": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
-      "run_at": "2026-12-02T19:23:04Z",
+      "run_at": "2026-12-02T19:38:10Z",
       "verified": 21,
       "errors": 0,
       "exit_code": 0,
@@ -2380,7 +2380,7 @@
       "state": "current",
       "file_sha256_now": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
       "file_sha256_at_run": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
-      "run_at": "2026-12-02T19:23:09Z",
+      "run_at": "2026-12-02T19:38:15Z",
       "verified": 39,
       "errors": 0,
       "exit_code": 0,
@@ -2427,7 +2427,7 @@
       "state": "current",
       "file_sha256_now": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
       "file_sha256_at_run": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
-      "run_at": "2026-12-02T19:23:06Z",
+      "run_at": "2026-12-02T19:38:11Z",
       "verified": 65,
       "errors": 0,
       "exit_code": 0,
@@ -2534,7 +2534,7 @@
       "state": "current",
       "file_sha256_now": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
       "file_sha256_at_run": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
-      "run_at": "2026-12-02T19:23:11Z",
+      "run_at": "2026-12-02T19:38:16Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -2621,7 +2621,7 @@
       "state": "current",
       "file_sha256_now": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
       "file_sha256_at_run": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
-      "run_at": "2026-12-02T19:23:18Z",
+      "run_at": "2026-12-02T19:38:24Z",
       "verified": 42,
       "errors": 1,
       "exit_code": 1,
@@ -2685,7 +2685,7 @@
       "state": "current",
       "file_sha256_now": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
       "file_sha256_at_run": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
-      "run_at": "2026-12-02T19:23:11Z",
+      "run_at": "2026-12-02T19:38:17Z",
       "verified": 33,
       "errors": 0,
       "exit_code": 0,
@@ -2732,7 +2732,7 @@
       "state": "current",
       "file_sha256_now": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
       "file_sha256_at_run": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
-      "run_at": "2026-12-02T19:23:12Z",
+      "run_at": "2026-12-02T19:38:17Z",
       "verified": 28,
       "errors": 4,
       "exit_code": 1,
@@ -2846,7 +2846,7 @@
       "state": "current",
       "file_sha256_now": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
       "file_sha256_at_run": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
-      "run_at": "2026-12-02T19:23:13Z",
+      "run_at": "2026-12-02T19:38:18Z",
       "verified": 53,
       "errors": 0,
       "exit_code": 0,
@@ -2953,7 +2953,7 @@
       "state": "current",
       "file_sha256_now": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
       "file_sha256_at_run": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
-      "run_at": "2026-12-02T19:23:19Z",
+      "run_at": "2026-12-02T19:38:24Z",
       "verified": 48,
       "errors": 1,
       "exit_code": 1,
@@ -3067,7 +3067,7 @@
       "state": "current",
       "file_sha256_now": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
       "file_sha256_at_run": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
-      "run_at": "2026-12-02T19:23:33Z",
+      "run_at": "2026-12-02T19:38:39Z",
       "verified": 51,
       "errors": 1,
       "exit_code": 1,
@@ -3241,7 +3241,7 @@
       "state": "current",
       "file_sha256_now": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
       "file_sha256_at_run": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
-      "run_at": "2026-12-02T19:23:15Z",
+      "run_at": "2026-12-02T19:38:20Z",
       "verified": 55,
       "errors": 1,
       "exit_code": 1,
@@ -3320,7 +3320,7 @@
       "state": "current",
       "file_sha256_now": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
       "file_sha256_at_run": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
-      "run_at": "2026-12-02T19:23:16Z",
+      "run_at": "2026-12-02T19:38:21Z",
       "verified": 56,
       "errors": 2,
       "exit_code": 1,
@@ -3414,7 +3414,7 @@
       "state": "current",
       "file_sha256_now": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
       "file_sha256_at_run": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
-      "run_at": "2026-12-02T19:23:17Z",
+      "run_at": "2026-12-02T19:38:22Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -3481,7 +3481,7 @@
       "state": "current",
       "file_sha256_now": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
       "file_sha256_at_run": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
-      "run_at": "2026-12-02T19:23:05Z",
+      "run_at": "2026-12-02T19:38:10Z",
       "verified": 24,
       "errors": 0,
       "exit_code": 0,
@@ -3613,7 +3613,7 @@
       "state": "current",
       "file_sha256_now": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
       "file_sha256_at_run": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
-      "run_at": "2026-12-02T19:23:13Z",
+      "run_at": "2026-12-02T19:38:19Z",
       "verified": 29,
       "errors": 1,
       "exit_code": 1,
@@ -3712,7 +3712,7 @@
       "state": "current",
       "file_sha256_now": "c3c1b9927d3eda9a6a888b1d5c03408661d39ee7cee27f7e5e07c2d16ebb3dbc",
       "file_sha256_at_run": "c3c1b9927d3eda9a6a888b1d5c03408661d39ee7cee27f7e5e07c2d16ebb3dbc",
-      "run_at": "2026-12-02T19:23:05Z",
+      "run_at": "2026-12-02T19:38:11Z",
       "verified": 22,
       "errors": 0,
       "exit_code": 0,
@@ -3814,7 +3814,7 @@
       "state": "current",
       "file_sha256_now": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
       "file_sha256_at_run": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
-      "run_at": "2026-12-02T19:23:22Z",
+      "run_at": "2026-12-02T19:38:27Z",
       "verified": 84,
       "errors": 0,
       "exit_code": 0,
@@ -3901,7 +3901,7 @@
       "state": "current",
       "file_sha256_now": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
       "file_sha256_at_run": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
-      "run_at": "2026-12-02T19:23:25Z",
+      "run_at": "2026-12-02T19:38:30Z",
       "verified": 47,
       "errors": 1,
       "exit_code": 1,
@@ -3975,7 +3975,7 @@
       "state": "current",
       "file_sha256_now": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
       "file_sha256_at_run": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
-      "run_at": "2026-12-02T19:23:26Z",
+      "run_at": "2026-12-02T19:38:31Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -4052,7 +4052,7 @@
       "state": "current",
       "file_sha256_now": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
       "file_sha256_at_run": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
-      "run_at": "2026-12-02T19:23:27Z",
+      "run_at": "2026-12-02T19:38:32Z",
       "verified": 34,
       "errors": 0,
       "exit_code": 0,
@@ -4159,7 +4159,7 @@
       "state": "current",
       "file_sha256_now": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
       "file_sha256_at_run": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
-      "run_at": "2026-12-02T19:23:28Z",
+      "run_at": "2026-12-02T19:38:33Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -4231,7 +4231,7 @@
       "state": "current",
       "file_sha256_now": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
       "file_sha256_at_run": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
-      "run_at": "2026-12-02T19:23:30Z",
+      "run_at": "2026-12-02T19:38:36Z",
       "verified": 47,
       "errors": 0,
       "exit_code": 0,
@@ -4388,7 +4388,7 @@
       "state": "current",
       "file_sha256_now": "e0ac93848d4762b3929dc6125e4fa819dd7626d1898d11fb9b85613ce9f25b65",
       "file_sha256_at_run": "e0ac93848d4762b3929dc6125e4fa819dd7626d1898d11fb9b85613ce9f25b65",
-      "run_at": "2026-12-02T19:23:32Z",
+      "run_at": "2026-12-02T19:38:38Z",
       "verified": 31,
       "errors": 0,
       "exit_code": 0,
@@ -4495,7 +4495,7 @@
       "state": "current",
       "file_sha256_now": "797b84005ca5723cc182bfbeea31867bfec42c25d3ecbf1f7e938b6129894b0a",
       "file_sha256_at_run": "797b84005ca5723cc182bfbeea31867bfec42c25d3ecbf1f7e938b6129894b0a",
-      "run_at": "2026-12-02T19:23:31Z",
+      "run_at": "2026-12-02T19:38:36Z",
       "verified": 19,
       "errors": 0,
       "exit_code": 0,
@@ -4577,7 +4577,7 @@
       "state": "current",
       "file_sha256_now": "dcb462295d8e4e802073cc73ac1ad538dfc1f640159b23e8318b75540066b80f",
       "file_sha256_at_run": "dcb462295d8e4e802073cc73ac1ad538dfc1f640159b23e8318b75540066b80f",
-      "run_at": "2026-12-02T19:23:06Z",
+      "run_at": "2026-12-02T19:38:12Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -5271,7 +5271,7 @@
         {
           "doc": "docs/mpl-verification-targets.md",
           "locator": "BUG-01 confirmed formally (T06)",
-          "line": 399
+          "line": 402
         }
       ]
     },
@@ -5443,7 +5443,7 @@
         {
           "doc": "docs/mpl-verification-targets.md",
           "locator": "BUG-06 confirmed formally (T13)",
-          "line": 391
+          "line": 394
         }
       ]
     },
@@ -5483,7 +5483,7 @@
         {
           "doc": "docs/mpl-verification-targets.md",
           "locator": "BUG-07(a), prim side (C03, VR-014; not on this branch)",
-          "line": 513
+          "line": 516
         }
       ]
     },
@@ -5519,7 +5519,7 @@
         {
           "doc": "docs/mpl-verification-targets.md",
           "locator": "**BUG-08 (C01).**",
-          "line": 511
+          "line": 514
         }
       ]
     },
@@ -5756,7 +5756,7 @@
   "sources": [
     {
       "path": "docs/mpl-verification-targets.md",
-      "sha256": "71bbf07bd5eb5245725e3ca56962b689ffb29facf9eb89fed0a9cd5824c96399"
+      "sha256": "27ef515c4e87223fe980517a04133cdfb66f927c95595a431390b54ff9bf338d"
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
