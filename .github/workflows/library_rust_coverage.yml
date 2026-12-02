@@ -90,6 +90,19 @@ jobs:
           done < <(sed -n 's|^SF:||p' '${{ inputs.project }}/lcov.info' | sort -u)
           exit "$missing"
 
+      - name: Check out the commons coverage tools
+        uses: actions/checkout@v6
+        with:
+          repository: aws/aws-crypto-tools-commons
+          ref: lucmcdon/test-server-infra
+          path: commons
+          sparse-checkout: test-server-common/tools
+
+      # Inside an `#[async_trait]` method body rustc records only branch counts.
+      # This gives each line there with a branch a line count from its branch counts.
+      - name: Count the lines that have only branch counts
+        run: python3 commons/test-server-common/tools/coverage_report.py --fill-branch-lines '${{ inputs.project }}/lcov.info'
+
       # The test server dashboard merges this report, line by line,
       # with the coverage that the cross-language test server gives the same commit.
       - name: Write the line and branch coverage report
@@ -128,14 +141,6 @@ jobs:
 
       - name: Enforce 100% patch coverage
         run: diff-cover $COVERAGE_REPORTS --exclude '*/test-server/*' '*/test-server-control/*' --compare-branch 'origin/${{ github.base_ref }}' --fail-under 100
-
-      - name: Check out the commons branch coverage tool
-        uses: actions/checkout@v6
-        with:
-          repository: aws/aws-crypto-tools-commons
-          ref: lucmcdon/test-server-infra
-          path: commons
-          sparse-checkout: test-server-common/tools
 
       # diff-cover does not check branches.
       - name: Enforce 100% branch coverage of changed lines
