@@ -48,7 +48,11 @@ class RenderError(Exception):
 
 
 def esc(value):
-    return html.escape("" if value is None else str(value))
+    # Quoted doc text can hold an em or en dash. The page text uses plain
+    # characters (the status JSON keeps the quoted text as it is).
+    text = "" if value is None else str(value)
+    text = text.replace("\u2014", " - ").replace("\u2013", "-")
+    return html.escape(text)
 
 
 def dash(value):
