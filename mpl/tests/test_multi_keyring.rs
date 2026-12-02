@@ -3,6 +3,9 @@
 
 //! Multi-keyring tests, ported from the Dafny `TestMultiKeyring.dfy`.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use aws_crypto_mpl::keyring::{
     Keyring, MultiKeyring, OnDecryptInput, OnDecryptOutput, OnEncryptInput, OnEncryptOutput,
     RawAesKeyring, SharedKeyring,
@@ -192,10 +195,26 @@ async fn decrypt_collects_every_keyrings_failure() {
     assert_eq!(err.collected().len(), 2, "{err:?}");
 }
 
+/// A keyring that counts its `on_decrypt` calls and fails each one.
+struct CountingKeyring(Arc<AtomicUsize>);
+
+#[async_trait]
+impl Keyring for CountingKeyring {
+    async fn on_encrypt(&self, _input: OnEncryptInput) -> Result<OnEncryptOutput, Error> {
+        Err(Error::cryptographic("the wrapping key is unusable"))
+    }
+
+    async fn on_decrypt(&self, _input: OnDecryptInput) -> Result<OnDecryptOutput, Error> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        Err(Error::cryptographic("the wrapping key is unusable"))
+    }
+}
+
 #[tokio::test]
-async fn decrypt_with_a_data_key_already_present_fails() {
+async fn decrypt_with_a_data_key_already_present_fails_before_any_keyring() {
+    let calls = Arc::new(AtomicUsize::new(0));
     let k = MultiKeyring::builder()
-        .generator(aes("gen", 1))
+        .generator(SharedKeyring::new(CountingKeyring(calls.clone())))
         .build()
         .unwrap();
     let err = k
@@ -206,6 +225,7 @@ async fn decrypt_with_a_data_key_already_present_fails() {
         .await
         .unwrap_err();
     assert!(err.is_invalid_materials(), "{err:?}");
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
 }
 
 #[test]

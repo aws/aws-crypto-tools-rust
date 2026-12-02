@@ -170,6 +170,7 @@ impl Keyring for crate::shared::Builtin<MultiKeyring> {
 
     async fn on_encrypt(&self, input: OnEncryptInput) -> Result<OnEncryptOutput, Error> {
         let mut materials = input.into_materials();
+        // `send` fails if a keyring returns materials without a plaintext data key.
         match &self.inner.generator {
             None if materials.plaintext_data_key().is_none() => {
                 return Err(Error::new(
@@ -191,12 +192,6 @@ impl Keyring for crate::shared::Builtin<MultiKeyring> {
                     .send()
                     .await?
                     .into_materials();
-                if materials.plaintext_data_key().is_none() {
-                    return Err(Error::new(
-                        Kind::InvalidMaterials,
-                        "Could not retrieve materials required for encryption",
-                    ));
-                }
             }
         }
         for child in &self.inner.child_keyrings {
@@ -206,12 +201,6 @@ impl Keyring for crate::shared::Builtin<MultiKeyring> {
                 .send()
                 .await?
                 .into_materials();
-            if materials.plaintext_data_key().is_none() {
-                return Err(Error::new(
-                    Kind::InvalidMaterials,
-                    "Could not retrieve materials required for encryption",
-                ));
-            }
         }
         OnEncryptOutput::builder().materials(materials).build()
     }
@@ -231,20 +220,15 @@ impl Keyring for crate::shared::Builtin<MultiKeyring> {
             .iter()
             .chain(&self.inner.child_keyrings)
         {
-            let attempt = keyring
+            // `send` fails if a keyring returns materials without a plaintext data key.
+            match keyring
                 .on_decrypt()
                 .materials(materials.clone())
                 .set_encrypted_data_keys(Some(encrypted_data_keys.clone()))
                 .send()
-                .await;
-            match attempt {
-                Ok(output) if output.materials().plaintext_data_key().is_some() => {
-                    return Ok(output);
-                }
-                Ok(_) => errors.push(Error::new(
-                    Kind::InvalidMaterials,
-                    "Keyring performed invalid material transition",
-                )),
+                .await
+            {
+                Ok(output) => return Ok(output),
                 Err(e) => errors.push(e),
             }
         }
