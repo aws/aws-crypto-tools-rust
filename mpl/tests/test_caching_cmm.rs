@@ -25,7 +25,7 @@ use aws_crypto_mpl::types::{
     AesWrappingAlg, AlgorithmSuiteId, CommitmentPolicy, EncryptedDataKey, EncryptionContext,
     EncryptionMaterials, EsdkAlgorithmSuiteId, EsdkCommitmentPolicy,
 };
-use aws_lc_rs::digest::{SHA512, digest};
+use aws_lc_rs::digest::{SHA384, digest};
 
 const POLICY: CommitmentPolicy =
     CommitmentPolicy::Esdk(EsdkCommitmentPolicy::RequireEncryptRequireDecrypt);
@@ -56,6 +56,8 @@ fn local_cache() -> LocalCmc {
 #[derive(Clone)]
 struct CountingCmm {
     inner: SharedCmm,
+    /// Asks the default CMM for this suite instead of the requested one.
+    suite: Option<AlgorithmSuiteId>,
     encrypt_calls: Arc<AtomicUsize>,
     decrypt_calls: Arc<AtomicUsize>,
 }
@@ -64,6 +66,7 @@ impl CountingCmm {
     fn new() -> Self {
         Self {
             inner: SharedCmm::new(DefaultCmm::new(keyring())),
+            suite: None,
             encrypt_calls: Arc::default(),
             decrypt_calls: Arc::default(),
         }
@@ -81,7 +84,7 @@ impl Cmm for CountingCmm {
             .get_encryption_materials()
             .set_encryption_context(Some(input.encryption_context().clone()))
             .commitment_policy(input.commitment_policy())
-            .set_algorithm_suite_id(input.algorithm_suite_id())
+            .set_algorithm_suite_id(self.suite.or(input.algorithm_suite_id()))
             .set_required_encryption_context_keys(Some(
                 input.required_encryption_context_keys().clone(),
             ))
@@ -172,7 +175,7 @@ fn build_rejects_invalid_configuration() {
         ("no cmm or keyring", ok().set_keyring(None)),
         (
             "cmm and keyring",
-            ok().underlying_cmm(DefaultCmm::new(keyring())),
+            ok().set_underlying_cmm(Some(SharedCmm::new(DefaultCmm::new(keyring())))),
         ),
         ("zero messages", ok().limit_messages(0)),
         (
@@ -227,7 +230,7 @@ async fn encryption_materials_are_reused_until_the_message_limit() {
 }
 
 #[tokio::test]
-async fn encryption_materials_are_replaced_past_the_byte_limit() {
+async fn encryption_materials_are_reused_up_to_the_byte_limit() {
     let counter = CountingCmm::new();
     let cmm = CachingCmm::builder()
         .underlying_cmm(counter.clone())
@@ -236,28 +239,77 @@ async fn encryption_materials_are_replaced_past_the_byte_limit() {
         .limit_bytes(10)
         .build()
         .unwrap();
-    let first = encrypt(&cmm, EncryptionContext::new(), None, Some(6)).await;
-    let second = encrypt(&cmm, EncryptionContext::new(), None, Some(6)).await;
-    assert_ne!(data_key(&first), data_key(&second));
-    assert_eq!(counter.encrypt_calls.load(Ordering::SeqCst), 2);
+    let first = encrypt(&cmm, EncryptionContext::new(), None, Some(5)).await;
+    let second = encrypt(&cmm, EncryptionContext::new(), None, Some(5)).await;
+    assert_eq!(data_key(&first), data_key(&second));
 
-    // One message longer than the limit never uses or fills the cache.
-    encrypt(&cmm, EncryptionContext::new(), None, Some(11)).await;
+    // A third message would exceed limit_bytes = 10.
+    let third = encrypt(&cmm, EncryptionContext::new(), None, Some(1)).await;
+    assert_ne!(data_key(&first), data_key(&third));
+    assert_eq!(counter.encrypt_calls.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn a_message_as_long_as_the_byte_limit_is_cached() {
+    let counter = CountingCmm::new();
+    let cmm = CachingCmm::builder()
+        .underlying_cmm(counter.clone())
+        .cache(local_cache())
+        .cache_limit_ttl(TTL)
+        .limit_bytes(10)
+        .build()
+        .unwrap();
+    let first = encrypt(&cmm, EncryptionContext::new(), None, Some(10)).await;
+    let second = encrypt(&cmm, EncryptionContext::new(), None, Some(0)).await;
+    assert_eq!(data_key(&first), data_key(&second));
+    assert_eq!(counter.encrypt_calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn requests_that_bypass_the_cache_do_not_read_it() {
+    let gets = Arc::new(Mutex::new(Vec::new()));
+    let recorder = RecordingCmc {
+        inner: SharedCmc::new(local_cache()),
+        gets: gets.clone(),
+    };
+    let counter = CountingCmm::new();
+    let cmm = CachingCmm::builder()
+        .underlying_cmm(counter.clone())
+        .cache(recorder)
+        .cache_limit_ttl(TTL)
+        .limit_bytes(10)
+        .build()
+        .unwrap();
+    // Unknown length.
+    encrypt(&cmm, EncryptionContext::new(), Some(SUITE), None).await;
+    // No key derivation.
+    encrypt(&cmm, EncryptionContext::new(), Some(NO_KDF_SUITE), Some(1)).await;
+    // Longer than limit_bytes.
+    encrypt(&cmm, EncryptionContext::new(), Some(SUITE), Some(11)).await;
+    assert!(gets.lock().unwrap().is_empty());
     assert_eq!(counter.encrypt_calls.load(Ordering::SeqCst), 3);
 }
 
 #[tokio::test]
-async fn unknown_length_and_no_kdf_suites_bypass_the_cache() {
-    let counter = CountingCmm::new();
+async fn no_kdf_materials_from_the_underlying_cmm_are_not_cached() {
+    let counter = CountingCmm {
+        suite: Some(NO_KDF_SUITE),
+        ..CountingCmm::new()
+    };
     let cmm = caching(&counter, local_cache());
-    let a = encrypt(&cmm, EncryptionContext::new(), Some(SUITE), None).await;
-    let b = encrypt(&cmm, EncryptionContext::new(), Some(SUITE), None).await;
-    assert_ne!(data_key(&a), data_key(&b));
-
-    let c = encrypt(&cmm, EncryptionContext::new(), Some(NO_KDF_SUITE), Some(1)).await;
-    let d = encrypt(&cmm, EncryptionContext::new(), Some(NO_KDF_SUITE), Some(1)).await;
-    assert_ne!(data_key(&c), data_key(&d));
-    assert_eq!(counter.encrypt_calls.load(Ordering::SeqCst), 4);
+    for _ in 0..2 {
+        let materials = cmm
+            .get_encryption_materials()
+            .set_encryption_context(Some(EncryptionContext::new()))
+            .commitment_policy(FORBID_POLICY)
+            .max_plaintext_length(1u64)
+            .send()
+            .await
+            .unwrap()
+            .into_encryption_materials();
+        assert_eq!(materials.algorithm_suite_id(), NO_KDF_SUITE);
+    }
+    assert_eq!(counter.encrypt_calls.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test]
@@ -416,8 +468,8 @@ impl Cmc for RecordingCmc {
     }
 }
 
-fn sha512(parts: &[&[u8]]) -> Vec<u8> {
-    digest(&SHA512, &parts.concat()).as_ref().to_vec()
+fn sha384(parts: &[&[u8]]) -> Vec<u8> {
+    digest(&SHA384, &parts.concat()).as_ref().to_vec()
 }
 
 fn serialized_edk(edk: &EncryptedDataKey) -> Vec<u8> {
@@ -454,8 +506,7 @@ async fn cache_identifiers_follow_the_appendix_a_formulas() {
         .build()
         .unwrap();
     let context = ec(&[("a", "b")]);
-    let ec_hash = sha512(&[&context.to_bytes().unwrap()]);
-    let partition_hash = sha512(&[b"partition"]);
+    let ec_bytes = context.to_bytes().unwrap();
 
     encrypt(&cmm, context.clone(), None, Some(1)).await;
     let enc = encrypt(&cmm, context.clone(), Some(SUITE), Some(1)).await;
@@ -468,22 +519,29 @@ async fn cache_identifiers_follow_the_appendix_a_formulas() {
         .await
         .unwrap();
 
-    let mut edk_hashes: Vec<Vec<u8>> = enc
+    let mut edks: Vec<Vec<u8>> = enc
         .encrypted_data_keys()
         .iter()
-        .map(|edk| sha512(&[&serialized_edk(edk)]))
+        .map(serialized_edk)
         .collect();
-    edk_hashes.sort();
+    edks.sort();
     let suite_id = SUITE.id_bytes();
+    // Resource ID 0x01, then scope ID 0x01 (encrypt) or 0x02 (decrypt).
     let expected = vec![
-        sha512(&[&partition_hash, &[0x00], &ec_hash]),
-        sha512(&[&partition_hash, &[0x01], &suite_id, &ec_hash]),
-        sha512(&[
-            &partition_hash,
+        sha384(&[b"\x01\x00\x01\x00partition\x00\x00\x00", &ec_bytes]),
+        sha384(&[
+            b"\x01\x00\x01\x00partition\x00\x01\x00",
             &suite_id,
-            &edk_hashes.concat(),
-            &[0u8; 64],
-            &ec_hash,
+            b"\x00",
+            &ec_bytes,
+        ]),
+        sha384(&[
+            b"\x01\x00\x02\x00partition\x00",
+            &suite_id,
+            b"\x00",
+            &edks.concat(),
+            b"\x00",
+            &ec_bytes,
         ]),
     ];
     assert_eq!(*gets.lock().unwrap(), expected);
@@ -509,4 +567,149 @@ async fn materials_for_other_required_keys_are_not_reused() {
     assert_ne!(data_key(&required), data_key(&plain));
     assert!(plain.required_encryption_context_keys().is_empty());
     assert_eq!(counter.encrypt_calls.load(Ordering::SeqCst), 2);
+}
+
+async fn decrypt(
+    cmm: &CachingCmm,
+    edks: Vec<EncryptedDataKey>,
+    ec: EncryptionContext,
+    reproduced: Option<EncryptionContext>,
+) -> Result<DecryptMaterialsOutput, Error> {
+    cmm.decrypt_materials()
+        .algorithm_suite_id(SUITE)
+        .commitment_policy(POLICY)
+        .set_encrypted_data_keys(Some(edks))
+        .set_encryption_context(Some(ec))
+        .set_reproduced_encryption_context(reproduced)
+        .send()
+        .await
+}
+
+#[tokio::test]
+async fn decryption_materials_are_found_in_any_encrypted_data_key_order() {
+    let counter = CountingCmm::new();
+    let cmm = caching(&counter, local_cache());
+    let enc = encrypt(&cmm, EncryptionContext::new(), Some(SUITE), Some(1)).await;
+    let ours = enc.encrypted_data_keys()[0].clone();
+    let other = EncryptedDataKey::builder()
+        .key_provider_id("other")
+        .key_provider_info(b"info".to_vec())
+        .ciphertext(vec![1])
+        .build()
+        .unwrap();
+    for edks in [vec![ours.clone(), other.clone()], vec![other, ours]] {
+        decrypt(&cmm, edks, EncryptionContext::new(), None)
+            .await
+            .unwrap();
+    }
+    assert_eq!(counter.decrypt_calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn decrypt_with_an_encrypted_data_key_too_long_to_serialize_fails() {
+    let counter = CountingCmm::new();
+    let cmm = caching(&counter, local_cache());
+    let edk = EncryptedDataKey::builder()
+        .key_provider_id("ns")
+        .key_provider_info(vec![0u8; 65_536])
+        .ciphertext(vec![1])
+        .build()
+        .unwrap();
+    let err = decrypt(&cmm, vec![edk], EncryptionContext::new(), None)
+        .await
+        .unwrap_err();
+    assert!(err.is_validation(), "{err:?}");
+    assert_eq!(counter.decrypt_calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn decryption_materials_with_required_keys_need_them_reproduced() {
+    let counter = CountingCmm::new();
+    let cmm = caching(&counter, local_cache());
+    let enc = cmm
+        .get_encryption_materials()
+        .set_encryption_context(Some(ec(&[("tenant", "a")])))
+        .commitment_policy(POLICY)
+        .algorithm_suite_id(SUITE)
+        .required_encryption_context_keys("tenant")
+        .max_plaintext_length(1u64)
+        .send()
+        .await
+        .unwrap()
+        .into_encryption_materials();
+    // The message stores no required pairs.
+    let edks = enc.encrypted_data_keys().to_vec();
+    let reproduced = Some(ec(&[("tenant", "a")]));
+    decrypt(&cmm, edks.clone(), EncryptionContext::new(), reproduced)
+        .await
+        .unwrap();
+
+    // Without the required pair, the underlying CMM can't decrypt.
+    decrypt(&cmm, edks, EncryptionContext::new(), None)
+        .await
+        .unwrap_err();
+    assert_eq!(counter.decrypt_calls.load(Ordering::SeqCst), 2);
+}
+
+/// Returns the last entry put for every identifier, so an encrypt lookup
+/// can find decryption materials and a decrypt lookup encryption materials.
+#[derive(Default)]
+struct LastEntryCmc {
+    last: Mutex<Option<PutCacheEntryInput>>,
+}
+
+#[async_trait]
+impl Cmc for LastEntryCmc {
+    async fn put_cache_entry(
+        &self,
+        input: PutCacheEntryInput,
+    ) -> Result<PutCacheEntryOutput, Error> {
+        *self.last.lock().unwrap() = Some(input);
+        Ok(PutCacheEntryOutput::default())
+    }
+
+    async fn get_cache_entry(
+        &self,
+        _input: GetCacheEntryInput,
+    ) -> Result<GetCacheEntryOutput, Error> {
+        let entry = self
+            .last
+            .lock()
+            .unwrap()
+            .clone()
+            .map(|put| put.into_parts().1);
+        GetCacheEntryOutput::builder().set_entry(entry).build()
+    }
+
+    async fn delete_cache_entry(
+        &self,
+        _input: DeleteCacheEntryInput,
+    ) -> Result<DeleteCacheEntryOutput, Error> {
+        Ok(DeleteCacheEntryOutput::default())
+    }
+
+    async fn update_usage_metadata(
+        &self,
+        _input: UpdateUsageMetadataInput,
+    ) -> Result<UpdateUsageMetadataOutput, Error> {
+        Ok(UpdateUsageMetadataOutput::default())
+    }
+}
+
+#[tokio::test]
+async fn cached_materials_of_the_other_kind_are_not_used() {
+    let counter = CountingCmm::new();
+    let cmm = caching(&counter, LastEntryCmc::default());
+    let enc = encrypt(&cmm, EncryptionContext::new(), Some(SUITE), Some(1)).await;
+    decrypt(
+        &cmm,
+        enc.encrypted_data_keys().to_vec(),
+        EncryptionContext::new(),
+        None,
+    )
+    .await
+    .unwrap();
+    encrypt(&cmm, EncryptionContext::new(), Some(SUITE), Some(1)).await;
+    assert_eq!(counter.encrypt_calls.load(Ordering::SeqCst), 2);
+    assert_eq!(counter.decrypt_calls.load(Ordering::SeqCst), 1);
 }
