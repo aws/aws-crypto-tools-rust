@@ -181,6 +181,8 @@
 //    prim/src/lib.rs :148-154. `prim_field_size` (33, 49) is typed in from prim/src/ecdsa.rs
 //    :352-357. `get_alg_suite` is typed in from esdk/src/message/body/mod.rs :18-28. `curve_of`
 //    is typed in from default_cmm.rs :123-128 (the same match is at esdk/src/suites.rs :104-111).
+//    `curve_bits` (256, 384) is typed in from the curve names P-256 and P-384, not from a source
+//    file. It is used in `lemma_field_size_formula` and `theorem_vk_length_agrees`.
 //
 //  OTHER ASSUMPTIONS
 //  A_FMT (ASSUMED). The spec versions "1.0" and "2.0" correspond to the code values 0x01 and
@@ -228,9 +230,9 @@
 // Injectivity is proved by comparing the two id bytes (Z3 case split on the 11 variants), then
 // again through strict order of the ids. `find_from` models the linear search of from_id_bytes
 // and its two lemmas are proved by induction on the start index.
-// Section 4 of the code also holds a spec-only check (`lemma_spec_table_consistent`). They show the spec rows
+// The file also holds a spec-only check (`lemma_spec_table_consistent`). It shows the spec rows
 // agree with each other (key derivation input bits equal key bits, commit output 256 bits equals
-// the 32-byte suite data). They say nothing about the code.
+// the 32-byte suite data). It says nothing about the code.
 // =============================================================================
 
 use vstd::prelude::*;
@@ -975,7 +977,7 @@ proof fn theorem_commitment_consistent(s: Suite)
 
 /// R5: no ESDK suite has a symmetric signature algorithm (spec Signature Settings: "Not
 /// applicable" for all 11 ESDK rows). `has_symmetric_signing` is false for every suite, and
-/// `has_asymmetric_signing` is true exactly for the five ECDSA suites.
+/// `has_asymmetric_signing` is true exactly for the four ECDSA suites.
 proof fn theorem_no_symmetric_signing(s: Suite)
     ensures
         !c_has_sym(code_row(s)),

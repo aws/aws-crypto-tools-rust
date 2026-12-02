@@ -27,7 +27,8 @@
 // So the test is: the namespace is, byte for byte, a string that begins with the seven bytes
 // 61 77 73 2d 6b 6d 73. It is a PREFIX test (not equality), CASE-SENSITIVE (no folding), with
 // NO trimming, NO Unicode normalization and NO lookalike handling. The same constant is the
-// only definition of the reserved value (grep) and :360 is its only use.
+// only definition of the reserved value (grep). The only comparison is at :360; :364 formats the
+// error message.
 //
 // SPEC SENTENCES (the model is checked against both)
 //   S1  spec/framework/keyring-interface.md, "key provider ID" (lines 83-86): "The key provider
@@ -114,7 +115,7 @@
 //     :44-52    RESERVED_KEY_NAMESPACE_PREFIX = "aws-kms" and its doc comment
 //     :58-69    RawAesKeyring { inner: Arc<RawAesKeyringInner> }; private fields
 //     :94-112   RawAesKeyring::name, builder, key_namespace (read-only accessors)
-//     :146-184  wrap_data_key: EncryptedDataKey::builder() ... .key_provider_id(self.inner.key_namespace) (:179-181)
+//     :146-184  wrap_data_key: EncryptedDataKey::builder() ... .key_provider_id(self.inner.key_namespace) (:180)
 //     :191-195  decryptable_edk_iv: `edk.key_provider_id() != self.inner.key_namespace` -> None (:192)
 //     :225-230  RawAesKeyringBuilder fields (Option<String> namespace)
 //     :251-266  key_namespace / set_key_namespace store the value; no check there
@@ -182,7 +183,8 @@
 //    prefix test. It is false when the haystack is shorter than the prefix, it does not fold
 //    case and it does not normalize. `has_prefix` models that. Read from std, not proved.
 //  H_CONST (CODE READING). `RESERVED_KEY_NAMESPACE_PREFIX` is defined once (:52), has the seven
-//    ASCII bytes 61 77 73 2d 6b 6d 73, and is used once, at :360 (grep).
+//    ASCII bytes 61 77 73 2d 6b 6d 73. The only comparison is at :360; :364 formats the error
+//    message (grep).
 //  H_BUILD_ORDER (CODE READING). In `build`, the four `required(..)?` calls (:352-355, in the
 //    order namespace, name, wrapping key, wrapping algorithm) come first, then the prefix check
 //    (:360), then the key length check (:369-379), then `Ok` (:381). `required` returns a Validation
@@ -197,7 +199,7 @@
 //    memory tricks are out of scope.)
 //  H_NS_UNCHANGED (CODE READING). The namespace checked at :360 is the value moved into the
 //    keyring at :384 (`key_namespace` is not modified between the two).
-//  H_EDK_ID (CODE READING). `wrap_data_key` (:165-182) builds the only EDK of this file and
+//  H_EDK_ID (CODE READING). `wrap_data_key` (:146-184) builds the only EDK of this file and
 //    sets its key provider ID to `self.inner.key_namespace` (:180). `on_encrypt` calls it
 //    (:410, :415). No other `EncryptedDataKey` is built in raw_aes_keyring.rs.
 //  H_DECRYPT_FILTER (CODE READING). `decryptable_edk_iv` returns None unless

@@ -19,9 +19,10 @@
 //
 // STATUS: PROVED relative to the model and to the hypotheses in section 4:
 //     `verification results:: 20 verified, 0 errors`
-// Nothing is left failing on purpose. The code cannot wrap and cannot panic at any legal input
-// (every `u64` pair of counters, every `u64` byte count), so no EXPECTED_FAIL obligation was
-// written and none was invented (section 5, F0).
+// Nothing is left failing on purpose. Code reading finds no input (any `u64` pair of counters,
+// any `u64` byte count) at which the code wraps or panics, and the model proof is consistent
+// with that (H_STD_CHECKED_ADD, H_NO_PANIC_IN_GUARD, H_ONLY_SITES). So no EXPECTED_FAIL
+// obligation was written and none was invented (section 5, F0).
 //
 // =============================================================================
 // WHAT THE CODE DOES (code reading, mpl/src/cmc/entry.rs and mpl/src/cmc/local.rs)
@@ -250,8 +251,9 @@
 // =============================================================================
 // 5. FINDINGS AND OBSERVATIONS
 // =============================================================================
-//  F0 (no gap). The code cannot wrap and cannot panic at any legal input. The model with the
-//    real widths verifies. There is no EXPECTED_FAIL obligation. Not invented.
+//  F0 (no gap). Code reading finds no input at which the code wraps or panics. The model with
+//    the real widths verifies, which is consistent with that (H_STD_CHECKED_ADD,
+//    H_NO_PANIC_IN_GUARD, H_ONLY_SITES). There is no EXPECTED_FAIL obligation. Not invented.
 //  O1 (observation, not a wrap and not a gap). Eviction removes the map slot. It does not freeze
 //    the shared cell. A handle taken earlier from `get_cache_entry` still accepts `record_use`, and
 //    after a failed call on a message count below the maximum, a later call on that handle with
