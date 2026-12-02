@@ -191,6 +191,13 @@ fn build_rejects_invalid_configuration() {
 }
 
 #[test]
+fn a_handle_keeps_the_caching_name() {
+    let cmm = caching(&CountingCmm::new(), local_cache());
+    assert_eq!(cmm.name(), "caching");
+    assert_eq!(SharedCmm::new(cmm).name(), "caching");
+}
+
+#[test]
 fn default_partition_ids_differ() {
     let a = CachingCmm::builder()
         .keyring(keyring())
