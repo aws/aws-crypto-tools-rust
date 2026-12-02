@@ -84,7 +84,10 @@ def target_for_file(entry):
 
 def tracked_changes(repo, ignore):
     """Tracked files with uncommitted changes, without the generator's own outputs."""
-    out = git(repo, "status", "--porcelain", "--untracked-files=no") or ""
+    # No strip() on the whole output: the first status line may start with a space.
+    p = subprocess.run(["git", "-C", repo, "status", "--porcelain", "--untracked-files=no"],
+                       capture_output=True, text=True)
+    out = p.stdout if p.returncode == 0 else ""
     paths = [line[3:].strip() for line in out.splitlines() if line.strip()]
     return sorted(p for p in paths if os.path.normpath(p) not in ignore)
 
