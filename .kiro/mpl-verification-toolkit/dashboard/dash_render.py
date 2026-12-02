@@ -1164,6 +1164,7 @@ table.grid{width:100%;border-collapse:collapse;background:#fff;border:1px solid 
 table.grid th,table.grid td{text-align:left;padding:7px 9px;border-bottom:1px solid #eef0f3;vertical-align:top}
 table.grid th{background:#f0f2f5;font-size:12px;color:#555}
 table.targets{table-layout:fixed;word-break:break-word}
+table.targets .chip{white-space:normal;border-radius:8px}
 table.targets th:nth-child(1){width:4%} table.targets th:nth-child(2){width:17%} table.targets th:nth-child(3){width:10%}
 table.targets th:nth-child(4){width:15%} table.targets th:nth-child(5){width:11%} table.targets th:nth-child(6){width:14%}
 table.targets th:nth-child(7){width:5%} table.targets th:nth-child(8){width:12%} table.targets th:nth-child(9){width:4%}
