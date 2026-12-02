@@ -62,7 +62,7 @@ Both, split by kind of data.
 
 ### 3.2 Which honesty levels does the MPL need?
 
-| Level | Meaning | Targets now |
+| Level | Meaning | Targets at first design (the page shows the current counts) |
 |---|---|---|
 | in_crate | Verus checks the shipped code on this branch | 0 |
 | in_crate_other_branch | Verus partly checks the shipped code, on `Mahnush_Verus` only, under 20 assumed aws-lc-rs facts | 1 (C03) |
@@ -77,7 +77,7 @@ Reasons:
   under 20 assumed aws-lc-rs facts, and not here. The label carries "partly". It must not be shown at the same level as a proof on this branch, and it must not
   be hidden.
 - `model_proved` and `model_partly` follow the docs wording "Proved" and "Partly proved" at model
-  level. The split matters because a failing check records a bug, a spec gap, or a difference between code and spec text.
+  level. The split matters because a failing check records a bug, a spec gap, a difference between code and spec text, or a missing bound.
 - `compiler_lint` is not used: the MPL docs do not give that evidence level to any target.
 - `trusted` is not a level here. Trusted assumptions (A_ names) sit inside each proof and are
   listed per proof as assumed, premise or code reading, which are the evidence labels the docs use.
