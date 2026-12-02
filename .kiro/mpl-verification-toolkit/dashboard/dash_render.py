@@ -1163,6 +1163,11 @@ table.covtab tr.total td{border-top:2px solid #cdd3db;font-weight:700}
 table.grid{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2e5ea;margin:6px 0}
 table.grid th,table.grid td{text-align:left;padding:7px 9px;border-bottom:1px solid #eef0f3;vertical-align:top}
 table.grid th{background:#f0f2f5;font-size:12px;color:#555}
+table.targets{table-layout:fixed;word-break:break-word}
+table.targets th:nth-child(1){width:4%} table.targets th:nth-child(2){width:17%} table.targets th:nth-child(3){width:10%}
+table.targets th:nth-child(4){width:15%} table.targets th:nth-child(5){width:11%} table.targets th:nth-child(6){width:14%}
+table.targets th:nth-child(7){width:5%} table.targets th:nth-child(8){width:12%} table.targets th:nth-child(9){width:4%}
+table.targets th:nth-child(10){width:8%}
 table.ladder td.num{text-align:right;font-weight:700;white-space:nowrap} table.ladder td.zero{color:#999;font-weight:400}
 td.id{font-weight:700;white-space:nowrap} td.score{text-align:right} td.desc{min-width:220px}
 .part{margin-bottom:6px} tr.det td{background:#fafbfc;padding:2px 9px}
