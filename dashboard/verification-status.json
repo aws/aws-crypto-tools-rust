@@ -1,11 +1,11 @@
 {
   "generated": {
-    "commit": "674221dbf818a419b4531aec75d0254084e0459c",
-    "commit_short": "674221d",
+    "commit": "5b5ade9fad30b8839bed1a23ac6a4188ecb582d2",
+    "commit_short": "5b5ade9",
     "branch": "MPL-Verus",
     "sources_clean": true,
     "dirty_paths": [],
-    "timestamp_utc": "2026-12-02T07:53:01Z",
+    "timestamp_utc": "2026-12-02T18:58:03Z",
     "generator": "dashboard/generate_dashboard.py",
     "schema_version": 1,
     "commit_meaning": "the commit whose docs/ and verus-proofs/ were read; the dashboard files are committed after it"
@@ -16,8 +16,8 @@
   "verus": {
     "version": "0.2026.07.12.0b42f4c",
     "platform": "release, macos_aarch64, 1.96.0-aarch64-apple-darwin",
-    "runs_recorded_at": "2026-12-02T07:52:31Z",
-    "runs_recorded_on_commit": "674221d",
+    "runs_recorded_at": "2026-12-02T18:57:32Z",
+    "runs_recorded_on_commit": "5b5ade9",
     "command": "~/verus/verus verus-proofs/<file>.rs, run from the repo root"
   },
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
@@ -986,16 +986,16 @@
         "state": "current"
       },
       "card": {
-        "area": "The hierarchical keyring, which protects data keys with branch keys (keys that protect other keys). A key store holds the branch keys. For the AWS key store this is a DynamoDB table (an AWS database) and KMS (the AWS Key Management Service). On decrypt, on_decrypt in hierarchical_keyring.rs loops over the EDKs (encrypted data keys, the protected copies of the data key) in the message. An EDK with the provider id aws-kms-hierarchy goes to try_decrypt_edk when its provider info is the keyring's branch key id. Provider info is a label on the EDK. try_decrypt_edk calls decrypt_edk_at_version, which reads a cache of branch keys already fetched. On a miss it makes one key store call, get_branch_key_version, for the version of the branch key that the EDK names in its bytes. The sender of the message chooses how many EDKs it holds and which versions they name.",
+        "area": "The hierarchical keyring, which protects data keys with branch keys (keys that protect other keys). A key store holds the branch keys. For the AWS key store this is a DynamoDB table (an AWS database) and KMS (the AWS Key Management Service). On decrypt, on_decrypt in hierarchical_keyring.rs loops over the EDKs (encrypted data keys, the protected copies of the data key) in the message. An EDK has a provider id (a label that names the keyring type) and provider info (a second label). An EDK with the provider id aws-kms-hierarchy goes to try_decrypt_edk when its provider info is the keyring's branch key id. try_decrypt_edk calls decrypt_edk_at_version, which reads a cache of branch keys already fetched. On a miss it makes one key store call, get_branch_key_version, for the version of the branch key that the EDK names in its bytes. The sender of the message chooses how many EDKs it holds and which versions they name.",
         "risk": "Each matching EDK can cost a cache read and, on a miss, a key store call. A sender could list many EDKs that name different versions. This is threat TM-MPL-025 (denial of service, making a service slow or unavailable). It is rated Medium and is unconfirmed: it rests on reading the code, and no reproducer exists. So this result is provisional.",
         "checks_label": "What the proof checks",
         "checks": "Let n be the number of EDKs in the list. For every list, every key store answer and every starting cache, loop passes, cache reads and key store calls are each at most n. One attempt makes at most one key store call. A usable cache entry makes no call. This holds in the model for all inputs. The claim that a fixed bound exists fails on purpose (F1). A list of n EDKs that name n different versions makes n calls. The same unknown version listed n times also makes n calls, because a failed read is never cached. The first example assumes an empty cache and no EDK that decrypts. It also assumes distinct cache identifiers (the labels used to look up a cache entry) for distinct requests.",
         "not_shown": "It does not show that the shipped code behaves like the model. A person compared them by reading. The shipped functions are async (a Rust form for code that can pause), so Verus cannot read them. It does not show that TM-MPL-025 is real, exploitable or handled. It does not count time, DynamoDB load or KMS cost. The model has no cache eviction (the cache dropping entries) and no storm-tracking cache (T21, a cache feature that limits repeated key store reads). It has no clock that moves and no concurrent decrypts (decrypts running at the same time). It does not show that distinct requests get distinct cache identifiers (T13). That is a premise. It does not show how the EDK list reaches on_decrypt. The loop and cache models of T19 and T14 are copied into the file, not imported.",
         "result": "Verus reports 51 passing checks and 1 failing check on a model of this code, not on the shipped code; the failing check is intentional (F1); provisional, as TM-MPL-025 is unconfirmed.",
         "notes": [
-          "What the ESDK does (code reading of branch Mahnush_Verus, used by no theorem): the AWS Encryption SDK reads the EDK count from the header. It is a 16-bit number. So the count is at most 65535. It compares the count with max_encrypted_data_keys. This happens before it calls the CMM, the component that asks the keyring for materials. That setting is optional, and its default is no limit.",
+          "What the ESDK (the AWS Encryption SDK) does (code reading of branch Mahnush_Verus, used by no theorem): it reads the EDK count from the header. It is a 16-bit number. So the count is at most 65535. It compares the count with max_encrypted_data_keys. This happens before it calls the CMM, the component that asks the keyring for materials. That setting is optional, and its default is no limit.",
           "So an ESDK caller who sets nothing gets the format bound of 65535. A direct caller of the MPL gets no check. An ESDK check does not cover the Amazon S3 Encryption Client or the AWS Database Encryption SDK. Whether they limit the count was not checked.",
-          "So 'no fixed bound' is a statement about the MPL API. The proof does not judge whether 65535 key store calls per decrypt is acceptable. ESDK proofs VR-007 and VR-003 limit the list before the MPL is called and do not prove that order. T27 is not a duplicate of them.",
+          "So 'no fixed bound' is a statement about the MPL API. The proof does not judge whether 65535 key store calls per decrypt is acceptable. ESDK proofs VR-007 and VR-003 prove a decision on the EDK count. That limit applies only if the caller sets a maximum. That the ESDK makes the decision before it calls the MPL is code reading, proved by neither side. T27 is not a duplicate of them.",
           "The spec says to attempt each EDK of the filtered set and states no bound. So F1 is not a spec violation. It records that the bound is missing. Which bound to add is an owner decision.",
           "Observation, not a gap: the cache is written only after a successful key store call. A version the key store does not know is asked for again by each EDK that names it.",
           "Observation, not a gap: no test passes several EDKs that reach the key store, so no test asserts a bound on key store calls. A ciphertext of 44 to 59 bytes is long enough to trigger a call (BUG-05(b)).",
@@ -1895,16 +1895,16 @@
         "area": "The Debug output of the key and materials types, and the error NoMatchingDataKey. Debug is the Rust trait that turns a value into text for logs and error messages. A secret here is a plaintext key. The kinds are a data key, a signing key, a raw AES wrapping key, a branch key, a beacon key and an HMAC key. The spec marks the first three kinds. The proof also treats the other keys as secret, because they are plaintext keys. A raw AES keyring is one whose caller supplies the AES key. An EDK (encrypted data key) is the protected copy of the data key, kept in the message. Its ciphertext is the protected bytes. The error holds one DataKeyInfo per EDK, which is the provider id and the provider info, two labels on the EDK. encrypted_data_keys() returns that list. The on_decrypt functions of the raw AES keyring and the hierarchical keyring attach it. The hierarchical keyring protects data keys with branch keys (keys that protect other keys) kept in a key store (a database of those keys).",
         "risk": "Secret bytes could appear in logs or error messages. This is threat TM-MPL-021 (information disclosure, secret data shown to someone who should not see it).",
         "checks_label": "What the proof checks",
-        "checks": "This is a structural check, not a run of the formatters. The model is a table copied by hand from the code. For each type it says which fields the Debug code (the formatter) reads. It also says whether Debug is derived (the compiler prints every field), hand-written or absent. Which fields are secret is an input. No formatter reads a secret field as it is. It may print a length, a count, whether the value is present, or fixed text. Each of ten hand-written formatters gives the same output for two secrets of the same length, or the same presence for an optional value. DataKeyInfo::from copies the provider id and provider info of an EDK, never its ciphertext. So two lists of EDKs that differ only in ciphertext give the same key list in the error.",
+        "checks": "This is a structural check, not a run of the Debug code (the formatters). The model is a table copied by hand from the code. For each type it says which fields its formatter reads. It also says whether Debug is derived (the compiler prints every field), hand-written or absent. Which fields are secret is an input. No formatter prints the bytes of a secret field. A formatter may still read one, but it prints only a length, a count, whether the value is present, or fixed text. Each of ten hand-written formatters gives the same output for two secrets of the same length, or the same presence for an optional value. DataKeyInfo::from copies the provider id and provider info of an EDK, never its ciphertext. So two lists of EDKs that differ only in ciphertext give the same key list in the error.",
         "not_shown": "It does not show that the shipped code has these properties. A person compared the table with the code by reading. It does not show that TM-MPL-021 is handled, because the threat also covers what applications log. Which fields are secret, and that every public field holds nothing secret, are inputs. A secret field wrongly labelled public passes every check. It does not cover what an AWS SDK client or another dependency prints. It does not cover keyrings written by users. It does not cover Clone (copying a value) or memory residue (key bytes left in freed memory). It does not cover panic messages (text printed when the program stops). That no text built with format! or write! carries a secret is code reading over 101 sites, not part of the model. The two test server crates derive Debug over raw key bytes. No formatter there prints them, which is also code reading.",
         "result": "Verus reports 47 passing checks and 0 failing checks on a model of this code, not on the shipped code; no gap was found, and the check is structural.",
         "notes": [
-          "What NoMatchingDataKey exposes (observation, not a finding): the provider id and provider info of every EDK in the message, never the ciphertext. Debug prints the list, and prints the info as text when it is UTF-8 and as hex otherwise. encrypted_data_keys() returns the same list. Display prints only the distinct provider ids.",
+          "What NoMatchingDataKey exposes (observation, not a finding): the provider id and provider info of every EDK in the message, never the ciphertext. Debug prints the list, and prints the info as text when it is UTF-8 and as hex otherwise. encrypted_data_keys() returns the same list. Display (the Rust trait for user-facing text) prints only the distinct provider ids.",
           "Is that secret? The spec marks the plaintext data key, the signing keys and the raw AES wrapping key as secret. It does not mark provider info, and no sentence says it is not secret. So treating it as not secret is a reading (A_SPEC_READ). It comes from the message sender. It can hold a name (ARN) of an AWS Key Management Service (KMS) key, which contains an AWS account id. The proof does not decide whether that matters.",
           "Observation, not a gap: EncryptedDataKey derives Debug, so types that hold EDKs print the ciphertext. DataKeyInfo leaves it out. A caller who treats the ciphertext as sensitive gets no redaction in those types.",
-          "Observation, not a gap: the error builders print their source error through its own Debug. A code comment says an AWS SDK error's Debug can include a raw HTTP response whose body can hold a plaintext key. No non-test code builds an error through a builder, and no secret is shown to reach one. This is code reading.",
-          "Observation, not a gap: the key length is printed. DynamoDbKeyStoreBuilder and GetKeyStoreInfoOutput print KMS grant tokens, which the spec does not call secret (A_CLASS_GRANT).",
-          "ESDK relation: ESDK proof VR-011 covers four other types, in esdk/src/secret.rs on the user's branch Mahnush_Verus. No type is covered by both proofs, so T22 is not a duplicate."
+          "Observation, not a gap: the error builders print their source error through its own Debug. A builder is the code that makes an error value. The source error is the lower-level error that caused it. A code comment says an AWS SDK error's Debug can include a raw HTTP response whose body can hold a plaintext key. No non-test code builds an error through a builder, and no secret is shown to reach one. This is code reading.",
+          "Observation, not a gap: the key length is printed. DynamoDbKeyStoreBuilder and GetKeyStoreInfoOutput print KMS grant tokens, which the spec does not call secret (A_CLASS_GRANT). A grant token is a string that gives a call the permissions of a KMS grant.",
+          "Relation to the ESDK (the AWS Encryption SDK): proof VR-011 covers four other types, in esdk/src/secret.rs on the user's branch Mahnush_Verus. No type is covered by both proofs, so T22 is not a duplicate."
         ],
         "expected_failure_explanation": "",
         "sources": [
@@ -1965,7 +1965,7 @@
         "state": "current"
       },
       "card": {
-        "area": "The C++ shim in esdk/shims/aws-esdk-cpp, which lets C++ programs call the ESDK and the MPL. FFI (foreign function interface) means code in one language calls code in another. C++ passes raw handles, which are bare memory addresses of Rust objects. The objects are a keyring (the object that protects data keys), a key store (a database of branch keys), a client or a cache. A null handle means no object. In src/lib.rs, require_handle checks for null before it uses a handle. encrypt, decrypt, create_encrypt_stream, create_decrypt_stream and create_hierarchical_keyring call it. create_keystore and create_hierarchical_keyring read the optional KMS client, DynamoDB client and cache handles with as_ref. A client is a connection to an AWS service. as_ref turns a null handle into not supplied. A Box is a Rust owner of one heap object (memory the program allocates). into_keyring_handle turns a Box into a raw handle, and the C++ function Keyring::adopt turns it back.",
+        "area": "The C++ shim in esdk/shims/aws-esdk-cpp, which lets C++ programs call the ESDK (the AWS Encryption SDK) and the MPL. FFI (foreign function interface) means code in one language calls code in another. C++ passes raw handles, which are bare memory addresses of Rust objects. The objects are a keyring (the object that protects data keys), a key store (a database of branch keys), a client or a cache. A null handle means no object. In src/lib.rs, require_handle checks for null before it uses a handle. encrypt, decrypt, create_encrypt_stream, create_decrypt_stream and create_hierarchical_keyring call it. create_keystore and create_hierarchical_keyring read the optional AWS Key Management Service (KMS) client, DynamoDB client and cache handles with as_ref. A client is a connection to an AWS service. as_ref turns a null handle into not supplied. A Box is a Rust owner of one heap object (memory the program allocates). into_keyring_handle turns a Box into a raw handle, and the C++ function Keyring::adopt turns it back.",
         "risk": "A null, dangling (pointing to freed memory), forged or doubly owned handle would cause undefined behavior, where the program can do anything. This is threat TM-MPL-024, rated Medium.",
         "checks_label": "What the proof checks",
         "checks": "In the model, a null check comes first at each of the eight places where lib.rs reads a raw handle. The code has these checks, which a person read. A null required handle (keyring or key store) gives a validation error and no dereference (no use of the address). A null optional handle (KMS client, DynamoDB client or cache) means not supplied. lib.rs has no code that frees a raw handle (code reading). For into_keyring_handle the model assumes Box::new gives a non-null address that nobody else holds. Verus then shows that adding it keeps one owner for every live object. That result is the assumption passed through, not an independent finding. The model's lists of handle types, reads and unsafe expressions (Rust code the compiler does not check) match counts from grep. grep is a text search tool, so this checks only sizes.",
@@ -2180,7 +2180,7 @@
       "state": "current",
       "file_sha256_now": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
       "file_sha256_at_run": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
-      "run_at": "2026-12-02T07:52:36Z",
+      "run_at": "2026-12-02T18:57:38Z",
       "verified": 52,
       "errors": 0,
       "exit_code": 0,
@@ -2257,7 +2257,7 @@
       "state": "current",
       "file_sha256_now": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
       "file_sha256_at_run": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
-      "run_at": "2026-12-02T07:52:37Z",
+      "run_at": "2026-12-02T18:57:39Z",
       "verified": 21,
       "errors": 1,
       "exit_code": 1,
@@ -2291,7 +2291,7 @@
       "state": "current",
       "file_sha256_now": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
       "file_sha256_at_run": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
-      "run_at": "2026-12-02T07:52:32Z",
+      "run_at": "2026-12-02T18:57:33Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -2338,7 +2338,7 @@
       "state": "current",
       "file_sha256_now": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
       "file_sha256_at_run": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
-      "run_at": "2026-12-02T07:52:32Z",
+      "run_at": "2026-12-02T18:57:34Z",
       "verified": 21,
       "errors": 0,
       "exit_code": 0,
@@ -2380,7 +2380,7 @@
       "state": "current",
       "file_sha256_now": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
       "file_sha256_at_run": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
-      "run_at": "2026-12-02T07:52:38Z",
+      "run_at": "2026-12-02T18:57:39Z",
       "verified": 39,
       "errors": 0,
       "exit_code": 0,
@@ -2427,7 +2427,7 @@
       "state": "current",
       "file_sha256_now": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
       "file_sha256_at_run": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
-      "run_at": "2026-12-02T07:52:34Z",
+      "run_at": "2026-12-02T18:57:36Z",
       "verified": 65,
       "errors": 0,
       "exit_code": 0,
@@ -2534,7 +2534,7 @@
       "state": "current",
       "file_sha256_now": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
       "file_sha256_at_run": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
-      "run_at": "2026-12-02T07:52:39Z",
+      "run_at": "2026-12-02T18:57:40Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -2621,7 +2621,7 @@
       "state": "current",
       "file_sha256_now": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
       "file_sha256_at_run": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
-      "run_at": "2026-12-02T07:52:46Z",
+      "run_at": "2026-12-02T18:57:48Z",
       "verified": 42,
       "errors": 1,
       "exit_code": 1,
@@ -2685,7 +2685,7 @@
       "state": "current",
       "file_sha256_now": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
       "file_sha256_at_run": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
-      "run_at": "2026-12-02T07:52:39Z",
+      "run_at": "2026-12-02T18:57:41Z",
       "verified": 33,
       "errors": 0,
       "exit_code": 0,
@@ -2732,7 +2732,7 @@
       "state": "current",
       "file_sha256_now": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
       "file_sha256_at_run": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
-      "run_at": "2026-12-02T07:52:40Z",
+      "run_at": "2026-12-02T18:57:42Z",
       "verified": 28,
       "errors": 4,
       "exit_code": 1,
@@ -2846,7 +2846,7 @@
       "state": "current",
       "file_sha256_now": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
       "file_sha256_at_run": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
-      "run_at": "2026-12-02T07:52:41Z",
+      "run_at": "2026-12-02T18:57:43Z",
       "verified": 53,
       "errors": 0,
       "exit_code": 0,
@@ -2953,7 +2953,7 @@
       "state": "current",
       "file_sha256_now": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
       "file_sha256_at_run": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
-      "run_at": "2026-12-02T07:52:47Z",
+      "run_at": "2026-12-02T18:57:49Z",
       "verified": 48,
       "errors": 1,
       "exit_code": 1,
@@ -3067,7 +3067,7 @@
       "state": "current",
       "file_sha256_now": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
       "file_sha256_at_run": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
-      "run_at": "2026-12-02T07:53:01Z",
+      "run_at": "2026-12-02T18:58:03Z",
       "verified": 51,
       "errors": 1,
       "exit_code": 1,
@@ -3241,7 +3241,7 @@
       "state": "current",
       "file_sha256_now": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
       "file_sha256_at_run": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
-      "run_at": "2026-12-02T07:52:43Z",
+      "run_at": "2026-12-02T18:57:45Z",
       "verified": 55,
       "errors": 1,
       "exit_code": 1,
@@ -3320,7 +3320,7 @@
       "state": "current",
       "file_sha256_now": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
       "file_sha256_at_run": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
-      "run_at": "2026-12-02T07:52:44Z",
+      "run_at": "2026-12-02T18:57:46Z",
       "verified": 56,
       "errors": 2,
       "exit_code": 1,
@@ -3414,7 +3414,7 @@
       "state": "current",
       "file_sha256_now": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
       "file_sha256_at_run": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
-      "run_at": "2026-12-02T07:52:45Z",
+      "run_at": "2026-12-02T18:57:46Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -3481,7 +3481,7 @@
       "state": "current",
       "file_sha256_now": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
       "file_sha256_at_run": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
-      "run_at": "2026-12-02T07:52:33Z",
+      "run_at": "2026-12-02T18:57:35Z",
       "verified": 24,
       "errors": 0,
       "exit_code": 0,
@@ -3613,7 +3613,7 @@
       "state": "current",
       "file_sha256_now": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
       "file_sha256_at_run": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
-      "run_at": "2026-12-02T07:52:42Z",
+      "run_at": "2026-12-02T18:57:43Z",
       "verified": 29,
       "errors": 1,
       "exit_code": 1,
@@ -3712,7 +3712,7 @@
       "state": "current",
       "file_sha256_now": "f4ac8ddd77869ef116bfcc2c9c747463416f845aea39b6b2ae434a6c844aaa9f",
       "file_sha256_at_run": "f4ac8ddd77869ef116bfcc2c9c747463416f845aea39b6b2ae434a6c844aaa9f",
-      "run_at": "2026-12-02T07:52:34Z",
+      "run_at": "2026-12-02T18:57:35Z",
       "verified": 22,
       "errors": 0,
       "exit_code": 0,
@@ -3814,7 +3814,7 @@
       "state": "current",
       "file_sha256_now": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
       "file_sha256_at_run": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
-      "run_at": "2026-12-02T07:52:50Z",
+      "run_at": "2026-12-02T18:57:52Z",
       "verified": 84,
       "errors": 0,
       "exit_code": 0,
@@ -3901,7 +3901,7 @@
       "state": "current",
       "file_sha256_now": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
       "file_sha256_at_run": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
-      "run_at": "2026-12-02T07:52:52Z",
+      "run_at": "2026-12-02T18:57:55Z",
       "verified": 47,
       "errors": 1,
       "exit_code": 1,
@@ -3975,7 +3975,7 @@
       "state": "current",
       "file_sha256_now": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
       "file_sha256_at_run": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
-      "run_at": "2026-12-02T07:52:53Z",
+      "run_at": "2026-12-02T18:57:56Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -4052,7 +4052,7 @@
       "state": "current",
       "file_sha256_now": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
       "file_sha256_at_run": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
-      "run_at": "2026-12-02T07:52:54Z",
+      "run_at": "2026-12-02T18:57:57Z",
       "verified": 34,
       "errors": 0,
       "exit_code": 0,
@@ -4159,7 +4159,7 @@
       "state": "current",
       "file_sha256_now": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
       "file_sha256_at_run": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
-      "run_at": "2026-12-02T07:52:55Z",
+      "run_at": "2026-12-02T18:57:58Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -4231,7 +4231,7 @@
       "state": "current",
       "file_sha256_now": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
       "file_sha256_at_run": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
-      "run_at": "2026-12-02T07:52:58Z",
+      "run_at": "2026-12-02T18:58:01Z",
       "verified": 47,
       "errors": 0,
       "exit_code": 0,
@@ -4298,7 +4298,7 @@
         {
           "name": "H_INVENTORY",
           "kind": "code_reading",
-          "text": "The 143 types are the types in mpl/src and prim/src whose Debug can reach a secret, a byte vector, an EDK or an error source, plus the types they delegate to. A person scanned the code."
+          "text": "The 143 types are those in mpl/src and prim/src whose Debug can reach a secret, a byte vector, an EDK or an error source. The list adds the types they delegate to. A person scanned the code."
         },
         {
           "name": "H_FAMILY_UNION",
@@ -4323,7 +4323,7 @@
         {
           "name": "H_DERIVE",
           "kind": "code_reading",
-          "text": "A derived Debug reads every field. finish_non_exhaustive shows none of the rest."
+          "text": "A derived Debug reads every field. A hand-written Debug that calls finish_non_exhaustive prints a note that other fields exist and shows none of them."
         },
         {
           "name": "H_MESSAGES",
@@ -4386,9 +4386,9 @@
       "target": "T25",
       "file": "verus-proofs/t25_cpp_shim_handles.rs",
       "state": "current",
-      "file_sha256_now": "301278a9ea92ed64333331b3fa7c1eeae8aab1630e6a7091610ae9e2bcd97adc",
-      "file_sha256_at_run": "301278a9ea92ed64333331b3fa7c1eeae8aab1630e6a7091610ae9e2bcd97adc",
-      "run_at": "2026-12-02T07:53:00Z",
+      "file_sha256_now": "e0ac93848d4762b3929dc6125e4fa819dd7626d1898d11fb9b85613ce9f25b65",
+      "file_sha256_at_run": "e0ac93848d4762b3929dc6125e4fa819dd7626d1898d11fb9b85613ce9f25b65",
+      "run_at": "2026-12-02T18:58:03Z",
       "verified": 31,
       "errors": 0,
       "exit_code": 0,
@@ -4420,7 +4420,7 @@
         {
           "name": "A_PTR_ADDR",
           "kind": "assumed",
-          "text": "A raw pointer is its address, and null is 0. The model has no provenance, alignment or memory contents."
+          "text": "A raw pointer is its address, and null is 0. The model does not track where a pointer came from or how it is aligned, and it has no memory contents."
         },
         {
           "name": "CO1",
@@ -4435,7 +4435,7 @@
         {
           "name": "A_CXX",
           "kind": "assumed",
-          "text": "Not examined: the cxx bridge passes pointers and references unchanged, builds a Rust reference only from a valid C++ reference, and frees the allocation that Box::into_raw made."
+          "text": "Not examined: the cxx bridge (the generated glue between Rust and C++) passes pointers and references unchanged. It builds a Rust reference only from a valid C++ reference, and it frees the allocation that Box::into_raw made."
         },
         {
           "name": "H_MODEL_MATCH",
@@ -4495,7 +4495,7 @@
       "state": "current",
       "file_sha256_now": "5079d2fa38e8ea851025fbff988566d00c23dbfa9f9efb4be0352724c2bca585",
       "file_sha256_at_run": "5079d2fa38e8ea851025fbff988566d00c23dbfa9f9efb4be0352724c2bca585",
-      "run_at": "2026-12-02T07:52:59Z",
+      "run_at": "2026-12-02T18:58:01Z",
       "verified": 19,
       "errors": 0,
       "exit_code": 0,
@@ -4577,7 +4577,7 @@
       "state": "current",
       "file_sha256_now": "898a969dcbd0eb033d17e0c695bf38125d2eeb73d8859724c59a4a2f6bbde2c6",
       "file_sha256_at_run": "898a969dcbd0eb033d17e0c695bf38125d2eeb73d8859724c59a4a2f6bbde2c6",
-      "run_at": "2026-12-02T07:52:35Z",
+      "run_at": "2026-12-02T18:57:36Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -5756,11 +5756,11 @@
   "sources": [
     {
       "path": "docs/mpl-verification-targets.md",
-      "sha256": "9fa2b01165a451e232725d94c1a7efbe24621043f5559142d545c4ab8caccfd1"
+      "sha256": "71bbf07bd5eb5245725e3ca56962b689ffb29facf9eb89fed0a9cd5824c96399"
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
-      "sha256": "1639e018076ba70d88f36352beb418c63a9c2a597e986ae6a33b5a6e653daac1"
+      "sha256": "5c953540ee044a0b6424d0d76a0957c34b85c7a2fda0cf3095e165877e5e57a9"
     },
     {
       "path": "docs/mpl-verification-targets/02-capability-driven.md",
@@ -5776,7 +5776,7 @@
     },
     {
       "path": "verus-proofs/README.md",
-      "sha256": "6707115031d95546c21cb8e3f2f67a296f092f9205855336bd0f91606ccb4a0b"
+      "sha256": "87eda56350db55ff3aa8ed7859a53ba7298a06a3ef2631d8120ed3715641dcf4"
     },
     {
       "path": "verus-proofs/README-t03-t05.md",
@@ -5884,7 +5884,7 @@
     },
     {
       "path": "verus-proofs/t25_cpp_shim_handles.rs",
-      "sha256": "301278a9ea92ed64333331b3fa7c1eeae8aab1630e6a7091610ae9e2bcd97adc"
+      "sha256": "e0ac93848d4762b3929dc6125e4fa819dd7626d1898d11fb9b85613ce9f25b65"
     },
     {
       "path": "verus-proofs/t24_raw_aes_namespace.rs",
@@ -5896,7 +5896,7 @@
     },
     {
       "path": "dashboard/plain-english.json",
-      "sha256": "cb8fc5474ae8822d7897a24177e51000a7be3fc834432b6cb91feb9a3b3ca13d"
+      "sha256": "0396d18af3daa6c948aaac1aad562e97e708b74ec192891ff02215186d447cbc"
     }
   ]
 }
