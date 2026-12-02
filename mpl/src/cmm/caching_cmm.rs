@@ -271,6 +271,9 @@ impl CachingCmmBuilder {
                 ));
             }
         };
+        //= spec/framework/caching-cmm.md#initialization
+        //# On caching CMM initialization,
+        //# the caller MUST provide the following values:
         let Some(cache) = self.cache else {
             return Err(Error::new(Kind::Validation, "cache is required"));
         };

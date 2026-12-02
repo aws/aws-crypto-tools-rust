@@ -87,6 +87,7 @@ async fn raw_aes_256_full_round_trip() {
             commitment_policy: CommitmentPolicy::EsdkRequireEncryptRequireDecrypt,
             algorithm_suite_id: None,
             max_plaintext_length: None,
+            required_encryption_context_keys: None,
         },
     )
     .await;
