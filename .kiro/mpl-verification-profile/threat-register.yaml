@@ -1,0 +1,623 @@
+# Structured threat register for the MPL dashboard.
+# Mirrors docs/mpl-threat-model.md; every item names its source section. Ids are the
+# doc's ids (A1..A14, TA1..TA9, TM-MPL-001..026). The trust boundaries TB1..TB9 are in
+# the profile (verification-profile.yaml trust_boundaries), not here.
+# No ladder levels are stored here: the dashboard generator copies them from the status
+# data (profile targets[].parts, cross-checked against the Verus run and the docs tables).
+# The risk of each threat is copied from the Appendix risk matrix, column
+# "Risk (851977d)". It is never computed here.
+# target_links are the register's side only. They come from
+# docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting). The links
+# that only the recommendations YAML has (threat_references) are left out on purpose, so
+# the threat-links-agree check shows any difference.
+# Relation `covers` means the target states a property of the code slice the threat
+# names. It does not mean the threat is handled or the code is safe.
+# Component ids: crate name, or crate + '::' + Rust module path (aws-crypto-mpl::cmm::default_cmm);
+# external nodes are the ids in components.yaml externals.
+# This register has no residual_risks, attack_trees or adversary_models keys. The MPL
+# threat model has no attack trees and no adversary-model table. Its residual-risk rows
+# (section 10) have no ids, so they are not copied.
+schema_version: 1
+review: pending
+baseline: 851977d
+assets:
+- id: A1
+  name: Plaintext data keys (PlaintextDataKey)
+  type: Confidentiality
+  components:
+  - aws-crypto-mpl::structures::algorithm_suite
+  source: docs/mpl-threat-model.md section 3
+- id: A2
+  name: Branch keys (BranchKeyMaterials.branch_key, [u8;32])
+  type: Confidentiality
+  components:
+  - aws-crypto-mpl::structures::branch_key_materials
+  source: docs/mpl-threat-model.md section 3
+- id: A3
+  name: Derived branch keys (derivedBranchKey, 32 B)
+  type: Confidentiality
+  components:
+  - aws-crypto-mpl::aws_kms::branch_key_wrap
+  source: docs/mpl-threat-model.md section 3
+- id: A4
+  name: Raw-AES wrapping key
+  type: Confidentiality
+  components:
+  - aws-crypto-mpl::keyring::raw_aes_keyring
+  source: docs/mpl-threat-model.md section 3
+- id: A5
+  name: ECDSA signing key (SigningKey)
+  type: Confidentiality/Integrity
+  components:
+  - aws-crypto-mpl::structures::algorithm_suite
+  source: docs/mpl-threat-model.md section 3
+- id: A6
+  name: Beacon keys
+  type: Confidentiality
+  components:
+  - aws-crypto-mpl::structures::beacon_key_materials
+  source: docs/mpl-threat-model.md section 3
+- id: A7
+  name: Branch-key-store DDB records (enc, kms-arn, EC attrs)
+  type: Integrity
+  components:
+  - aws-crypto-mpl::key_store::record
+  - aws-crypto-mpl::key_store::branch_key_store
+  source: docs/mpl-threat-model.md section 3
+- id: A8
+  name: Encryption context / AAD
+  type: Integrity
+  components:
+  - aws-crypto-mpl::structures::encryption_context
+  source: docs/mpl-threat-model.md section 3
+- id: A9
+  name: Algorithm suite id + commitment policy
+  type: Integrity
+  components:
+  - aws-crypto-mpl::structures::algorithm_suite
+  - aws-crypto-mpl::structures::commitment_policy
+  source: docs/mpl-threat-model.md section 3
+- id: A10
+  name: Cache entries (branch-key materials + creation/expiry)
+  type: Conf./Integrity/Avail.
+  components:
+  - aws-crypto-mpl::cmc::entry
+  source: docs/mpl-threat-model.md section 3
+- id: A11
+  name: KMS grant tokens / key ARNs (config)
+  type: Integrity
+  components:
+  - aws-crypto-mpl::key_store::kms_config
+  source: docs/mpl-threat-model.md section 3
+- id: A12
+  name: CSPRNG output (IVs, salts, data keys, partition id)
+  type: Integrity
+  components:
+  - aws-mpl-primitives
+  source: docs/mpl-threat-model.md section 3
+- id: A13
+  name: Ambient AWS credentials of a developer or CI host
+  type: Confidentiality/Integrity
+  components:
+  - aws-mpl-test-server
+  source: docs/mpl-threat-model.md section 3
+- id: A14
+  name: Key-store read capacity and request latency on the decrypt path
+  type: Availability
+  components:
+  - aws-crypto-mpl::key_store
+  source: docs/mpl-threat-model.md section 3
+threat_actors:
+- id: TA1
+  name: "DynamoDB tamperer"
+  kind: threat
+  capabilities: "Read and write access to the branch-key table, but not to KMS keys (unless it also controls a KMS key whose policy admits the application role; see TM-MPL-002)."
+  components:
+  - aws-crypto-mpl::key_store::branch_key_store
+  source: "docs/mpl-threat-model.md section 4"
+- id: TA2
+  name: "Malicious or confused caller"
+  kind: threat
+  capabilities: "Controls the encryption context, the reproduced encryption context, the algorithm-suite id and the branch-key supplier inputs on encrypt."
+  components:
+  - aws-crypto-mpl::cmm
+  source: "docs/mpl-threat-model.md section 4"
+- id: TA3
+  name: "Co-tenant sharing a cache"
+  kind: threat
+  capabilities: "Can influence its own partition id, logical key store name or branch-key id (for example, values derived from a tenant name)."
+  components:
+  - aws-crypto-mpl::cmc
+  source: "docs/mpl-threat-model.md section 4"
+- id: TA4
+  name: "In-process memory adversary"
+  kind: threat
+  capabilities: "Reads freed heap, core dumps or swap (post-exploitation, cold boot)."
+  components:
+  - aws-crypto-mpl::structures
+  source: "docs/mpl-threat-model.md section 4"
+- id: TA5
+  name: "Network attacker between the MPL and KMS or DynamoDB"
+  kind: threat
+  capabilities: "TLS is assumed. The residual is downgrade or denial of service."
+  components:
+  - ext::aws-kms
+  - ext::dynamodb
+  source: "docs/mpl-threat-model.md section 4"
+- id: TA6
+  name: "Supply-chain adversary"
+  kind: threat
+  capabilities: "Targets aws-lc-rs, uuid, lru, zeroize or the SDK dependencies."
+  components:
+  - aws-lc-rs
+  source: "docs/mpl-threat-model.md section 4"
+- id: TA7
+  name: "C++ caller of the shim"
+  kind: threat
+  capabilities: "Passes dangling, forged or double-adopted handles (bug or hostile code in the same process). See TM-MPL-024."
+  components:
+  - aws-esdk-cpp
+  source: "docs/mpl-threat-model.md section 4"
+- id: TA8
+  name: "Ciphertext submitter"
+  kind: threat
+  capabilities: "Anyone who can hand the service a message to decrypt, or who can modify a stored message. Unauthenticated. On decrypt it controls the message's encryption context, the EDK count (up to 65,535 per message; no ESDK cap by default), each EDK's provider id, provider info and ciphertext (including the 16 branch-key version bytes at offset 28), and the algorithm suite id. See section 5a and TM-MPL-025."
+  components:
+  - aws-crypto-mpl::aws_kms::hierarchical_keyring
+  source: "docs/mpl-threat-model.md section 4"
+- id: TA9
+  name: "Local process on a developer or CI host"
+  kind: threat
+  capabilities: "Can connect to 127.0.0.1. See TM-MPL-026."
+  components:
+  - aws-mpl-test-server
+  source: "docs/mpl-threat-model.md section 4"
+threats:
+- id: TM-MPL-001
+  stride: S
+  title: Raw-AES keyring emits an EDK whose key-provider-id impersonates an AWS KMS keyring
+  components:
+  - aws-crypto-mpl::keyring::raw_aes_keyring
+  severity: Medium
+  likelihood: Low
+  risk: Low
+  bugs: []
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-002
+  stride: S
+  title: Forged branch-key-store record decrypts under an attacker-influenced KMS key (key-id confusion)
+  components:
+  - aws-crypto-mpl::key_store::kms_ops
+  severity: Critical
+  likelihood: Low
+  risk: Medium
+  bugs: []
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-003
+  stride: S
+  title: Malicious branch-key supplier, or message-driven supplier input, returns an attacker-chosen branch key id
+  components:
+  - aws-crypto-mpl::aws_kms::hierarchical_keyring
+  severity: Medium
+  likelihood: Low
+  risk: Low
+  bugs:
+  - BUG-06
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-004
+  stride: T
+  title: ARN/MRK match logic accepts a non-matching key ARN (over-permissive match)
+  components:
+  - aws-crypto-mpl::aws_kms::mrk_match
+  - aws-crypto-mpl::key_store::kms_config
+  severity: High
+  likelihood: Low
+  risk: Medium
+  bugs: []
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-005
+  stride: T
+  title: 'Branch-key record substitution or rollback: swap in a valid record from another branch-key-id/version, or replay an older ACTIVE record'
+  components:
+  - aws-crypto-mpl::key_store::branch_key_store
+  - aws-crypto-mpl::key_store::kms_ops
+  - aws-crypto-mpl::key_store::record
+  severity: Critical
+  likelihood: Medium
+  risk: High
+  bugs:
+  - BUG-08
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-013
+  stride: T
+  title: Branch-key wrap/unwrap AAD built inconsistently, breaking context binding
+  components:
+  - aws-crypto-mpl::aws_kms::branch_key_wrap
+  severity: High
+  likelihood: Low
+  risk: Medium
+  bugs:
+  - BUG-03
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-016
+  stride: T
+  title: VersionKey optimistic-lock bypass overwrites the ACTIVE record (version race)
+  components:
+  - aws-crypto-mpl::key_store::branch_key_store
+  severity: Medium
+  likelihood: Low
+  risk: Low
+  bugs: []
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-017
+  stride: T
+  title: Encryption-context / reproduced-EC merge lets an attacker drop or alter bound context
+  components:
+  - aws-crypto-mpl::cmm::default_cmm
+  severity: High
+  likelihood: Low
+  risk: Medium
+  bugs:
+  - BUG-03
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-020
+  stride: R
+  title: No audit binding between an MPL operation and the KMS/DDB calls it triggered
+  components:
+  - aws-crypto-mpl::key_store
+  - aws-crypto-mpl::keyring
+  severity: Low
+  likelihood: Low
+  risk: Low
+  bugs: []
+  no_target_category: not_provable
+  no_target_reason: Operational control (CloudTrail; user agent AwsCryptographicMPL-Rust/<version> at aws_kms/user_agent.rs:16-19). No audit binding between MPL operations and the KMS and DynamoDB calls they trigger
+  no_target_source: docs/mpl-verification-targets/01-threat-driven.md section 4 and section 6; docs/mpl-verification-targets.md section 6
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-015
+  stride: I
+  title: Secret material (branch keys, data keys, derived keys, wrapping key) not zeroized or kept past its use
+  components:
+  - aws-crypto-mpl::structures
+  - aws-crypto-mpl::aws_kms::branch_key_wrap
+  - aws-crypto-mpl::keyring::raw_aes_keyring
+  - aws-mpl-primitives
+  - aws-crypto-mpl::cmc::local
+  severity: Medium
+  likelihood: Low
+  risk: Low
+  bugs:
+  - BUG-07
+  - BUG-10
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-021
+  stride: I
+  title: Secret bytes or attacker-supplied text leak via `Debug`/error/log formatting
+  components:
+  - aws-crypto-mpl::structures
+  - aws-crypto-mpl::error
+  severity: Medium
+  likelihood: Low
+  risk: Low
+  bugs: []
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-010
+  stride: I
+  title: Shared-cache confusion serves branch-key materials to a keyring that should not access them
+  components:
+  - aws-crypto-mpl::aws_kms::cache_entry_identifier
+  - aws-crypto-mpl::aws_kms::hierarchical_keyring
+  severity: High
+  likelihood: Medium
+  risk: High
+  bugs:
+  - BUG-06
+  - BUG-09
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-018
+  stride: D
+  title: Storm-tracking misconfiguration or logic error causes a stampede, deadlock, InFlightTTL failures, a stale-mark wedge or a panic
+  components:
+  - aws-crypto-mpl::cmc::storm_tracking
+  severity: Medium
+  likelihood: Medium
+  risk: Medium
+  bugs:
+  - BUG-01
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-022
+  stride: D
+  title: Cache exhaustion / eviction thrash forces a KMS-call storm (throttling)
+  components:
+  - aws-crypto-mpl::cmc::local
+  - aws-crypto-mpl::cmc::default
+  severity: Low
+  likelihood: Medium
+  risk: Low
+  bugs:
+  - BUG-01
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-023
+  stride: D
+  title: Malformed EDK/ciphertext or extreme configuration triggers a panic or resource blow-up instead of an error
+  components:
+  - aws-crypto-mpl::aws_kms::branch_key_wrap
+  - aws-crypto-mpl::keyring
+  - aws-crypto-mpl::aws_kms::hierarchical_keyring
+  - aws-crypto-mpl::cmm::default_cmm
+  severity: Medium
+  likelihood: Low
+  risk: Low
+  bugs:
+  - BUG-01
+  - BUG-02
+  - BUG-05
+  - BUG-07
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-025
+  stride: D
+  title: 'Decrypt-input amplification: EDK count and branch-key versions chosen by the sender drive key-store reads, in-flight slots and wall-clock time (new, provisional)'
+  components:
+  - aws-crypto-mpl::aws_kms::hierarchical_keyring
+  - aws-crypto-mpl::cmc::storm_tracking
+  severity: Medium
+  likelihood: Medium
+  risk: Medium
+  bugs:
+  - BUG-05
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-006
+  stride: E
+  title: Algorithm-suite downgrade / commitment-policy bypass
+  components:
+  - aws-crypto-mpl::cmm::default_cmm
+  - aws-crypto-mpl::structures::commitment_policy
+  - aws-crypto-mpl::structures::materials_checks
+  severity: Critical
+  likelihood: Low
+  risk: Medium
+  bugs:
+  - BUG-02
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-007
+  stride: E
+  title: Discovery/MRDiscovery config decrypts a record under an alias or attacker-region key
+  components:
+  - aws-crypto-mpl::key_store::kms_ops
+  severity: High
+  likelihood: Low
+  risk: Medium
+  bugs:
+  - BUG-04
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-009
+  stride: E
+  title: Cache-identifier collision returns the wrong branch-key materials
+  components:
+  - aws-crypto-mpl::aws_kms::cache_entry_identifier
+  severity: High
+  likelihood: Medium
+  risk: High
+  bugs:
+  - BUG-06
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-011
+  stride: E
+  title: AES-GCM IV reuse in the raw-AES keyring
+  components:
+  - aws-crypto-mpl::keyring::raw_aes_keyring
+  - aws-mpl-primitives
+  severity: Critical
+  likelihood: Low
+  risk: Medium
+  bugs:
+  - BUG-07
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-012
+  stride: E
+  title: AES-GCM salt/IV reuse in branch-key wrap (birthday-bound collision)
+  components:
+  - aws-crypto-mpl::aws_kms::branch_key_wrap
+  severity: Critical
+  likelihood: Low
+  risk: Medium
+  bugs: []
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-014
+  stride: E
+  title: KBKDF fixed-info / L-value misuse weakens branch-key derivation
+  components:
+  - aws-crypto-mpl::aws_kms::branch_key_wrap
+  severity: High
+  likelihood: Low
+  risk: Medium
+  bugs: []
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-008
+  stride: E
+  title: Non-committing suite reused where commitment is expected (Invisible Salamanders)
+  components:
+  - aws-crypto-mpl::structures::commitment_policy
+  - aws-crypto-mpl::cmm::default_cmm
+  severity: High
+  likelihood: Low
+  risk: Medium
+  bugs: []
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-019
+  stride: E
+  title: Missing Duvet coverage lets a spec MUST silently regress
+  components:
+  - aws-crypto-mpl
+  severity: Medium
+  likelihood: Medium
+  risk: Medium
+  bugs: []
+  no_target_category: not_provable
+  no_target_reason: Process / traceability tooling; no code property. Missing Duvet coverage (1 annotation, no MPL config); the spec ref floats on the upstream default branch (#91)
+  no_target_source: docs/mpl-verification-targets/01-threat-driven.md section 4 and section 6; docs/mpl-verification-targets.md section 6
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-024
+  stride: E
+  title: C++ shim dereferences or adopts a dangling, forged or double-owned handle to an MPL object
+  components:
+  - aws-esdk-cpp
+  severity: High
+  likelihood: Low
+  risk: Medium
+  bugs: []
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+- id: TM-MPL-026
+  stride: E
+  title: Unauthenticated loopback test server exercises ambient AWS credentials for any local process (new)
+  components:
+  - aws-mpl-test-server
+  severity: Medium
+  likelihood: Low
+  risk: Low
+  bugs: []
+  no_target_category: not_provable
+  no_target_reason: Test-only. The loopback test servers use ambient AWS credentials for any local process; there is no code property for Verus
+  no_target_source: docs/mpl-verification-targets/01-threat-driven.md section 4 and section 6; docs/mpl-verification-targets.md section 6
+  source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
+target_links:
+- target: T01
+  threat: TM-MPL-002
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T01
+  threat: TM-MPL-005
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T02
+  threat: TM-MPL-005
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T03
+  threat: TM-MPL-002
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T04
+  threat: TM-MPL-012
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T05
+  threat: TM-MPL-014
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T06
+  threat: TM-MPL-018
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T06
+  threat: TM-MPL-022
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T06
+  threat: TM-MPL-023
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T07
+  threat: TM-MPL-011
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T09
+  threat: TM-MPL-006
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T09
+  threat: TM-MPL-008
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T10
+  threat: TM-MPL-013
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T11
+  threat: TM-MPL-004
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T12
+  threat: TM-MPL-017
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T13
+  threat: TM-MPL-009
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T13
+  threat: TM-MPL-010
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T14
+  threat: TM-MPL-010
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T15
+  threat: TM-MPL-013
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T15
+  threat: TM-MPL-017
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T16
+  threat: TM-MPL-023
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T17
+  threat: TM-MPL-007
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T18
+  threat: TM-MPL-016
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T19
+  threat: TM-MPL-003
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T20
+  threat: TM-MPL-001
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T20
+  threat: TM-MPL-011
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T20
+  threat: TM-MPL-023
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T21
+  threat: TM-MPL-018
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T22
+  threat: TM-MPL-021
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T23
+  threat: TM-MPL-022
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T24
+  threat: TM-MPL-001
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T25
+  threat: TM-MPL-024
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T26
+  threat: TM-MPL-015
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T27
+  threat: TM-MPL-018
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
+- target: T27
+  threat: TM-MPL-025
+  relation: covers
+  source: docs/mpl-verification-targets/01-threat-driven.md section 6 (Accounting)
