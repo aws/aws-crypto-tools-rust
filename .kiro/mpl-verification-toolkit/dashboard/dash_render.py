@@ -227,6 +227,22 @@ def category_reason(threat):
     return threat.get("no_target_reason") or (threat.get("level_summary") or {}).get("reason")
 
 
+GAP_FOUND_LABEL = "Proof found a gap (failing check)"
+def gap_found(threat):
+    """True when the threat has covers links and every proof behind them has a check that
+    fails on purpose. That check is evidence of a gap, not a clean proof."""
+    claims = [ln for ln in (threat or {}).get("links") or [] if (ln.get("relation") or "covers") == "covers"]
+    return bool(claims) and all(
+        ln.get("parts") and all(p.get("level") == "model_partly" for p in ln["parts"]) for ln in claims)
+def gap_found_badge(threat):
+    prov = " (provisional)" if "provisional" in str(threat.get("title") or "").lower() else ""
+    return (f'<span class="cov-part" title="every linked model proof has a check that fails on purpose; '
+            f'the failure is evidence of a gap, not of a handled threat">{esc(GAP_FOUND_LABEL + prov)}</span>')
+def threat_badge(status, threat):
+    group = coverage_group(status, threat)
+    if group == "covered" and gap_found(threat):
+        return gap_found_badge(threat)
+    return category_badge(group)
 def category_badge(group):
     if group in COVERAGE_LABELS:
         return f'<span class="{COVERAGE_CLASS[group]}">{esc(COVERAGE_LABELS[group])}</span>'
@@ -288,7 +304,7 @@ def level_summary_html(status, threat):
     if not levels:
         return category_html(status, threat)
     return (" · ".join(chip(status, lv) for lv in levels) + " "
-            + category_badge(coverage_group(status, threat)) + failing_marker(threat))
+            + threat_badge(status, threat) + failing_marker(threat))
 
 
 def coverage_tag(status, threat):
@@ -353,7 +369,10 @@ def coverage_summary_html(status):
     return ('<div class="covsum" id="threat-coverage"><table class="grid covtab">'
             '<thead><tr><th>Status</th><th>Group</th><th class="num">Count</th><th>What it means</th></tr>'
             '</thead><tbody>' + "".join(rows) + '</tbody></table>'
-            '<p class="muted">Coverage says how many of the threat\'s linked targets have a model proof. '
+            f'<p class="muted">{sum(1 for x in status.get("threats") or [] if coverage_group(status, x) == "covered" and gap_found(x))} '
+            'of the covered threats are covered only by proofs that have a check failing on purpose. '
+            'That failure is evidence of a gap, so these carry the label "Proof found a gap". '
+            'Coverage says how many of the threat\'s linked targets have a model proof. '
             'It does not say a threat is handled, and it does not say the code is safe. A model proof '
             'checks a hand-written copy of the code under stated assumptions.</p></div>')
 
@@ -502,8 +521,10 @@ def render_summary(status):
                       ", ".join(f"{k} {v}" for k, v in risk.items()) or None))
     cov = th.get("coverage") or {}
     groups = (status.get("threat_coverage") or {}).get("groups") or {}
+    gaps = sum(1 for x in status.get("threats") or []
+               if coverage_group(status, x) == "covered" and gap_found(x))
     tiles.append(tile(esc(cov.get("covered", 0)) + " covered", "threats by coverage",
-                      f"partly {cov.get('partly', 0)}; linked, no proof yet {groups.get('no_proof', 0)}; "
+                      f"{gaps} of these only through a proof with a failing check; partly {cov.get('partly', 0)}; linked, no proof yet {groups.get('no_proof', 0)}; "
                       f"no target {sum(v for k, v in groups.items() if k in CATEGORY_LABELS)}; "
                       f"outside {cov.get('outside_scope', 0)}"))
     tiles.append(tile(f"{esc(bg.get('open'))} open, {esc(bg.get('fixed'))} fixed", "bugs",
@@ -533,6 +554,8 @@ def render_warnbar(status):
     return (f'<details class="warnbar" open><summary>{len(bad)} drift check(s) not ok'
             f'{", " + str(len(missing)) + " source(s) missing" if missing else ""}'
             f' (the generator compares the sources; nothing here was fixed by hand)</summary>'
+            '<p class="muted">A warn line means two sources differ or a tag looks odd. It is a note to read, '
+            'not a failed proof. A fail line means the generator stopped.</p>'
             f'<ul>{"".join(items)}</ul></details>')
 
 
@@ -566,7 +589,7 @@ def proof_cell(t):
     if not p:
         return '<span class="muted">no proof run</span>'
     return (f'<div class="mono">{esc(p.get("file"))}</div>'
-            f'<code>{esc(p.get("result_line"))}</code>'
+            f'<div class="muted">Verus printed:</div><code>{esc(p.get("result_line"))}</code>'
             + (f'<div class="muted">failing on purpose: {esc(", ".join(p.get("failing") or []))}</div>'
                if p.get("failing") else ""))
 
@@ -692,7 +715,9 @@ def target_details(t):
         ("Ranked table status (text)", dash(oracle.get("status_text"))),
         ("Proofs written status (text)", dash(oracle.get("proofs_written_status"))),
         ("Level check", ul(t.get("oracle_mismatch")) if t.get("oracle_mismatch") else "no difference found"),
-        ("Findings", ul(findings) if findings else "none recorded"),
+        ("Findings", ul(findings) if findings else
+         ("see Why a check fails on purpose, in the card above" if (t.get("proof") or {}).get("failing")
+          else "none recorded")),
         ("Mutation checks", dash(t.get("mutation_line") or "not recorded")),
     ])
 
@@ -963,7 +988,7 @@ def render_threat_card(status, ix, th, n):
         head += f' <span class="outside">{esc(outside_label(status))}</span>'
     group = coverage_group(status, th)
     if group != "outside_scope":
-        head += " " + category_badge(group)
+        head += " " + threat_badge(status, th)
     head += failing_marker(th)
     return (f'<div class="card fi" id="th-{esc(th["id"])}" data-ord="{n}" '
             f'data-comps="{attrs_comps(th.get("components"))}" data-tbs="{attrs_comps(ix.threat_boundaries(th))}">'
@@ -1072,7 +1097,7 @@ def proof_row(status, p):
     stale = ' <span class="stale">STALE</span>' if p.get("stale") else ""
     return (f'<tr id="pr-{esc(p["target"])}"><td class="id">{target_link(p["target"])}</td>'
             f'<td class="mono">{esc(p.get("file"))}<div>{esc(p.get("command"))}</div></td>'
-            f'<td><code>{esc(p.get("result_line"))}</code><div class="muted">exit code {esc(p.get("exit_code"))}</div></td>'
+            f'<td><div class="muted">Verus printed:</div><code>{esc(p.get("result_line"))}</code><div class="muted">exit code {esc(p.get("exit_code"))}</div></td>'
             f'<td>{failing or EMPTY}</td>'
             f'<td>{("<details><summary>" + str(len(p.get("hypotheses") or [])) + " listed</summary><ul>" + hyps + "</ul></details>") if hyps else EMPTY}</td>'
             f'<td class="muted">{esc(p.get("mutation_line") or "not recorded")}</td>'

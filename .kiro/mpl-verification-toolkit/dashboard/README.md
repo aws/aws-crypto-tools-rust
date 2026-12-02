@@ -31,7 +31,7 @@ Two other things in this repository are related and stay as they are:
 | Counts | Runs each crate's verify command | No crate has Verus here. The generator runs `verus <file>` once per proof file (`shell=False`, from the repo root). `dash_counts.run_counts` is not called. |
 | Failing checks | A non-zero error count is a hard failure | A failing check the cards list in `expected_failures` is intentional and shown with its explanation. An unexpected failing check, or an expected one that passes, is exit 2. |
 | Link relation | `mitigates` | `covers`. `limits` and `related` are kept. |
-| Threat coverage | `mitigated`, `none`, `outside_scope` | `covered`, `partly`, `none`, `outside_scope`, computed from the links and the target levels. A model proof with a failing check counts as a proof and carries a marker. The page never says a threat is mitigated. |
+| Threat coverage | `mitigated`, `none`, `outside_scope` | `covered`, `partly`, `none`, `outside_scope`, computed from the links and the target levels. A model proof with a failing check counts as a proof and carries a marker. A threat whose every linked proof has a failing check gets the label "Proof found a gap (failing check)" and is counted in the covered group. The page never says a threat is mitigated. |
 | Ids | `A1`, `TB1`, `S1`, `RR1` | Also `TM-MPL-nnn`. `VR-2026-T01` maps to `T01` (`ids.yaml_id_format: "VR-2026-<id>"`, `ids.target_format: "<id>"`). |
 | Recommendations | One doc | Every maintained doc whose role contains "recommendations" (`01-threat-driven.md`, `02-capability-driven.md`). An unparsable chunk is a warning in `generator-notes`. |
 | Crates | Expanded when Verus-enabled | Expanded when the profile entry says `expand: true`. Without `expand`, the old rule applies. |
@@ -169,6 +169,7 @@ the page header and footer.
 | `scores-match-docs` | new | status score and rank against the section 1 table; YAML `priority_score`; no score in the profile or descriptions |
 | `descriptions-match-cards` | new | each description field against the card |
 | `bugs-agree` | new | bug index against the threat model bug table, the targets and the register `bugs` lists |
+| `generator-notes` | kept | notes the generator collected while it ran (for example an unparsable chunk); shown as warn when there are any |
 | `verus-version` | new | profile pin against `verus --version` |
 | `gate-tokens-in-code`, `direct-deps` | dropped | the MPL has no typestate gates and its boundary text has no "reached only through" rule |
 
@@ -198,7 +199,7 @@ the page header and footer.
 The Mermaid copy under `vendor/mermaid/` is kept in git, as in the ESDK. It is 5,537,838 bytes (5.5 MB).
 `VENDOR.md` holds its sha256 (`336df803d87a38b70a01e736e666c8f7601d2ce42f5e47c8fafe5d721074b9a3`).
 The generator checks the hash on every run and refuses to render if it differs. Each generated page is
-about 5.9 MB because Mermaid is inlined. The diagram text comes from `.kiro/mpl-verification-profile/diagrams/`.
+about 6.7 MB because Mermaid is inlined. The diagram text comes from `.kiro/mpl-verification-profile/diagrams/`.
 
 ## Tests
 

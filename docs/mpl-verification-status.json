@@ -1,13 +1,13 @@
 {
   "schema_version": 3,
-  "generated": "2026-12-02T15:28:12",
+  "generated": "2026-12-02T15:34:20",
   "declared_nondeterministic_fields": [
     "generated"
   ],
   "toolkit_version": "1",
   "profile": "MPL",
-  "repo_sha": "bc8218f",
-  "snapshot_note": "Proof results are a snapshot of one Verus run per proof file at generation time; re-run the commands for current numbers.",
+  "repo_sha": "3648272",
+  "snapshot_note": "Proof results are a snapshot of one Verus run per proof file at generation time; re-run the commands for current numbers. Tracked files with uncommitted changes: .kiro/mpl-verification-toolkit/dashboard/README.md, .kiro/mpl-verification-toolkit/dashboard/dash_oracle.py, .kiro/mpl-verification-toolkit/dashboard/dash_render.py, .kiro/mpl-verification-toolkit/dashboard/test_render.py, kiro/mpl-verification-profile/verification-profile.yaml.",
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
   "counts": [],
   "models": {
@@ -151,7 +151,7 @@
       "parts": [
         {
           "label": "",
-          "text": "Write-time EC == KMS-AAD EC == reconstruction EC",
+          "text": "Write-time encryption context == encryption context sent to KMS as additional authenticated data (AAD) == rebuilt encryption context",
           "level": "model_proved",
           "where": "mpl/src/key_store/kms_ops.rs; mpl/src/key_store/branch_key_store.rs; mpl/src/key_store/record.rs",
           "evidence": [
@@ -1071,8 +1071,7 @@
         "TM-MPL-018"
       ],
       "spec_refs": [
-        "spec/framework/aws-kms/aws-kms-hierarchical-keyring.md#ondecrypt (:236-249",
-        "no bound is specified, the proof is stated against the code as baseline assurance)",
+        "spec/framework/aws-kms/aws-kms-hierarchical-keyring.md#ondecrypt (:236-249; no bound is specified, the proof is stated against the code as baseline assurance)",
         "spec/framework/storm-tracking-cryptographic-materials-cache.md#fanout"
       ],
       "yaml_id": "VR-2026-T27",
@@ -2289,8 +2288,7 @@
       ],
       "spec_refs": [
         "spec/shim/shim.md#handles-and-lifetimes (annotated at lib.rs:718-719)",
-        "spec/shim/shim.md, section \"Custom implementations of core-library interfaces\" (:180-204",
-        "the lib.rs annotation at :2037-2054 names it `#adopting-custom-implementations`)",
+        "spec/shim/shim.md, section \"Custom implementations of core-library interfaces\" (:180-204; the lib.rs annotation at :2037-2054 names it `#adopting-custom-implementations`)",
         "spec/shim/esdk-shim.md#create-hierarchical-keyring"
       ],
       "yaml_id": "VR-2026-T25",
@@ -5316,7 +5314,7 @@
     {
       "path": ".kiro/mpl-verification-profile/verification-profile.yaml",
       "role": "profile",
-      "sha256": "7d2e39705420965dee680644c6de461cc5eb7769a5be0c148ced97e81d950978"
+      "sha256": "dfb382bd5963b809480fe30ef30d3743f169aea1ea93ae42e47feef9bac42d76"
     },
     {
       "path": "dashboard/plain-english.json",

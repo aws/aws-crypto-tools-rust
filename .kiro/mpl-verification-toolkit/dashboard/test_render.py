@@ -602,5 +602,19 @@ class DiagramClassesTest(unittest.TestCase):
         self.assertIn("classDef lvl_model_proved fill:#2f6fb0", diagrams["d"]["mermaid"])
 
 
+class MplReviewFixesTest(unittest.TestCase):
+    def test_spec_refs_split_only_outside_parentheses(self):
+        got = dash_oracle.split_spec_refs("a.md#x (:1-2; no bound, stated as baseline); b.md#y")
+        self.assertEqual(got, ["a.md#x (:1-2; no bound, stated as baseline)", "b.md#y"])
+        self.assertEqual(dash_oracle.split_spec_refs("a; b"), ["a", "b"])
+    def test_gap_found_needs_every_covers_proof_to_have_a_failing_check(self):
+        def link(*levels):
+            return {"relation": "covers", "parts": [{"level": lv} for lv in levels]}
+        self.assertTrue(dr.gap_found({"links": [link("model_partly")]}))
+        self.assertFalse(dr.gap_found({"links": [link("model_partly"), link("model_proved")]}))
+        self.assertFalse(dr.gap_found({"links": []}))
+    def test_gap_found_badge_marks_provisional(self):
+        self.assertIn("(provisional)", dr.gap_found_badge({"title": "x (new, provisional)"}))
+        self.assertNotIn("provisional", dr.gap_found_badge({"title": "x"}))
 if __name__ == "__main__":
     unittest.main()

@@ -355,7 +355,7 @@ targets:
   - id: T01
     title: key-store auth-EC builders (kms_ops.rs:49, branch_key_store.rs:132, :1089, :1141)
     parts:
-    - part: Write-time EC == KMS-AAD EC == reconstruction EC
+    - part: Write-time encryption context == encryption context sent to KMS as additional authenticated data (AAD) == rebuilt encryption context
       level: model_proved
       where: mpl/src/key_store/kms_ops.rs; mpl/src/key_store/branch_key_store.rs; mpl/src/key_store/record.rs
     agent: mpl-verus-header-parsing-proofs

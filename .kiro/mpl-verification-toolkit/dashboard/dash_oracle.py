@@ -82,7 +82,16 @@ def split_spec_refs(trace):
         return []
     if isinstance(trace, list):
         return [str(x) for x in trace]
-    return [s.strip() for s in str(trace).split(";") if s.strip()]
+    out, depth, cur = [], 0, ""
+    for ch in str(trace):
+        if ch == ";" and depth == 0:
+            out.append(cur)
+            cur = ""
+            continue
+        depth += (ch == "(") - (ch == ")" and depth > 0)
+        cur += ch
+    out.append(cur)
+    return [x.strip() for x in out if x.strip()]
 
 
 def score_key(text):
