@@ -140,10 +140,10 @@ jobs:
           echo "COVERAGE_REPORTS=$reports" >> "$GITHUB_ENV"
 
       - name: Enforce 100% patch coverage
-        run: diff-cover $COVERAGE_REPORTS --exclude '*/test-server/*' '*/test-server-control/*' --compare-branch 'origin/${{ github.base_ref }}' --fail-under 100
+        run: diff-cover $COVERAGE_REPORTS --exclude '*/test-server/*' '*/test-server-control/*' 'test-server-control/*' --compare-branch 'origin/${{ github.base_ref }}' --fail-under 100
 
       # diff-cover does not check branches.
       - name: Enforce 100% branch coverage of changed lines
         run: >-
           python3 commons/test-server-common/tools/branch_gate.py --base 'origin/${{ github.base_ref }}'
-          --exclude '*/test-server/*' --exclude '*/test-server-control/*' $COVERAGE_REPORTS
+          --exclude '*/test-server/*' --exclude '*/test-server-control/*' --exclude 'test-server-control/*' $COVERAGE_REPORTS
