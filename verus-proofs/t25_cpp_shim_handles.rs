@@ -23,7 +23,7 @@
 // Nothing is left failing on purpose. The Rust code (lib.rs) shows no dereference of a raw pointer that is not
 // dominated by a null check on some path, so no EXPECTED_FAIL obligation was written and none was invented
 // (section 5, F0). The C++ dereferences of a `rust::Box` (site table, C1 and C2) have no null check; they rely on
-// CO1, are not modeled, and are not an EXPECTED_FAIL for the reason given at F0.
+// CO1 (four keyring sites) and CO7 (all 17), are not modeled, and are not an EXPECTED_FAIL for the reason given at F0.
 // Section 5 lists observations O1 to O5: facts the code shows that the property does not state. None is a failing
 // obligation.
 //
@@ -33,8 +33,8 @@
 //      no dereference; a null optional handle (KMS client, DynamoDB client, cache) gives "not supplied" and no
 //      dereference. A non-null pointer is dereferenced once, at that address. (S4, S9, S10.) This is about the
 //      reads in lib.rs. The C++ side dereferences a `rust::Box` at 17 places with no null check (C1, C2): those rely
-//      on caller obligations (CO1 for the four keyring sites, CO7 for the `impl_` pointer at all 17), are not
-//      modeled, and nothing about them is proved.
+//      on caller obligations (CO1 for the four keyring sites built by `adopt`, CO7 for the `std::shared_ptr` that
+//      each of the 17 expressions dereferences first), are not modeled, and nothing about them is proved.
 //   2. Validity of a NON-null pointer is NOT proved. The model carries it as a `requires` named A_VALID on every
 //      entry point (the C++ caller keeps the pointee alive and of the right type). That is the assumption that
 //      makes a non-null dereference safe, and it belongs to the C++ side (spec shim.md :174-178).
@@ -83,28 +83,39 @@
 //  C1  C++ pointer fields built from a Box: `&*options.kms_client_->impl_->handle` (EncryptionSDK.cpp :501),
 //      `&*options.ddb_client_->impl_->handle` (:502), `&*key_store.impl_->handle` (:560),
 //      `&*options.cache_->impl_->handle` (:564), `&*keyring.impl_->handle` (:596 :628 :646 :663). Eight C++
-//      dereferences of a `rust::Box` (`*` on the Box). No null check in the C++ code (code reading). Status: RELIES
-//      ON THE C++ CALLER, NOT modeled, nothing proved. Two preconditions:
-//        (a) Keyring sites only (:596 :628 :646 :663): the Box is non-null if the `adopt` argument kept CO1 (a Box
-//            made by `adopt` holds `from_raw(raw_handle)`, :546).
-//        (b) All eight sites: the wrapper's `impl_` (a `std::shared_ptr`, dereferenced first) is non-null, CO7.
-//            The other four sites (:501 :502 :560 :564) take a Box that C++ got from a `create_*` bridge call
-//            (`Box<T>` return, code reading); `adopt` cannot produce it, so CO1 does not apply to them.
+//      dereferences of a `rust::Box` (`*` on the Box). No null check on the Box or on `impl_` (code reading).
+//      The `if (options.kms_client_)` style tests at :501 :502 :564 test the `std::optional`, not `impl_`. Status:
+//      RELIES ON THE C++ CALLER, NOT modeled, nothing proved. Each site has its own preconditions:
+//        :596 :628 :646 :663 (keyring): CO7 for `keyring.impl_`. If the keyring was made by `adopt`, the Box is
+//            non-null only if its argument kept CO1 (the Box holds `from_raw(raw_handle)`, :546). A keyring made
+//            by `RawAesKeyring` or `HierarchicalKeyring` holds a Box from a `create_*` bridge call. A moved-from
+//            `Keyring` keeps its `impl_`: the class declares a destructor (EncryptionSDK.h :654), so there is no
+//            implicit move and a move copies (code reading, not compiled). A null `impl_` here needs a derived
+//            class that passes a null `shared_ptr` to the protected constructor (:651).
+//        :501 :502 (KmsClient, DdbClient in `KeyStoreOptions`), :560 (KeyStore), :564 (cache): CO7 for the
+//            wrapper's `impl_`. The Box comes from a `create_*` bridge call (`Box<T>` return, code reading), so
+//            `adopt` cannot produce it and CO1 does not apply.
 //      The Rust null check of R1 to R8 runs after these derefs, so it does not dominate them.
-//  C2  C++ reference arguments `*impl_->handle` and `*http->handle`/`*box` at :435 :443 :455 :463 :471 :681 :688
-//      :702 :709 (nine sites, the call sites of Q1). Same status as C1: no null check, RELIES ON THE C++ CALLER,
-//      NOT modeled. Precondition: CO7 (`impl_` non-null) and a Box that came from a `create_*` bridge call. CO1
-//      does not apply: none of these nine boxes is built by `adopt`.
+//  C2  C++ reference arguments at :435 :443 :455 :463 :471 :681 :688 :702 :709 (nine sites, the call sites of Q1).
+//      Same status as C1: no null check on the Box, RELIES ON THE C++ CALLER, NOT modeled. CO1 does not apply:
+//      none of these nine boxes is built by `adopt`; each comes from a `create_*` bridge call. Per site:
+//        :443 :455 (KmsClient `this`), :471 (DdbClient `this`), :681 :688 (EncryptStream `this`), :702 :709
+//            (DecryptStream `this`): CO7 for `this->impl_`.
+//        :435 :463 (`*http->handle` in the KmsClient and DdbClient constructors): `http` is `cfg.impl_->
+//            http_client`, and the expression `http ? .. *http->handle : ..` tests it, so a moved-from `HttpClient`
+//            (null `http`) takes the other branch and does not reach the deref. The unchecked first deref is
+//            `cfg.impl_` (:434-435, :462-463): CO7 for the `AwsSdkClientConfig` argument.
 //      Why C1 and C2 are not an EXPECTED_FAIL: the preconditions are caller obligations. CO1 is documented
 //      (EncryptionSDK.h :659 and :661: an `adopt` argument that is not a value `into_keyring_handle` returned is
 //      undefined behavior), so an empty keyring Box is reachable through a caller that breaks CO1, for example
-//      `Keyring::adopt(nullptr)`. CO7 is not documented in the header text read. The declarations of KmsClient,
-//      DdbClient, KeyStore, HttpClient, EncryptStream and DecryptStream (EncryptionSDK.h :524 :559 :582 :617
-//      :1060 :1092) declare no destructor, copy or move operation, so (code reading, not compiled) the compiler
-//      generates a move that leaves `impl_` null: `auto s2 = std::move(s); s.write(..)` would dereference a null
-//      `impl_` at EncryptionSDK.cpp :681. That is a caller error, not a path in the shim's own code. No path that
-//      breaks CO1 or CO7 without a caller error was found in the code read, and the property of this file is about
-//      the Rust reads. It is observation O2.
+//      `Keyring::adopt(nullptr)`; that concerns the four keyring sites only. CO7 is not documented in the header
+//      text read. The declarations of AwsSdkClientConfig, KmsClient, DdbClient, KeyStore, EncryptStream,
+//      DecryptStream and CryptographicMaterialsCache (EncryptionSDK.h :535 :559 :582 :617 :1060 :1092 :669)
+//      declare no destructor, copy or move operation, so (code reading, not compiled) the compiler generates a
+//      move that leaves `impl_` null: `auto s2 = std::move(s); s.write(..)` would dereference a null `impl_` at
+//      EncryptionSDK.cpp :681. That is a caller error, not a path in the shim's own code. No path that breaks CO1
+//      or CO7 without a caller error was found in the code read, and the property of this file is about the
+//      Rust reads. It is observation O2.
 //  Q2  `into_keyring_handle` (:2059-2066) and C++ `adopt` (:541-547). Rust half: given A_BOX_NEW (assumed: the
 //      address is non-null and held by no other live handle), the model derives that the heap invariant holds after
 //      the new allocation is added (S5, S11). C++ half: RELIES ON THE C++ CALLER (CO1 to CO6 below), ASSUMED, not
@@ -139,9 +150,12 @@
 //           NOT modeled.
 //  CO6      A custom keyring keeps its own dependencies alive and handles its own thread safety
 //           (EncryptionSDK.h :642-645). NOT modeled.
-//  CO7      At each of the 17 C++ dereferences of a `rust::Box` (C1, C2) the wrapper's `impl_` (a
-//           `std::shared_ptr`, dereferenced first) is non-null, i.e. the wrapper object was not moved from
-//           (code reading of EncryptionSDK.h; not found in the header text as a documented obligation). NOT modeled.
+//  CO7      At each of the 17 C++ dereferences of a `rust::Box` (C1, C2) the `std::shared_ptr` that the expression
+//           dereferences first is non-null: `impl_` of the wrapper named at the site, or `cfg.impl_` at :435 and
+//           :463, where `http` is tested by the expression itself. For the types with no declared destructor,
+//           copy or move this means the object was not moved from (code reading of EncryptionSDK.h, not
+//           compiled). A `Keyring` declares a destructor (:654), so a move of it copies. Not found in the header
+//           text as a documented obligation. NOT modeled.
 //  A_CXX    The `cxx` bridge passes pointer values and references unchanged, builds `&T` only from a valid C++
 //           reference, and its drop glue frees the allocation `Box::into_raw` made. Not examined.
 //  The C++ `adopt` checks none of CO1 to CO5 (EncryptionSDK.cpp :546; H_ADOPT_NO_CHECK). CO7 is about the
@@ -423,11 +437,12 @@
 //      (C1, C2: EncryptionSDK.cpp :501 :502 :560 :564 :596 :628 :646 :663 and :435 :443 :455 :463 :471 :681 :688
 //      :702 :709) have no null check. They are not an EXPECTED_FAIL because the code shows no path that reaches
 //      one of them with an empty Box or a null `impl_` without a caller error. For the four keyring sites (:596
-//      :628 :646 :663) the Box is non-null when `adopt` is called as documented (EncryptionSDK.h :659 and :661),
-//      which is CO1. For all 17 the wrapper's `impl_` must be non-null (CO7). The other 13 sites dereference boxes
-//      that C++ got from `create_*` bridge calls, so CO1 does not apply to them. CO1 and CO7 are caller obligations
-//      that are assumed and not proved; the sites are not modeled, and the property proved here says nothing
-//      about them.
+//      :628 :646 :663), a keyring made by `adopt` has a non-null Box when `adopt` is called as documented
+//      (EncryptionSDK.h :659 and :661), which is CO1. For all 17 the first-dereferenced `std::shared_ptr` must be
+//      non-null (CO7: `impl_` of the wrapper, or `cfg.impl_` at :435 and :463). The other 13 sites dereference
+//      boxes that C++ got from `create_*` bridge calls, so CO1 does not apply to them. CO1 and CO7 are caller
+//      obligations that are assumed and not proved; the sites are not modeled, and the property proved here says
+//      nothing about them.
 //  Observations (facts the code shows that the property does not state; none is a failing obligation, none is
 //  recorded as a bug):
 //  O1  The C++ `Keyring::adopt` has no null, type or ownership check (EncryptionSDK.cpp :546). The shim spec says
