@@ -1,11 +1,11 @@
 {
   "generated": {
-    "commit": "0fd529c8851e5e0893113cac213b123a8b9a0a0e",
-    "commit_short": "0fd529c",
+    "commit": "2d2db648fa9752e46144fd6d0ebd74d8d46bf772",
+    "commit_short": "2d2db64",
     "branch": "MPL-Verus",
     "sources_clean": true,
     "dirty_paths": [],
-    "timestamp_utc": "2026-12-02T19:38:39Z",
+    "timestamp_utc": "2026-12-03T00:22:55Z",
     "generator": "dashboard/generate_dashboard.py",
     "schema_version": 1,
     "commit_meaning": "the commit whose docs/ and verus-proofs/ were read; the dashboard files are committed after it"
@@ -4910,9 +4910,7 @@
           "state": "current"
         }
       ],
-      "bugs": [
-        "BUG-07"
-      ]
+      "bugs": []
     },
     {
       "id": "TM-MPL-012",
@@ -5041,9 +5039,7 @@
           "state": "current"
         }
       ],
-      "bugs": [
-        "BUG-03"
-      ]
+      "bugs": []
     },
     {
       "id": "TM-MPL-018",
@@ -5143,9 +5139,7 @@
           "state": null
         }
       ],
-      "bugs": [
-        "BUG-01"
-      ]
+      "bugs": []
     },
     {
       "id": "TM-MPL-023",
@@ -5247,7 +5241,6 @@
       "open": true,
       "threats": [
         "TM-MPL-018",
-        "TM-MPL-022",
         "TM-MPL-023"
       ],
       "targets": [
@@ -5317,8 +5310,7 @@
       "status_doc": "Fixed on main (`e9bde48`, #98)",
       "open": false,
       "threats": [
-        "TM-MPL-013",
-        "TM-MPL-017"
+        "TM-MPL-013"
       ],
       "targets": [
         "T15"
@@ -5457,7 +5449,6 @@
       "status_doc": "Still present (a and b)",
       "open": true,
       "threats": [
-        "TM-MPL-011",
         "TM-MPL-015",
         "TM-MPL-023"
       ],
@@ -5760,7 +5751,7 @@
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
-      "sha256": "5c953540ee044a0b6424d0d76a0957c34b85c7a2fda0cf3095e165877e5e57a9"
+      "sha256": "e077d8482813d2b721743cdea0e2c5bb1cafa0c907e1feebc937f8d37044d562"
     },
     {
       "path": "docs/mpl-verification-targets/02-capability-driven.md",
@@ -5772,7 +5763,7 @@
     },
     {
       "path": "docs/mpl-bug-reports/README.md",
-      "sha256": "7c3b894c4fb72980544e86cb1c49e8a82ffb4684e8372ff73dc4f238cceed839"
+      "sha256": "a40c91ef84dfe4edfb45f61f53af32661225c15e8f4bf308adf43ba700eee639"
     },
     {
       "path": "verus-proofs/README.md",

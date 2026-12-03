@@ -1,12 +1,12 @@
 {
   "schema_version": 3,
-  "generated": "2026-12-02T15:38:53",
+  "generated": "2026-12-02T16:20:43",
   "declared_nondeterministic_fields": [
     "generated"
   ],
   "toolkit_version": "1",
   "profile": "MPL",
-  "repo_sha": "d402c26",
+  "repo_sha": "2d2db64",
   "snapshot_note": "Proof results are a snapshot of one Verus run per proof file at generation time; re-run the commands for current numbers.",
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
   "counts": [],
@@ -5070,7 +5070,6 @@
       "open": true,
       "threats": [
         "TM-MPL-018",
-        "TM-MPL-022",
         "TM-MPL-023"
       ],
       "targets": [
@@ -5119,8 +5118,7 @@
       "status_doc": "Fixed on main (`e9bde48`, #98)",
       "open": false,
       "threats": [
-        "TM-MPL-013",
-        "TM-MPL-017"
+        "TM-MPL-013"
       ],
       "targets": [
         "T15"
@@ -5217,7 +5215,6 @@
       "status_doc": "Still present (a and b)",
       "open": true,
       "threats": [
-        "TM-MPL-011",
         "TM-MPL-015",
         "TM-MPL-023"
       ],
@@ -5324,7 +5321,7 @@
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
       "role": "recommendations",
-      "sha256": "5c953540ee044a0b6424d0d76a0957c34b85c7a2fda0cf3095e165877e5e57a9"
+      "sha256": "e077d8482813d2b721743cdea0e2c5bb1cafa0c907e1feebc937f8d37044d562"
     },
     {
       "path": "docs/mpl-verification-targets/02-capability-driven.md",
@@ -5339,7 +5336,7 @@
     {
       "path": "docs/mpl-bug-reports/README.md",
       "role": "bug_index",
-      "sha256": "7c3b894c4fb72980544e86cb1c49e8a82ffb4684e8372ff73dc4f238cceed839"
+      "sha256": "a40c91ef84dfe4edfb45f61f53af32661225c15e8f4bf308adf43ba700eee639"
     },
     {
       "path": "verus-proofs/README.md",
@@ -5349,7 +5346,7 @@
     {
       "path": ".kiro/mpl-verification-profile/threat-register.yaml",
       "role": "threat_register",
-      "sha256": "b0ad890747c139b957543fd14d2acb6cf2f6406629a75a3a5f99c1f92dcae094",
+      "sha256": "3461c9f6680eba2490527d80aacc8d5b15db0922286a2027bd5f5a500cd74bfd",
       "baseline": "851977d"
     },
     {
@@ -5513,33 +5510,8 @@
     },
     {
       "id": "tag-vs-target",
-      "status": "warn",
-      "detail": [
-        "TM-MPL-002 -> T01 (-): part lives in aws-crypto-mpl::key_store::branch_key_store; TM-MPL-002 is tagged aws-crypto-mpl::key_store::kms_ops",
-        "TM-MPL-002 -> T01 (-): part lives in aws-crypto-mpl::key_store::record; TM-MPL-002 is tagged aws-crypto-mpl::key_store::kms_ops",
-        "TM-MPL-018 -> T06 (-): part lives in aws-crypto-mpl::aws_kms::hierarchical_keyring; TM-MPL-018 is tagged aws-crypto-mpl::cmc::storm_tracking",
-        "TM-MPL-022 -> T06 (-): part lives in aws-crypto-mpl::aws_kms::hierarchical_keyring; TM-MPL-022 is tagged aws-crypto-mpl::cmc::local, aws-crypto-mpl::cmc::default",
-        "TM-MPL-022 -> T06 (-): part lives in aws-crypto-mpl::cmc::storm_tracking; TM-MPL-022 is tagged aws-crypto-mpl::cmc::local, aws-crypto-mpl::cmc::default",
-        "TM-MPL-023 -> T06 (-): part lives in aws-crypto-mpl::cmc::storm_tracking; TM-MPL-023 is tagged aws-crypto-mpl::aws_kms::branch_key_wrap, aws-crypto-mpl::keyring, aws-crypto-mpl::aws_kms::hierarchical_keyring, aws-crypto-mpl::cmm::default_cmm",
-        "TM-MPL-008 -> T09 (-): part lives in aws-crypto-mpl::structures::materials_checks; TM-MPL-008 is tagged aws-crypto-mpl::structures::commitment_policy, aws-crypto-mpl::cmm::default_cmm",
-        "TM-MPL-013 -> T10 (-): part lives in aws-crypto-mpl::aws_kms::hierarchical_keyring; TM-MPL-013 is tagged aws-crypto-mpl::aws_kms::branch_key_wrap",
-        "TM-MPL-009 -> T13 (-): part lives in aws-crypto-mpl::aws_kms::hierarchical_keyring; TM-MPL-009 is tagged aws-crypto-mpl::aws_kms::cache_entry_identifier",
-        "TM-MPL-013 -> T15 (-): part lives in aws-crypto-mpl::structures::encryption_context; TM-MPL-013 is tagged aws-crypto-mpl::aws_kms::branch_key_wrap",
-        "TM-MPL-017 -> T15 (-): part lives in aws-crypto-mpl::structures::encryption_context; TM-MPL-017 is tagged aws-crypto-mpl::cmm::default_cmm",
-        "TM-MPL-023 -> T16 (-): part lives in aws-crypto-mpl::structures::encryption_context; TM-MPL-023 is tagged aws-crypto-mpl::aws_kms::branch_key_wrap, aws-crypto-mpl::keyring, aws-crypto-mpl::aws_kms::hierarchical_keyring, aws-crypto-mpl::cmm::default_cmm",
-        "TM-MPL-023 -> T16 (-): part lives in aws-crypto-mpl::aws_kms::mrk_match; TM-MPL-023 is tagged aws-crypto-mpl::aws_kms::branch_key_wrap, aws-crypto-mpl::keyring, aws-crypto-mpl::aws_kms::hierarchical_keyring, aws-crypto-mpl::cmm::default_cmm",
-        "TM-MPL-023 -> T16 (-): part lives in aws-crypto-mpl::aws_kms::cache_entry_identifier; TM-MPL-023 is tagged aws-crypto-mpl::aws_kms::branch_key_wrap, aws-crypto-mpl::keyring, aws-crypto-mpl::aws_kms::hierarchical_keyring, aws-crypto-mpl::cmm::default_cmm",
-        "TM-MPL-023 -> T16 (-): part lives in aws-crypto-mpl::key_store::branch_key_store; TM-MPL-023 is tagged aws-crypto-mpl::aws_kms::branch_key_wrap, aws-crypto-mpl::keyring, aws-crypto-mpl::aws_kms::hierarchical_keyring, aws-crypto-mpl::cmm::default_cmm",
-        "TM-MPL-023 -> T16 (-): part lives in aws-crypto-mpl::aws_kms::user_agent; TM-MPL-023 is tagged aws-crypto-mpl::aws_kms::branch_key_wrap, aws-crypto-mpl::keyring, aws-crypto-mpl::aws_kms::hierarchical_keyring, aws-crypto-mpl::cmm::default_cmm",
-        "TM-MPL-007 -> T17 (-): part lives in aws-crypto-mpl::key_store::kms_config; TM-MPL-007 is tagged aws-crypto-mpl::key_store::kms_ops",
-        "TM-MPL-018 -> T21 (-): part lives in aws-crypto-mpl::aws_kms::hierarchical_keyring; TM-MPL-018 is tagged aws-crypto-mpl::cmc::storm_tracking",
-        "TM-MPL-021 -> T22 (-): part lives in aws-crypto-mpl::keyring::raw_aes_keyring; TM-MPL-021 is tagged aws-crypto-mpl::structures, aws-crypto-mpl::error",
-        "TM-MPL-021 -> T22 (-): part lives in aws-mpl-primitives::ecdsa; TM-MPL-021 is tagged aws-crypto-mpl::structures, aws-crypto-mpl::error",
-        "TM-MPL-021 -> T22 (-): part lives in aws-mpl-primitives::error; TM-MPL-021 is tagged aws-crypto-mpl::structures, aws-crypto-mpl::error",
-        "TM-MPL-015 -> T26 (-): part lives in aws-crypto-mpl::aws_kms::hierarchical_keyring; TM-MPL-015 is tagged aws-crypto-mpl::structures, aws-crypto-mpl::aws_kms::branch_key_wrap, aws-crypto-mpl::keyring::raw_aes_keyring, aws-mpl-primitives, aws-crypto-mpl::cmc::local",
-        "TM-MPL-015 -> T26 (-): part lives in aws-crypto-mpl::key_store::kms_ops; TM-MPL-015 is tagged aws-crypto-mpl::structures, aws-crypto-mpl::aws_kms::branch_key_wrap, aws-crypto-mpl::keyring::raw_aes_keyring, aws-mpl-primitives, aws-crypto-mpl::cmc::local",
-        "TM-MPL-018 -> T27 (-): part lives in aws-crypto-mpl::aws_kms::hierarchical_keyring; TM-MPL-018 is tagged aws-crypto-mpl::cmc::storm_tracking"
-      ]
+      "status": "ok",
+      "detail": []
     },
     {
       "id": "diagram-nodes",
@@ -5588,24 +5560,13 @@
     },
     {
       "id": "bugs-agree",
-      "status": "warn",
-      "detail": [
-        "BUG-01: bug index threats TM-MPL-018, TM-MPL-022, TM-MPL-023; the threat model table TM-MPL-018, TM-MPL-023",
-        "BUG-03: bug index threats TM-MPL-013, TM-MPL-017; the threat model table TM-MPL-013",
-        "BUG-07: bug index threats TM-MPL-011, TM-MPL-015, TM-MPL-023; the threat model table TM-MPL-015, TM-MPL-023"
-      ]
+      "status": "ok",
+      "detail": []
     },
     {
       "id": "verus-version",
       "status": "ok",
       "detail": []
-    },
-    {
-      "id": "generator-notes",
-      "status": "warn",
-      "detail": [
-        "unparsable recommendation chunk in 01-threat-driven.md (near 'id: VR-2026-T08'): mapping values are not allowed here"
-      ]
     }
   ],
   "components": [
@@ -6154,7 +6115,8 @@
         }
       ],
       "threats": [
-        "TM-MPL-004"
+        "TM-MPL-004",
+        "TM-MPL-023"
       ],
       "assets": [],
       "no_spec": null,
@@ -6272,6 +6234,7 @@
       ],
       "threats": [
         "TM-MPL-010",
+        "TM-MPL-023",
         "TM-MPL-009"
       ],
       "assets": [],
@@ -6364,9 +6327,14 @@
       ],
       "threats": [
         "TM-MPL-003",
+        "TM-MPL-013",
+        "TM-MPL-015",
         "TM-MPL-010",
+        "TM-MPL-018",
+        "TM-MPL-022",
         "TM-MPL-023",
-        "TM-MPL-025"
+        "TM-MPL-025",
+        "TM-MPL-009"
       ],
       "assets": [],
       "no_spec": null,
@@ -6398,7 +6366,9 @@
           "level": "not_started"
         }
       ],
-      "threats": [],
+      "threats": [
+        "TM-MPL-023"
+      ],
       "assets": [],
       "no_spec": "builds the KMS user-agent override; named only by the exclusion of TM-MPL-020",
       "inline": false
@@ -6642,6 +6612,8 @@
       ],
       "threats": [
         "TM-MPL-018",
+        "TM-MPL-022",
+        "TM-MPL-023",
         "TM-MPL-025"
       ],
       "assets": [],
@@ -6857,8 +6829,10 @@
         }
       ],
       "threats": [
+        "TM-MPL-002",
         "TM-MPL-005",
-        "TM-MPL-016"
+        "TM-MPL-016",
+        "TM-MPL-023"
       ],
       "assets": [
         "A7"
@@ -6994,7 +6968,8 @@
         }
       ],
       "threats": [
-        "TM-MPL-004"
+        "TM-MPL-004",
+        "TM-MPL-007"
       ],
       "assets": [
         "A11"
@@ -7061,6 +7036,7 @@
       "threats": [
         "TM-MPL-002",
         "TM-MPL-005",
+        "TM-MPL-015",
         "TM-MPL-007"
       ],
       "assets": [],
@@ -7112,6 +7088,7 @@
         }
       ],
       "threats": [
+        "TM-MPL-002",
         "TM-MPL-005"
       ],
       "assets": [
@@ -7505,6 +7482,7 @@
       "threats": [
         "TM-MPL-001",
         "TM-MPL-015",
+        "TM-MPL-021",
         "TM-MPL-011"
       ],
       "assets": [
@@ -7866,7 +7844,11 @@
           "level": "model_proved"
         }
       ],
-      "threats": [],
+      "threats": [
+        "TM-MPL-013",
+        "TM-MPL-017",
+        "TM-MPL-023"
+      ],
       "assets": [
         "A8"
       ],
@@ -7953,7 +7935,8 @@
         }
       ],
       "threats": [
-        "TM-MPL-006"
+        "TM-MPL-006",
+        "TM-MPL-008"
       ],
       "assets": [],
       "no_spec": null,
@@ -8017,7 +8000,9 @@
           "level": "model_proved"
         }
       ],
-      "threats": [],
+      "threats": [
+        "TM-MPL-021"
+      ],
       "assets": [],
       "no_spec": null,
       "inline": false,
@@ -8077,7 +8062,9 @@
           "level": "model_proved"
         }
       ],
-      "threats": [],
+      "threats": [
+        "TM-MPL-021"
+      ],
       "assets": [],
       "no_spec": null,
       "inline": false,
@@ -9148,7 +9135,9 @@
       "entry_point": null,
       "actors": null,
       "components": [
-        "aws-crypto-mpl::key_store::kms_ops"
+        "aws-crypto-mpl::key_store::kms_ops",
+        "aws-crypto-mpl::key_store::branch_key_store",
+        "aws-crypto-mpl::key_store::record"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -9416,7 +9405,9 @@
       "entry_point": null,
       "actors": null,
       "components": [
-        "aws-crypto-mpl::aws_kms::branch_key_wrap"
+        "aws-crypto-mpl::aws_kms::branch_key_wrap",
+        "aws-crypto-mpl::aws_kms::hierarchical_keyring",
+        "aws-crypto-mpl::structures::encryption_context"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -9549,7 +9540,8 @@
       "entry_point": null,
       "actors": null,
       "components": [
-        "aws-crypto-mpl::cmm::default_cmm"
+        "aws-crypto-mpl::cmm::default_cmm",
+        "aws-crypto-mpl::structures::encryption_context"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -9559,9 +9551,7 @@
       "spec_note": null,
       "relies_on": [],
       "risk": "Medium",
-      "bugs": [
-        "BUG-03"
-      ],
+      "bugs": [],
       "links": [
         {
           "target": "T12",
@@ -9666,7 +9656,9 @@
         "aws-crypto-mpl::aws_kms::branch_key_wrap",
         "aws-crypto-mpl::keyring::raw_aes_keyring",
         "aws-mpl-primitives",
-        "aws-crypto-mpl::cmc::local"
+        "aws-crypto-mpl::cmc::local",
+        "aws-crypto-mpl::aws_kms::hierarchical_keyring",
+        "aws-crypto-mpl::key_store::kms_ops"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -9726,7 +9718,10 @@
       "actors": null,
       "components": [
         "aws-crypto-mpl::structures",
-        "aws-crypto-mpl::error"
+        "aws-crypto-mpl::error",
+        "aws-crypto-mpl::keyring::raw_aes_keyring",
+        "aws-mpl-primitives::ecdsa",
+        "aws-mpl-primitives::error"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -9861,7 +9856,8 @@
       "entry_point": null,
       "actors": null,
       "components": [
-        "aws-crypto-mpl::cmc::storm_tracking"
+        "aws-crypto-mpl::cmc::storm_tracking",
+        "aws-crypto-mpl::aws_kms::hierarchical_keyring"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -9956,7 +9952,9 @@
       "actors": null,
       "components": [
         "aws-crypto-mpl::cmc::local",
-        "aws-crypto-mpl::cmc::default"
+        "aws-crypto-mpl::cmc::default",
+        "aws-crypto-mpl::aws_kms::hierarchical_keyring",
+        "aws-crypto-mpl::cmc::storm_tracking"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -9966,9 +9964,7 @@
       "spec_note": null,
       "relies_on": [],
       "risk": "Low",
-      "bugs": [
-        "BUG-01"
-      ],
+      "bugs": [],
       "links": [
         {
           "target": "T06",
@@ -10036,7 +10032,13 @@
         "aws-crypto-mpl::aws_kms::branch_key_wrap",
         "aws-crypto-mpl::keyring",
         "aws-crypto-mpl::aws_kms::hierarchical_keyring",
-        "aws-crypto-mpl::cmm::default_cmm"
+        "aws-crypto-mpl::cmm::default_cmm",
+        "aws-crypto-mpl::cmc::storm_tracking",
+        "aws-crypto-mpl::structures::encryption_context",
+        "aws-crypto-mpl::aws_kms::mrk_match",
+        "aws-crypto-mpl::aws_kms::cache_entry_identifier",
+        "aws-crypto-mpl::key_store::branch_key_store",
+        "aws-crypto-mpl::aws_kms::user_agent"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -10256,7 +10258,8 @@
       "entry_point": null,
       "actors": null,
       "components": [
-        "aws-crypto-mpl::key_store::kms_ops"
+        "aws-crypto-mpl::key_store::kms_ops",
+        "aws-crypto-mpl::key_store::kms_config"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -10316,7 +10319,8 @@
       "entry_point": null,
       "actors": null,
       "components": [
-        "aws-crypto-mpl::aws_kms::cache_entry_identifier"
+        "aws-crypto-mpl::aws_kms::cache_entry_identifier",
+        "aws-crypto-mpl::aws_kms::hierarchical_keyring"
       ],
       "scope": "in_scope",
       "scope_reason": null,
@@ -10387,9 +10391,7 @@
       "spec_note": null,
       "relies_on": [],
       "risk": "Medium",
-      "bugs": [
-        "BUG-07"
-      ],
+      "bugs": [],
       "links": [
         {
           "target": "T07",
@@ -10564,7 +10566,8 @@
       "actors": null,
       "components": [
         "aws-crypto-mpl::structures::commitment_policy",
-        "aws-crypto-mpl::cmm::default_cmm"
+        "aws-crypto-mpl::cmm::default_cmm",
+        "aws-crypto-mpl::structures::materials_checks"
       ],
       "scope": "in_scope",
       "scope_reason": null,
