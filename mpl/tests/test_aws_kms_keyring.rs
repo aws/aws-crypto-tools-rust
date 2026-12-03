@@ -126,11 +126,19 @@ async fn on_decrypt_err(
 
 #[tokio::test]
 async fn builder_setters_and_getters() {
-    let keyring = AwsKmsKeyring::builder()
+    let builder = AwsKmsKeyring::builder()
         .kms_key_id(KEY_ARN)
         .kms_client(kms_client("{}"))
         .grant_tokens("first")
-        .grant_tokens("second")
+        .grant_tokens("second");
+    assert_eq!(builder.get_kms_key_id().as_deref(), Some(KEY_ARN));
+    assert!(builder.get_kms_client().is_some());
+    assert_eq!(
+        builder.get_grant_tokens().as_deref(),
+        Some(&["first".to_string(), "second".to_string()][..])
+    );
+
+    let keyring = builder
         .build()
         .await
         .unwrap();
