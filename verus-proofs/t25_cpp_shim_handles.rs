@@ -1,10 +1,17 @@
 // =============================================================================
 // VR-2026-T25 (rank 30 of the ranked table, 24 of the threat-driven table, TM-MPL-024, score 1.44): the C++ shim
-//   raw handles. `require_handle` (esdk/shims/aws-esdk-cpp/src/lib.rs :715-729), the optional client and cache
-//   handles (:1570, :1571, :1661), `into_keyring_handle` (:2059-2066) and, on the C++ side, `Keyring::adopt`
-//   (src/EncryptionSDK.cpp :541-547). Property: every dereference of a raw handle is dominated by a null check;
+//   raw handles. `require_handle` (esdk/shims/aws-esdk-cpp/src/lib.rs :761-775), the optional client and cache
+//   handles (:1640, :1641, :1732), `into_keyring_handle` (:2130-2137) and, on the C++ side, `Keyring::adopt`
+//   (src/EncryptionSDK.cpp :556-562). Property: every dereference of a raw handle is dominated by a null check;
 //   the Rust half of `Keyring::adopt` (a non-null, unique `Box`) holds; the C++ half is a caller obligation and is
 //   listed as one below, not proved.
+//
+// REFRESHED after main's C++ shim changes. The shim was last re-read at main commit ffed590 (it contains 4a35eeb,
+// "forward the Rust ESDK's Cargo features", and ffed590, "not safe across fork()"), merged into MPL-Verus as 3d8f5b8.
+// The merge changed `src/lib.rs`, `src/EncryptionSDK.cpp` and `include/aws/esdk/EncryptionSDK.h` only by cfg(feature)
+// gating, imports and a new Config.h include in the header. The text of every modeled site is the same; the line
+// numbers moved and are re-checked against the new files. Handle sites exist or not by Cargo feature: see D7. One
+// caller obligation was added (CO8, the README's fork() note). Result unchanged: 31 verified, 0 errors.
 //
 // Run:  ~/verus/verus verus-proofs/t25_cpp_shim_handles.rs
 // This file is NOT part of any cargo build (it lives outside mpl/, prim/, esdk/).
@@ -28,7 +35,8 @@
 // obligation.
 //
 // THE ANSWER IN FIVE LINES
-//   1. Null domination (PROVED in the model). Each of the eight places where the shim reads a raw-pointer field
+//   1. Null domination (PROVED in the model). Each of the eight places where the shim reads a raw-pointer field (all eight exist only in the build with the
+//      default features; D7)
 //      goes through a null check first. A null required handle (keyring, key store) gives a Validation error and
 //      no dereference; a null optional handle (KMS client, DynamoDB client, cache) gives "not supplied" and no
 //      dereference. A non-null pointer is dereferenced once, at that address. (S4, S9, S10.) This is about the
@@ -52,83 +60,89 @@
 //
 // -----------------------------------------------------------------------------
 // SITE TABLE. Evidence levels: PROVED (model) / ASSUMED (caller obligation) / CODE READING.
-// Line numbers are in the MPL repo at HEAD f85c419, checked against the files. "C++ side" lines are in
-// esdk/shims/aws-esdk-cpp/src/EncryptionSDK.cpp. Handle types: the eight `type X;` of the bridge, lib.rs :425-476.
+// Line numbers are in the MPL repo at merge 3d8f5b8 (main at ffed590), checked against the files. "C++ side" lines are in
+// esdk/shims/aws-esdk-cpp/src/EncryptionSDK.cpp. Handle types: the eight `type X;` of the bridge, lib.rs :452-518.
 // -----------------------------------------------------------------------------
 //  Raw-pointer fields (6 fields, 5 handle types) and their read sites (8). `site` is the `ReadSite` tag.
 //  ID  site          handle type (field)                       read at  unsafe expr            null part                         non-null validity
-//  R1  Encrypt       Keyring (EncryptInput.keyring :274)        :1287    U1 `&*ptr` :728 (via    NULL-DOMINATED (proved, model):   relies on C++ caller
+//  R1  Encrypt       Keyring (EncryptInput.keyring :298)        :1345    U1 `&*ptr` :774 (via    NULL-DOMINATED (proved, model):   relies on C++ caller
 //                                                                        require_handle)         null -> Validation, no deref      (A_VALID); C++ builds it
-//                                                                                                                                  at :596
-//  R2  Decrypt       Keyring (DecryptInput.keyring :300)        :1331    U1                      NULL-DOMINATED (proved, model)    relies on C++ caller; :628
-//  R3  EncryptStream Keyring (EncryptInput.keyring :274)        :1942    U1                      NULL-DOMINATED (proved, model)    relies on C++ caller; :646
-//  R4  DecryptStream Keyring (DecryptInput.keyring :300)        :1985    U1                      NULL-DOMINATED (proved, model)    relies on C++ caller; :663
-//  R5  HierKeyStore  KeyStore (HierarchicalKeyringInput         :1652    U1                      NULL-DOMINATED (proved, model)    relies on C++ caller; :560
-//                    .key_store :398)
-//  R6  KmsClient     MplKmsClient (KeyStoreConfig.kms_client    :1570    U2 `as_ref()` :1570     NULL-DOMINATED (proved, model;    relies on C++ caller; :501
-//                    :373)                                                                       std `as_ref` returns None for     (set only when a client
+//                                                                                                                                  at :613
+//  R2  Decrypt       Keyring (DecryptInput.keyring :324)        :1389    U1                      NULL-DOMINATED (proved, model)    relies on C++ caller; :645
+//  R3  EncryptStream Keyring (EncryptInput.keyring :298)        :2013    U1                      NULL-DOMINATED (proved, model)    relies on C++ caller; :663
+//  R4  DecryptStream Keyring (DecryptInput.keyring :324)        :2056    U1                      NULL-DOMINATED (proved, model)    relies on C++ caller; :680
+//  R5  HierKeyStore  KeyStore (HierarchicalKeyringInput         :1723    U1                      NULL-DOMINATED (proved, model)    relies on C++ caller; :576
+//                    .key_store :424)
+//  R6  KmsClient     MplKmsClient (KeyStoreConfig.kms_client    :1640    U2 `as_ref()` :1640     NULL-DOMINATED (proved, model;    relies on C++ caller; :519
+//                    :398)                                                                       std `as_ref` returns None for     (set only when a client
 //                                                                                                null: H_STD_AS_REF)               was supplied)
-//  R7  DdbClient     MplDdbClient (KeyStoreConfig.ddb_client    :1571    U3 `as_ref()` :1571     NULL-DOMINATED (same as R6)       relies on C++ caller; :502
-//                    :372)
-//  R8  HierCache     CryptographicMaterialsCache                :1661    U4 `as_ref()` :1661     NULL-DOMINATED (same as R6)       relies on C++ caller; :564
-//                    (HierarchicalKeyringInput.cache :401)
+//  R7  DdbClient     MplDdbClient (KeyStoreConfig.ddb_client    :1641    U3 `as_ref()` :1641     NULL-DOMINATED (same as R6)       relies on C++ caller; :520
+//                    :397)
+//  R8  HierCache     CryptographicMaterialsCache                :1732    U4 `as_ref()` :1732     NULL-DOMINATED (same as R6)       relies on C++ caller; :580
+//                    (HierarchicalKeyringInput.cache :427)
 //  Other classes of site (not raw-field reads):
 //  Q1  Reference parameters: `&MplDdbClient`, `&MplKmsClient`, `&HttpClient`, `&mut EncryptStream`,
-//      `&mut DecryptStream` of nine bridge functions (defs :1371 :1398 :1437 :1454 :1524 :1976 :1980 :2023 :2027).
+//      `&mut DecryptStream` of nine bridge functions (defs :1431 :1461 :1503 :1521 :1593 :2047 :2051 :2094 :2098).
 //      No `unsafe` and no null check in the shim (a Rust reference is non-null by type). `cxx` builds the
-//      reference from a C++ reference; the C++ call sites pass `*box` (:435 :443 :455 :463 :471 :681 :688 :702
-//      :709). Status: RELIES ON THE C++ CALLER and on `cxx` (A_CXX). Not modeled. These are the three handle
+//      reference from a C++ reference; the C++ call sites pass `*box` (:449 :457 :469 :479 :487 :698 :705 :719
+//      :726). Status: RELIES ON THE C++ CALLER and on `cxx` (A_CXX). Not modeled. These are the three handle
 //      types with no raw field: HttpClient, EncryptStream, DecryptStream (S3). The nine `*box` derefs are also C++
 //      derefs of a `rust::Box` with no null check: see C2.
-//  C1  C++ pointer fields built from a Box: `&*options.kms_client_->impl_->handle` (EncryptionSDK.cpp :501),
-//      `&*options.ddb_client_->impl_->handle` (:502), `&*key_store.impl_->handle` (:560),
-//      `&*options.cache_->impl_->handle` (:564), `&*keyring.impl_->handle` (:596 :628 :646 :663). Eight C++
+//  C1  C++ pointer fields built from a Box: `&*options.kms_client_->impl_->handle` (EncryptionSDK.cpp :519),
+//      `&*options.ddb_client_->impl_->handle` (:520), `&*key_store.impl_->handle` (:576),
+//      `&*options.cache_->impl_->handle` (:580), `&*keyring.impl_->handle` (:613 :645 :663 :680). Eight C++
 //      dereferences of a `rust::Box` (`*` on the Box). No null check on the Box or on `impl_` (code reading).
-//      The `if (options.kms_client_)` style tests at :501 :502 :564 test the `std::optional`, not `impl_`. Status:
+//      The `if (options.kms_client_)` style tests at :519 :520 :580 test the `std::optional`, not `impl_`. Status:
 //      RELIES ON THE C++ CALLER, NOT modeled, nothing proved. Each site has its own preconditions:
-//        :596 :628 :646 :663 (keyring): CO7 for `keyring.impl_`. If the keyring was made by `adopt`, the Box is
-//            non-null only if its argument kept CO1 (the Box holds `from_raw(raw_handle)`, :546). A keyring made
+//        :613 :645 :663 :680 (keyring): CO7 for `keyring.impl_`. If the keyring was made by `adopt`, the Box is
+//            non-null only if its argument kept CO1 (the Box holds `from_raw(raw_handle)`, :561). A keyring made
 //            by `RawAesKeyring` or `HierarchicalKeyring` holds a Box from a `create_*` bridge call. A moved-from
-//            `Keyring` keeps its `impl_`: the class declares a destructor (EncryptionSDK.h :654), so there is no
+//            `Keyring` keeps its `impl_`: the class declares a destructor (EncryptionSDK.h :672), so there is no
 //            implicit move and a move copies (code reading, not compiled). A null `impl_` here needs a derived
-//            class that passes a null `shared_ptr` to the protected constructor (:651).
-//        :501 :502 (KmsClient, DdbClient in `KeyStoreOptions`), :560 (KeyStore), :564 (cache): CO7 for the
+//            class that passes a null `shared_ptr` to the protected constructor (:669).
+//        :519 :520 (KmsClient, DdbClient in `KeyStoreOptions`), :576 (KeyStore), :580 (cache): CO7 for the
 //            wrapper's `impl_`. The Box comes from a `create_*` bridge call (`Box<T>` return, code reading), so
 //            `adopt` cannot produce it and CO1 does not apply.
 //      The Rust null check of R1 to R8 runs after these derefs, so it does not dominate them.
-//  C2  C++ reference arguments at :435 :443 :455 :463 :471 :681 :688 :702 :709 (nine sites, the call sites of Q1).
+//  C2  C++ reference arguments at :449 :457 :469 :479 :487 :698 :705 :719 :726 (nine sites, the call sites of Q1).
 //      Same status as C1: no null check on the Box, RELIES ON THE C++ CALLER, NOT modeled. CO1 does not apply:
 //      none of these nine boxes is built by `adopt`; each comes from a `create_*` bridge call. Per site:
-//        :443 :455 (KmsClient `this`), :471 (DdbClient `this`), :681 :688 (EncryptStream `this`), :702 :709
+//        :457 :469 (KmsClient `this`), :487 (DdbClient `this`), :698 :705 (EncryptStream `this`), :719 :726
 //            (DecryptStream `this`): CO7 for `this->impl_`.
-//        :435 :463 (`*http->handle` in the KmsClient and DdbClient constructors): `http` is `cfg.impl_->
+//        :449 :479 (`*http->handle` in the KmsClient and DdbClient constructors): `http` is `cfg.impl_->
 //            http_client`, and the expression `http ? .. *http->handle : ..` tests it, so a moved-from `HttpClient`
 //            (null `http`) takes the other branch and does not reach the deref. The unchecked first deref is
-//            `cfg.impl_` (:434-435, :462-463): CO7 for the `AwsSdkClientConfig` argument.
+//            `cfg.impl_` (:448-449, :478-479): CO7 for the `AwsSdkClientConfig` argument.
+//      By feature (main #198, code reading of the `#if AWS_ESDK_CPP_*` lines, no feature build was run): the 17 sites
+//      exist with the default features. The four keyring sites (:613 :645 :663 :680) and the four stream sites
+//      (:698 :705 :719 :726) have no `#if` and exist in every build. :449 :457 :469 (KmsClient) need `kms`; :479 :487
+//      (DdbClient) need `ddb`; :449 :479 also use `HttpClient`, which needs `kms` or `ddb`. :519 :520 :576 :580 (KeyStore
+//      and HierarchicalKeyring) need `kms` and `ddb`. `Keyring::adopt` (:556-562) has no `#if`. Fewer features
+//      remove sites and add none.
 //      Why C1 and C2 are not an EXPECTED_FAIL: the preconditions are caller obligations. CO1 is documented
-//      (EncryptionSDK.h :659 and :661: an `adopt` argument that is not a value `into_keyring_handle` returned is
+//      (EncryptionSDK.h :677 and :679: an `adopt` argument that is not a value `into_keyring_handle` returned is
 //      undefined behavior), so an empty keyring Box is reachable through a caller that breaks CO1, for example
 //      `Keyring::adopt(nullptr)`; that concerns the four keyring sites only. CO7 is not documented in the header
 //      text read. The declarations of AwsSdkClientConfig, KmsClient, DdbClient, KeyStore, EncryptStream,
-//      DecryptStream and CryptographicMaterialsCache (EncryptionSDK.h :535 :559 :582 :617 :1060 :1092 :669)
+//      DecryptStream and CryptographicMaterialsCache (EncryptionSDK.h :546 :572 :597 :634 :1082 :1114 :687)
 //      declare no destructor, copy or move operation, so (code reading, not compiled) the compiler generates a
 //      move that leaves `impl_` null: `auto s2 = std::move(s); s.write(..)` would dereference a null `impl_` at
-//      EncryptionSDK.cpp :681. That is a caller error, not a path in the shim's own code. No path that breaks CO1
+//      EncryptionSDK.cpp :698. That is a caller error, not a path in the shim's own code. No path that breaks CO1
 //      or CO7 without a caller error was found in the code read, and the property of this file is about the
 //      Rust reads. It is observation O2.
-//  Q2  `into_keyring_handle` (:2059-2066) and C++ `adopt` (:541-547). Rust half: given A_BOX_NEW (assumed: the
+//  Q2  `into_keyring_handle` (:2130-2137) and C++ `adopt` (:556-562). Rust half: given A_BOX_NEW (assumed: the
 //      address is non-null and held by no other live handle), the model derives that the heap invariant holds after
 //      the new allocation is added (S5, S11). C++ half: RELIES ON THE C++ CALLER (CO1 to CO6 below), ASSUMED, not
 //      proved.
 //  Q3  Use or free of a raw handle by Rust code after the shim has released it. UNREACHABLE in the shipped
-//      shim: no code does it. `into_raw` is the only raw-pointer producer (:2062); no `Box::from_raw`, `drop` of a
+//      shim: no code does it. `into_raw` is the only raw-pointer producer (:2133); no `Box::from_raw`, `drop` of a
 //      raw handle or `mem::forget` exists in lib.rs (H_NO_FREE). The single `Box::from_raw` in the crate is in
-//      test code (src/tests.rs :1634, outside the model). C++ owns the release (`rust::Box` destructor, :423-424).
+//      test code (src/tests.rs :1668, outside the model). C++ owns the release (`rust::Box` destructor, :449-450).
 //  Q4  Dereference of a null pointer at U1 to U4. UNREACHABLE: each is behind the check of R1 to R8 (PROVED in the
 //      model, S4). Not "unreachable" for a non-null dangling pointer: that is A_VALID.
-//  Not sites: `.as_ref()` at :1170 is `Result::as_ref` (DEFAULT_SDK_CONFIG) and :1865 is `Option::as_ref`
+//  Not sites: `.as_ref()` at :1228 is `Result::as_ref` (DEFAULT_SDK_CONFIG) and :1936 is `Option::as_ref`
 //      (`input_tx`); neither is a handle. The `unsafe` in test-server/src/seam.rs (21 lines, Rust calling a C++
-//      test library), examples/custom-keyring/src/lib.rs :63 (`#[unsafe(no_mangle)]`) and src/tests.rs :1634 are
+//      test library), examples/custom-keyring/src/lib.rs :63 (`#[unsafe(no_mangle)]`) and src/tests.rs :1668 are
 //      test and example code, not the shipped shim (not modeled).
 //
 // -----------------------------------------------------------------------------
@@ -136,32 +150,39 @@
 // -----------------------------------------------------------------------------
 //  A_VALID  Every non-null raw handle the C++ side passes points to a live, aligned, initialized object of the
 //           field's handle type that outlives the call (spec shim.md :174-178; lib.rs SAFETY
-//           comments :727, :1569 and :1660). The model asks for it as `valid` in each
+//           comments :773, :1639 and :1731). The model asks for it as `valid` in each
 //           `requires`, and returns it unchanged. No theorem proves it.
-//  CO1      `adopt` is given only a value that `into_keyring_handle` returned (EncryptionSDK.h :659, :661;
+//  CO1      `adopt` is given only a value that `into_keyring_handle` returned (EncryptionSDK.h :677, :679;
 //           spec shim.md :203). Modeled as `co1_came_from_into_keyring_handle` and used as a `requires`.
-//  CO2      Each handle is adopted at most once (EncryptionSDK.h :660; shim.md :203-204; lib.rs :2058). Modeled as
+//  CO2      Each handle is adopted at most once (EncryptionSDK.h :678; shim.md :203-204; lib.rs :2129). Modeled as
 //           `co2_adopted_at_most_once`, used as a `requires`.
-//  CO3      The pointer is a `Keyring` of the Rust type; no type confusion (EncryptionSDK.h :661, the
-//           `static_cast` at EncryptionSDK.cpp :546). NOT modeled.
+//  CO3      The pointer is a `Keyring` of the Rust type; no type confusion (EncryptionSDK.h :679, the
+//           `static_cast` at EncryptionSDK.cpp :561). NOT modeled.
 //  CO4      Everything the keyring depends on is owned by the Rust keyring; no raw pointers to C++ objects
-//           (EncryptionSDK.h :662-663). NOT modeled.
-//  CO5      After the call the caller does not use `raw_handle`: ownership moved (EncryptionSDK.h :661).
+//           (EncryptionSDK.h :680-681). NOT modeled.
+//  CO5      After the call the caller does not use `raw_handle`: ownership moved (EncryptionSDK.h :679).
 //           NOT modeled.
 //  CO6      A custom keyring keeps its own dependencies alive and handles its own thread safety
-//           (EncryptionSDK.h :642-645). NOT modeled.
+//           (EncryptionSDK.h :660-663). NOT modeled.
 //  CO7      At each of the 17 C++ dereferences of a `rust::Box` (C1, C2) the `std::shared_ptr` that the expression
-//           dereferences first is non-null: `impl_` of the wrapper named at the site, or `cfg.impl_` at :435 and
-//           :463, where `http` is tested by the expression itself. For the types with no declared destructor,
+//           dereferences first is non-null: `impl_` of the wrapper named at the site, or `cfg.impl_` at :449 and
+//           :479, where `http` is tested by the expression itself. For the types with no declared destructor,
 //           copy or move this means the object was not moved from (code reading of EncryptionSDK.h, not
-//           compiled). A `Keyring` declares a destructor (:654), so a move of it copies. Not found in the header
+//           compiled). A `Keyring` declares a destructor (:672), so a move of it copies. Not found in the header
 //           text as a documented obligation. NOT modeled.
+//  CO8      The shim is not used across `fork()`: no use of the shim in a process before it forks, and clients,
+//           keyrings and caches are created in each child after `fork()` (esdk/shims/aws-esdk-cpp/README.md,
+//           section "Using the shim with fork()", added by main #200). Documented in the README only, not in
+//           EncryptionSDK.h. The README gives no reason. Code reading, as an inference and not confirmed: lib.rs holds
+//           process-wide state (`TOKIO_RUNTIME` :183, `DEFAULT_SDK_CONFIG`) that a forked child copies. It is a
+//           usage rule for the whole process, not a rule about one handle. NOT modeled and not part of the property of
+//           this file: a handle that a child inherits is the A_VALID case (not shown), not a null case.
 //  A_CXX    The `cxx` bridge passes pointer values and references unchanged, builds `&T` only from a valid C++
 //           reference, and its drop glue frees the allocation `Box::into_raw` made. Not examined.
-//  The C++ `adopt` checks none of CO1 to CO5 (EncryptionSDK.cpp :546; H_ADOPT_NO_CHECK). CO7 is about the
+//  The C++ `adopt` checks none of CO1 to CO5 (EncryptionSDK.cpp :561; H_ADOPT_NO_CHECK). CO7 is about the
 //  wrappers, not `adopt`. The shim spec says so
 //  ("the shim does not detect violations", shim.md :203-204) and lib.rs records it as a spec exception
-//  (:2050-2054, "Target obligation").
+//  (:2121-2125, "Target obligation").
 //
 // MODEL BOUNDARY (decided here)
 //   In : the eight handle types, the six raw-pointer fields, the eight read sites and the four `unsafe`
@@ -171,13 +192,13 @@
 //        `create_keystore`); the Rust half of adopt (`into_keyring_handle`) over a heap of live allocations;
 //        abstract steps `adopt_step` and `release_step` (this file's model of the C++ `adopt` and of the C++
 //        `Box` destructor, with no checks), and the obligations CO1, CO2.
-//   Out: memory contents and the type of the pointee, CO3 to CO7, the `cxx` glue (A_CXX), the C++ source (it is
+//   Out: memory contents and the type of the pointee, CO3 to CO8, the `cxx` glue (A_CXX), the C++ source (it is
 //        read, not modeled: only the two abstract steps above stand for it; this includes the 17 C++ dereferences
 //        of a `rust::Box`, C1 and C2), all error text, the later steps of each function (collapsed into booleans), threads,
 //        timing, the handle-creating functions that return `Box<T>`, the test, example and test-server crates.
 //   DROPPED BRANCHES AND SIMPLIFICATIONS (each is a thing the shipped code has that the model does not represent)
-//     D1  Errors. The shim has fourteen numbered error kinds and `Unknown = 255` (`ShimErrorKind`, lib.rs :241-258);
-//         the model has one (Validation, :242, the kind `require_handle` returns at :721-725). The text
+//     D1  Errors. The shim has fourteen numbered error kinds and `Unknown = 255` (`ShimErrorKind`, lib.rs :265-282);
+//         the model has one (Validation, :266, the kind `require_handle` returns at :767-771). The text
 //         `"{name} is null"` and the `operation` string are not modeled.
 //     D2  Later steps. In each function the steps after the handle read (`encrypt_settings(input)?`,
 //         `decrypt_client(input)?`, the signed-streaming conversion, `from_ffi_duration(..)?`, `make_kms_config(..)?`,
@@ -186,19 +207,24 @@
 //         with an Err, and the model covers both outcomes (true and false).
 //     D3  `create_keystore` inputs other than the two client handles (table name, store name, KMS configuration
 //         type, id, grant tokens) and `create_hierarchical_keyring` inputs other than the key store and the
-//         cache (branch key id, ttl value, partition id: the `if let Some(partition_id)` branch at :1687-1689)
+//         cache (branch key id, ttl value, partition id: the `if let Some(partition_id)` branch at :1758-1760)
 //         are not modeled. They are not handles.
-//     D4  The use of the borrowed reference after the read (`.inner.clone()` at :1307, :1344, :1947, :1988, :1671,
-//         :1570, :1571, :1661). The model records the dereference, not the use. H_BORROW_SCOPE says the reference
+//     D4  The use of the borrowed reference after the read (`.inner.clone()` at :1365, :1402, :2018, :2059, :1742,
+//         :1640, :1641, :1732). The model records the dereference, not the use. H_BORROW_SCOPE says the reference
 //         does not outlive its function.
 //     D5  Reference-typed handle parameters (Q1): nine functions, not modeled; there is no check to model.
-//     D6  Handle-creating functions (`create_raw_aes_keyring` :1617, `create_default_cmc`, `create_local_cmc`,
+//     D6  Handle-creating functions (`create_raw_aes_keyring` :1687, `create_default_cmc`, `create_local_cmc`,
 //         `create_storm_tracking_cmc`, `create_http_client`, `create_*_client*`, `create_encrypt_stream`'s
 //         `Box` result). They return `Box<T>` to cxx and deref no raw pointer.
-//     D7  The feature gates. In the user's clone (aws-crypto-tools-rust, Mahnush_Verus) the two functions that hold the
-//         three `as_ref` sites (`create_keystore`, `create_hierarchical_keyring`) sit under
-//         `#[cfg(all(feature = "kms", feature = "ddb"))]` (section 3). The MPL repo copy modeled here has no gates.
-//         The text of every site is the same in both copies.
+//     D7  The feature gates (main #198). The model covers the build with all default features (`kms`, `ddb`,
+//         `default-aws-sdk-clients`, `rt-tokio`), where all 8 read sites and 4 `unsafe` expressions exist. With fewer
+//         features some sites do not exist (code reading of the `#[cfg]` lines in lib.rs; no feature build was run):
+//         `create_keystore` (R6, R7, U2, U3) and `create_hierarchical_keyring` (R5, R8, U4) need `kms` and `ddb`
+//         (types `KeyStoreConfig` and `HierarchicalKeyringInput` too). `require_handle` (U1), R1 to R4 and
+//         `into_keyring_handle` have no gate, so they exist in every build, including `kms` and `ddb` both off. So the
+//         eight-site list is the maximum, a smaller build has a subset of the same sites, and no feature adds a site.
+//         The C++ half is gated the same way: `AWS_ESDK_CPP_KMS`, `_DDB` and `_RT_TOKIO` in the header (Config.h).
+//         The text of every site is the same in every build.
 //     D8  Test, example and test-server code that has `unsafe` (see "Not sites" above).
 //     D9  Alignment, provenance, aliasing of the pointee (`&T` from a pointer that another C++ thread mutates).
 //         The model has no memory contents.
@@ -217,29 +243,30 @@
 //     A_BOX_NEW    `Box::new(Keyring { .. })` returns a non-null address of a fresh allocation that no live
 //                  handle holds (the two `requires` of S11 on `a`)
 //     CO1, CO2     caller obligations modeled as `requires` of S6 and W1 and W2 (above)
-//     CO3 to CO7   caller obligations not modeled (above)
+//     CO3 to CO8   caller obligations not modeled (above)
 //     A_CXX        the `cxx` glue is faithful (above); not examined
 //     A_PTR_ADDR   a raw pointer is its address, null is 0; no provenance, alignment or pointee contents
 //   CODE READING (a claim about shipped code or std that Verus does not see; checked by a human at the lines named):
 //     H_MODEL_MATCH     the models perform the checks and reads of section 2, in the same order
-//     H_COUNTS          8 handle types (lib.rs :425-476), 6 raw-pointer fields (:274, :300, :372, :373, :398, :401),
-//                       8 read sites (:1287, :1331, :1570, :1571, :1652, :1661, :1942, :1985), 4 `unsafe` expressions
-//                       (:728, :1570, :1571, :1661). `grep -n -w unsafe src/lib.rs` finds exactly those four lines;
+//     H_COUNTS          8 handle types (lib.rs :452-518), 6 raw-pointer fields (:298, :324, :397, :398, :424, :427),
+//                       8 read sites (:1345, :1389, :1640, :1641, :1723, :1732, :2013, :2056), 4 `unsafe` expressions
+//                       (:774, :1640, :1641, :1732). `grep -n -w unsafe src/lib.rs` finds exactly those four lines;
 //                       `grep -n -E 'input\.(keyring|key_store|cache|kms_client|ddb_client)' src/lib.rs` finds exactly
 //                       the eight read lines
 //     H_STD_AS_REF      `<*const T>::as_ref` returns None for a null pointer and Some(&*ptr) otherwise (std docs)
 //     H_NO_FREE         lib.rs has no `Box::from_raw`, no `drop` of a raw handle and no `mem::forget`; `Box::into_raw` is
-//                       at :2062 only. (`drop(` at :1893 drops `input_tx`, a channel sender)
+//                       at :2133 only. (`drop(` at :1964 drops `input_tx`, a channel sender)
 //     H_NONZST          `Keyring` is not zero-sized: it holds `SharedKeyring`, which wraps an `Arc<dyn ..>`
-//                       (lib.rs :529-531; mpl/src/shared.rs :62-66), so `Box::new` allocates
-//     H_CAST            `.cast::<c_void>()` (:2065) keeps the address (std docs)
-//     H_ADOPT_NO_CHECK  EncryptionSDK.cpp :541-547 calls `rust::Box<::ffi::Keyring>::from_raw(static_cast<..>(raw_handle))`
+//                       (lib.rs :575-577; mpl/src/shared.rs :62-66), so `Box::new` allocates
+//     H_CAST            `.cast::<c_void>()` (:2136) keeps the address (std docs)
+//     H_ADOPT_NO_CHECK  EncryptionSDK.cpp :556-562 calls `rust::Box<::ffi::Keyring>::from_raw(static_cast<..>(raw_handle))`
 //                       and has no null, type or ownership check
-//     H_CPP_FORWARDS    the C++ wrappers pass `&*impl_->handle` unchanged as the pointer field (:596, :628, :646, :663,
-//                       :560, :564, :501, :502). Used in S8 and W3
+//     H_CPP_FORWARDS    the C++ wrappers pass `&*impl_->handle` unchanged as the pointer field (:613, :645, :663, :680,
+//                       :576, :580, :519, :520). Used in S8 and W3
 //     H_BORROW_SCOPE    in each of the eight uses, the reference obtained is used only to `.inner.clone()` before the
 //                       function returns; it is not stored or returned
-//     H_SITES_SAME      the text of each site in the user's clone is the same as here (section 3)
+//     H_SITES_SAME      the text of each site in the user's clone is the same as here (section 3); after the merge the
+//                       two shim source trees are the same files (`diff -r`, except test-server/Cargo.lock)
 //
 // NAMING. `theorem_*` is a main result of an item. `lemma_*` is a helper. `witness_*` shows that premises are
 // satisfiable or states a concrete run. The exec functions `read_site`, `require_handle`, `ptr_as_ref`,
@@ -275,8 +302,8 @@
 //                       a keyring made by the Rust half and adopted under CO1 and CO2 passes `require_handle` at
 //                       `encrypt`: it is dereferenced once and `encrypt` goes on to use it (when the later steps succeed).
 //                       It passes the address `adopt_step` boxed straight to `encrypt_model`; in the shipped code
-//                       that needs H_CPP_FORWARDS (`&*keyring.impl_->handle`, EncryptionSDK.cpp :596, returns the
-//                       address given to `from_raw`, :546) and `cxx`'s Box deref keeping the address (A_CXX).
+//                       that needs H_CPP_FORWARDS (`&*keyring.impl_->handle`, EncryptionSDK.cpp :613, returns the
+//                       address given to `from_raw`, :561) and `cxx`'s Box deref keeping the address (A_CXX).
 //   S9  theorem_session_every_deref_nonnull (exec)
 //                       one call of each of the six handle-reading functions, in the order of the theorem, on
 //                       arbitrary inputs that meet A_VALID: every logged dereference is at a non-null address
@@ -286,7 +313,7 @@
 //       create_hierarchical_model, create_keystore_model (exec)
 //                       per function: null keyring (or key store) gives Rejected with the log unchanged, whatever the
 //                       later steps would do, and (for the hierarchical keyring) the cache field is not read. That the
-//                       core ESDK call is then not reached is code reading (the `?` at lib.rs :1287 returns first),
+//                       core ESDK call is then not reached is code reading (the `?` at lib.rs :1345 returns first),
 //                       under H_MODEL_MATCH, not an `ensures`;
 //                       `create_keystore` with a failing configuration reads neither client; otherwise the
 //                       log has the entries of the non-null handles, in the code's order.
@@ -310,7 +337,7 @@
 // WHAT IS NOT PROVED / WHAT THIS DOES NOT SHOW
 //   * That the shipped shim has any of these properties (model level only). A later edit to esdk/ is not detected.
 //   * Anything about the C++ side, including the 17 C++ dereferences of a `rust::Box` (C1, C2), which have no null
-//     check. CO1 to CO7 are obligations on the caller, not facts. The C++ `adopt` has no check
+//     check. CO1 to CO8 are obligations on the caller, not facts. The C++ `adopt` has no check
 //     (code reading); S6, S7, S8 and W1, W2 are about the file's model of the C++ steps.
 //   * That a non-null pointer is valid (A_VALID): not dangling, not freed, not of another type, not mutated by
 //     another thread. A non-null dangling pointer passes every check in the shim and is dereferenced.
@@ -318,37 +345,37 @@
 //   * That the reference-typed parameters (Q1) are non-null or valid.
 //   * That TM-MPL-024 is mitigated. The threat is "the shim dereferences or adopts a dangling, forged or
 //     double-owned handle"; this file covers the null part and the Rust half, not the rest.
-//   * Lifetimes: the borrowed reference has an unbounded lifetime `'a` in `require_handle`'s signature (:715); the
+//   * Lifetimes: the borrowed reference has an unbounded lifetime `'a` in `require_handle`'s signature (:761); the
 //     scope of its use is H_BORROW_SCOPE (code reading), not proved.
 //   * Memory residue, panics inside the core ESDK, concurrency.
 //
 // =============================================================================
-// 1. SOURCE MODELED  (repo esdk-native-mpl, branch MPL-Verus, HEAD f85c419; mpl/, prim/, esdk/ unchanged by this work)
+// 1. SOURCE MODELED  (repo esdk-native-mpl, branch MPL-Verus, merge 3d8f5b8 with main at ffed590; mpl/, prim/, esdk/ unchanged by this work)
 // =============================================================================
 //   esdk/shims/aws-esdk-cpp/src/lib.rs
-//     :167 `#[cxx::bridge]`; :274 :300 :372 :373 :398 :401 the six raw-pointer fields; :422-480 `extern "Rust"` and
-//     the eight `type X;` (:425 :436 :439 :446 :450 :453 :471 :476); :529 `struct Keyring`;
-//     :715-729 `require_handle` (annotation :717-719 -> spec shim.md#handles-and-lifetimes; `is_null` :720; Err :721-725;
-//       SAFETY :727; `unsafe { &*ptr }` :728); callers :1287 :1331 :1652 :1942 :1985;
-//     :1542-1575 `create_keystore` (`make_kms_config(..)?` :1552-1555; `as_ref` :1570 :1571; `build` :1573);
-//     :1644-1695 `create_hierarchical_keyring` (key store :1652; cache `as_ref` :1661; ttl :1668; build :1690);
-//     :2031-2054 the adoption annotations (exception, "Target obligation", :2050-2054); :2059-2066 `into_keyring_handle`
-//       (doc :2056-2058; `Box::into_raw` :2062; `.cast()` :2065).
+//     :191 `#[cxx::bridge]`; :298 :324 :397 :398 :424 :427 the six raw-pointer fields; :448-522 `extern "Rust"` and
+//     the eight `type X;` (:452 :467 :471 :480 :486 :491 :513 :518); :575 `struct Keyring`;
+//     :761-775 `require_handle` (annotation :763-765 -> spec shim.md#handles-and-lifetimes; `is_null` :766; Err :767-771;
+//       SAFETY :773; `unsafe { &*ptr }` :774); callers :1345 :1389 :1723 :2013 :2056;
+//     :1612-1645 `create_keystore` (`make_kms_config(..)?` :1622-1625; `as_ref` :1640 :1641; `build` :1643);
+//     :1715-1766 `create_hierarchical_keyring` (key store :1723; cache `as_ref` :1732; ttl :1739; build :1761);
+//     :2102-2125 the adoption annotations (exception, "Target obligation", :2121-2125); :2130-2137 `into_keyring_handle`
+//       (doc :2127-2129; `Box::into_raw` :2133; `.cast()` :2136).
 //   esdk/shims/aws-esdk-cpp/src/EncryptionSDK.cpp
-//     :541-547 `Keyring::adopt` (`from_raw` :546); the C++ wrappers that build the pointer fields :501 :502 :560 :564
-//     :596 :628 :646 :663; the reference arguments `*box` :435 :443 :455 :463 :471 :681 :688 :702 :709; the eight
-//     `::rust::Box<..> handle` members :313 :350 :357 :364 :371 :379 :386 :393.
-//   esdk/shims/aws-esdk-cpp/include/aws/esdk/EncryptionSDK.h :640-645 (custom keyring duties), :656-664 (`adopt`
+//     :556-562 `Keyring::adopt` (`from_raw` :561); the C++ wrappers that build the pointer fields :519 :520 :576 :580
+//     :613 :645 :663 :680; the reference arguments `*box` :449 :457 :469 :479 :487 :698 :705 :719 :726; the eight
+//     `::rust::Box<..> handle` members :317 :356 :365 :374 :382 :390 :397 :404.
+//   esdk/shims/aws-esdk-cpp/include/aws/esdk/EncryptionSDK.h :658-663 (custom keyring duties), :674-682 (`adopt`
 //     contract and declaration).
 //   esdk/shims/aws-esdk-cpp/spec/shim/shim.md :172-178 (Handles and lifetimes), :203-204 (adopt only values the shim
 //     produced, at most once; "the shim does not detect violations"). The heading of the adoption section is
-//     "Custom implementations of core-library interfaces"; the Duvet anchor in lib.rs :2037-2054 names
+//     "Custom implementations of core-library interfaces"; the Duvet anchor in lib.rs :2108-2125 names
 //     `#adopting-custom-implementations`, which is not a heading of shim.md (docs/mpl-verification-targets/
 //     01-threat-driven.md section 5, C4).
-//   Tests (not proofs): src/tests.rs :715 `require_handle_rejects_null_and_borrows_non_null`, :733
-//     `encrypt_rejects_null_keyring`, :746 `decrypt_rejects_null_keyring`, :791
-//     `create_hierarchical_keyring_rejects_null_key_store`, :1624 `into_keyring_handle_boxes_the_keyring` (calls
-//     `Box::from_raw` at :1634); tests/adopt_keyring_test.cpp :33 (`into_raw()` of a bridge `Box`, not of
+//   Tests (not proofs): src/tests.rs :723 `require_handle_rejects_null_and_borrows_non_null`, :741
+//     `encrypt_rejects_null_keyring`, :754 `decrypt_rejects_null_keyring`, :802
+//     `create_hierarchical_keyring_rejects_null_key_store`, :1658 `into_keyring_handle_boxes_the_keyring` (calls
+//     `Box::from_raw` at :1668); tests/adopt_keyring_test.cpp :33 (`into_raw()` of a bridge `Box`, not of
 //     `into_keyring_handle`) and :40 (`Keyring::adopt`).
 //
 // =============================================================================
@@ -357,26 +384,26 @@
 //   model                               shipped
 //   ----------------------------------  ----------------------------------------------------------------------
 //   usize address, NULL = 0             `*const T`, `*mut c_void`; `is_null()` is `p == 0` (A_PTR_ADDR)
-//   HandleType (8)                      `type X;` in `extern "Rust"` :425 :436 :439 :446 :450 :453 :471 :476
-//   RawField (6)                        `*const` fields :274 :300 :372 :373 :398 :401
-//   ReadSite (8), site_field            the reads :1287 :1331 :1942 :1985 :1652 :1570 :1571 :1661
-//   UnsafeExpr (4), site_expr           `unsafe` expressions :728 :1570 :1571 :1661
-//   site_required                       required: null is an error (:720-725). Optional: null means not supplied
-//                                       (comment at :400 for the cache, :1568 for the clients)
-//   ptr_is_null                         `ptr.is_null()` :720
-//   unsafe_deref                        `unsafe { &*ptr }` :728 and the dereference inside `as_ref` (std)
-//   ptr_as_ref                          `unsafe { ptr.as_ref() }` :1570 :1571 :1661 (H_STD_AS_REF)
-//   require_handle                      :715-729: check, Err(Validation), then deref
-//   encrypt_model / decrypt_model       `encrypt` :1283 (check :1287, `encrypt_settings(input)?` :1289);
-//                                       `decrypt` :1327 (check :1331, `decrypt_client(input)?` :1333)
-//   create_*_stream_model               :1941 (check :1942, :1943); :1984 (check :1985, :1986, :1993-1997)
-//   create_hierarchical_model           :1644; key store :1652, cache :1661, ttl :1668, build :1690
-//   create_keystore_model               :1542-1575; config `?` :1552-1555, clients :1570 :1571, build :1573
+//   HandleType (8)                      `type X;` in `extern "Rust"` :452 :467 :471 :480 :486 :491 :513 :518
+//   RawField (6)                        `*const` fields :298 :324 :397 :398 :424 :427
+//   ReadSite (8), site_field            the reads :1345 :1389 :2013 :2056 :1723 :1640 :1641 :1732
+//   UnsafeExpr (4), site_expr           `unsafe` expressions :774 :1640 :1641 :1732
+//   site_required                       required: null is an error (:766-771). Optional: null means not supplied
+//                                       (comment at :426 for the cache, :1638 for the clients)
+//   ptr_is_null                         `ptr.is_null()` :766
+//   unsafe_deref                        `unsafe { &*ptr }` :774 and the dereference inside `as_ref` (std)
+//   ptr_as_ref                          `unsafe { ptr.as_ref() }` :1640 :1641 :1732 (H_STD_AS_REF)
+//   require_handle                      :761-775: check, Err(Validation), then deref
+//   encrypt_model / decrypt_model       `encrypt` :1341 (check :1345, `encrypt_settings(input)?` :1347);
+//                                       `decrypt` :1385 (check :1389, `decrypt_client(input)?` :1391)
+//   create_*_stream_model               :2012 (check :2013, :2014); :2055 (check :2056, :2057, :2064-2068)
+//   create_hierarchical_model           :1715; key store :1723, cache :1732, ttl :1739, build :1761
+//   create_keystore_model               :1612-1645; config `?` :1622-1625, clients :1640 :1641, build :1643
 //   Heap.allocated / raw / boxes        live `Box<Keyring>` allocations; held only as a raw pointer; number of
 //                                       C++ `rust::Box` owners
-//   into_keyring_handle_model(a)        :2059-2066, `a` = the address of `Box::new(Keyring { .. })` (:2062)
-//   adopt_step                          C++ `adopt` :541-547 with no check (H_ADOPT_NO_CHECK)
-//   release_step                        C++ `rust::Box` destructor, cxx drop glue (:423-424)
+//   into_keyring_handle_model(a)        :2130-2137, `a` = the address of `Box::new(Keyring { .. })` (:2133)
+//   adopt_step                          C++ `adopt` :556-562 with no check (H_ADOPT_NO_CHECK)
+//   release_step                        C++ `rust::Box` destructor, cxx drop glue (:449-450)
 //
 // =============================================================================
 // 3. RELATIONSHIP TO THE ESDK PROOFS (read-only; nothing in the user's clone was changed)
@@ -413,11 +440,12 @@
 //     verification/zeroize_proofs.rs (:18, :26, :33, :38, :66, :69), describing a removed `write_volatile` loop that the file
 //     models with safe indexing. Verdict: UNRELATED to T25 by code; no row in the ESDK relationship table is a
 //     duplicate of this file.
-//   * THE TWO SHIM COPIES DIFFER. The MPL repo HEAD has shim tree 1a6887d1; the clone and origin/Mahnush_Verus have
-//     6fb9416d (two commits more: feature-gating, a fork-safety note). The diff does not change the text of any site
-//     modeled here (`require_handle`, the three `as_ref` sites, `into_keyring_handle`, `adopt`); the line numbers
-//     differ (in the clone `require_handle` is :761-775 and `Keyring::adopt` is EncryptionSDK.cpp :556-562), and the
-//     three `as_ref` sites compile only under `kms` and `ddb`. This file cites the MPL repo numbering.
+//   * THE TWO SHIM COPIES NOW MATCH. Before the refresh the MPL repo had shim tree 1a6887d1 and the clone had 6fb9416d
+//     (two commits more: feature-gating, a fork-safety note). Main's #198 and #200, merged here (3d8f5b8, main at
+//     ffed590), are those two commits. `diff -r` of the two `esdk/shims/aws-esdk-cpp` directories, run again for this
+//     refresh, shows no difference in source files (only test-server/Cargo.lock; `spec` is a symlink in both). The
+//     numbers cited in this file are those of both copies (`require_handle` :761-775, `Keyring::adopt`
+//     EncryptionSDK.cpp :556-562). The three `as_ref` sites compile only under `kms` and `ddb` (D7).
 //
 // =============================================================================
 // 4. HYPOTHESES AND EVIDENCE LEVELS
@@ -434,18 +462,18 @@
 // =============================================================================
 //  F0  No EXPECTED_FAIL. Every read of a raw-pointer field in lib.rs (R1 to R8) is behind a null check on every path
 //      in the code read (S4, S10). Nothing was invented to fill the slot. The C++ dereferences of a `rust::Box`
-//      (C1, C2: EncryptionSDK.cpp :501 :502 :560 :564 :596 :628 :646 :663 and :435 :443 :455 :463 :471 :681 :688
-//      :702 :709) have no null check. They are not an EXPECTED_FAIL because the code shows no path that reaches
-//      one of them with an empty Box or a null `impl_` without a caller error. For the four keyring sites (:596
-//      :628 :646 :663), a keyring made by `adopt` has a non-null Box when `adopt` is called as documented
-//      (EncryptionSDK.h :659 and :661), which is CO1. For all 17 the first-dereferenced `std::shared_ptr` must be
-//      non-null (CO7: `impl_` of the wrapper, or `cfg.impl_` at :435 and :463). The other 13 sites dereference
+//      (C1, C2: EncryptionSDK.cpp :519 :520 :576 :580 :613 :645 :663 :680 and :449 :457 :469 :479 :487 :698 :705
+//      :719 :726) have no null check. They are not an EXPECTED_FAIL because the code shows no path that reaches
+//      one of them with an empty Box or a null `impl_` without a caller error. For the four keyring sites (:613
+//      :645 :663 :680), a keyring made by `adopt` has a non-null Box when `adopt` is called as documented
+//      (EncryptionSDK.h :677 and :679), which is CO1. For all 17 the first-dereferenced `std::shared_ptr` must be
+//      non-null (CO7: `impl_` of the wrapper, or `cfg.impl_` at :449 and :479). The other 13 sites dereference
 //      boxes that C++ got from `create_*` bridge calls, so CO1 does not apply to them. CO1 and CO7 are caller
 //      obligations that are assumed and not proved; the sites are not modeled, and the property proved here says
 //      nothing about them.
 //  Observations (facts the code shows that the property does not state; none is a failing obligation, none is
 //  recorded as a bug):
-//  O1  The C++ `Keyring::adopt` has no null, type or ownership check (EncryptionSDK.cpp :546). The shim spec says
+//  O1  The C++ `Keyring::adopt` has no null, type or ownership check (EncryptionSDK.cpp :561). The shim spec says
 //      the shim does not detect violations (shim.md :203-204) and lib.rs records the exception. The model shows what
 //      the missing checks would be for (W1, W2). A hardening change is an owner decision, as docs/mpl-verification-
 //      targets/01-threat-driven.md says.
@@ -456,7 +484,7 @@
 //      `unsafe` expressions in the ESDK inventory. The risk it carries sits in the C++ `from_raw`.
 //  O4  tests/adopt_keyring_test.cpp :33 gets its pointer from `into_raw()` of a bridge `Box<ffi::Keyring>`, not from
 //      `into_keyring_handle`. It is the same allocation kind; the header text of CO1 names `into_keyring_handle`.
-//  O5  `require_handle` returns `&'a T` with an unbounded `'a` (:715). Nothing in the type ties the reference to the
+//  O5  `require_handle` returns `&'a T` with an unbounded `'a` (:761). Nothing in the type ties the reference to the
 //      call; H_BORROW_SCOPE (code reading) is what keeps it within the function.
 //
 use vstd::prelude::*;
@@ -473,7 +501,7 @@ verus! {
 /// Null is address 0 (A_PTR_ADDR). A raw pointer is modeled by its address only.
 pub const NULL: usize = 0;
 
-/// The eight `type X;` declarations of the `extern "Rust"` block (lib.rs :422-479).
+/// The eight `type X;` declarations of the `extern "Rust"` block (lib.rs :448-521).
 #[derive(Clone, Copy)]
 pub enum HandleType {
     Keyring,
@@ -486,7 +514,7 @@ pub enum HandleType {
     DecryptStream,
 }
 
-/// The six raw-pointer fields in the FFI structs (lib.rs :274, :300, :372, :373, :398, :401).
+/// The six raw-pointer fields in the FFI structs (lib.rs :298, :324, :397, :398, :424, :427).
 #[derive(Clone, Copy)]
 pub enum RawField {
     EncryptKeyring,
@@ -497,7 +525,7 @@ pub enum RawField {
     HierCache,
 }
 
-/// The eight places where one of those fields is read (lib.rs :1287, :1331, :1942, :1985, :1652, :1570, :1571, :1661).
+/// The eight places where one of those fields is read (lib.rs :1345, :1389, :2013, :2056, :1723, :1640, :1641, :1732).
 #[derive(Clone, Copy)]
 pub enum ReadSite {
     Encrypt,
@@ -510,7 +538,7 @@ pub enum ReadSite {
     HierCache,
 }
 
-/// The four `unsafe` expressions in lib.rs (:728, :1570, :1571, :1661).
+/// The four `unsafe` expressions in lib.rs (:774, :1640, :1641, :1732).
 #[derive(Clone, Copy)]
 pub enum UnsafeExpr {
     RequireHandleDeref,
@@ -561,7 +589,7 @@ pub open spec fn site_expr(s: ReadSite) -> UnsafeExpr {
 }
 
 /// A required handle: null is an error (Validation). An optional handle: null means "not supplied" and the
-/// core library's default is used (lib.rs :400 for the cache; the comment at :1568 for the two clients).
+/// core library's default is used (lib.rs :426 for the cache; the comment at :1638 for the two clients).
 pub open spec fn site_required(s: ReadSite) -> bool {
     match s {
         ReadSite::KmsClient => false,
@@ -742,8 +770,8 @@ pub open spec fn type_has_raw_field(t: HandleType) -> bool {
     exists|f: RawField| #[trigger] field_type(f) == t
 }
 
-/// The handle types that reach Rust only as `&T` or `&mut T` bridge parameters (lib.rs :429, :457, :473-474,
-/// :478-479), never behind a raw field.
+/// The handle types that reach Rust only as `&T` or `&mut T` bridge parameters (lib.rs :458, :497, :515-516,
+/// :520-521), never behind a raw field.
 pub open spec fn is_reference_only(t: HandleType) -> bool {
     match t {
         HandleType::HttpClient => true,
@@ -822,7 +850,7 @@ pub struct Borrowed {
     pub addr: usize,
 }
 
-/// `ptr.is_null()` (lib.rs :720).
+/// `ptr.is_null()` (lib.rs :766).
 pub fn ptr_is_null(p: usize) -> (b: bool)
     ensures
         b == (p == NULL),
@@ -830,7 +858,7 @@ pub fn ptr_is_null(p: usize) -> (b: bool)
     p == NULL
 }
 
-/// `unsafe { &*ptr }` (lib.rs :728) and the dereference inside `unsafe { ptr.as_ref() }` (:1570, :1571, :1661).
+/// `unsafe { &*ptr }` (lib.rs :774) and the dereference inside `unsafe { ptr.as_ref() }` (:1640, :1641, :1732).
 /// Its `requires` is the safety contract of a raw-pointer dereference, split in two:
 ///   `p != NULL`                 PROVED at every call by Verus (null domination).
 ///   `old(mem).valid@.contains(p)`  a CALLER OBLIGATION (A_VALID): the C++ side keeps the pointee alive and
@@ -867,12 +895,12 @@ pub fn ptr_as_ref(mem: &mut Mem, site: ReadSite, p: usize) -> (r: Option<Borrowe
     }
 }
 
-/// The error `require_handle` returns for a null handle (`ShimErrorKind::Validation`, lib.rs :721-725).
+/// The error `require_handle` returns for a null handle (`ShimErrorKind::Validation`, lib.rs :767-771).
 pub enum ShimErr {
     Validation,
 }
 
-/// `require_handle` (lib.rs :715-729): null check, then `unsafe { &*ptr }`.
+/// `require_handle` (lib.rs :761-775): null check, then `unsafe { &*ptr }`.
 pub fn require_handle(mem: &mut Mem, site: ReadSite, p: usize) -> (r: Result<Borrowed, ShimErr>)
     requires
         p != NULL ==> old(mem).valid@.contains(p),
@@ -946,7 +974,7 @@ pub enum KeyringOp {
 
 /// S10 (one of six function models; the others follow): a null keyring gives the Validation error and no
 /// dereference, whatever `later_ok` says (that the core ESDK call is not reached is code reading, H_MODEL_MATCH:
-/// the `?` at :1287 returns first); a non-null keyring is dereferenced once, at that address, before any later step. `encrypt` is lib.rs :1283; the check is :1287, then `encrypt_settings(input)?` at :1289.
+/// the `?` at :1345 returns first); a non-null keyring is dereferenced once, at that address, before any later step. `encrypt` is lib.rs :1341; the check is :1345, then `encrypt_settings(input)?` at :1347.
 pub fn encrypt_model(mem: &mut Mem, keyring: usize, later_ok: bool) -> (r: KeyringOp)
     requires
         keyring != NULL ==> old(mem).valid@.contains(keyring),
@@ -970,7 +998,7 @@ pub fn encrypt_model(mem: &mut Mem, keyring: usize, later_ok: bool) -> (r: Keyri
     }
 }
 
-/// S10: `decrypt` (lib.rs :1327; check at :1331, then `decrypt_client(input)?` at :1333).
+/// S10: `decrypt` (lib.rs :1385; check at :1389, then `decrypt_client(input)?` at :1391).
 pub fn decrypt_model(mem: &mut Mem, keyring: usize, later_ok: bool) -> (r: KeyringOp)
     requires
         keyring != NULL ==> old(mem).valid@.contains(keyring),
@@ -994,7 +1022,7 @@ pub fn decrypt_model(mem: &mut Mem, keyring: usize, later_ok: bool) -> (r: Keyri
     }
 }
 
-/// S10: `create_encrypt_stream` (lib.rs :1941; check at :1942, then `encrypt_settings(input)?` at :1943).
+/// S10: `create_encrypt_stream` (lib.rs :2012; check at :2013, then `encrypt_settings(input)?` at :2014).
 pub fn create_encrypt_stream_model(mem: &mut Mem, keyring: usize, later_ok: bool) -> (r: KeyringOp)
     requires
         keyring != NULL ==> old(mem).valid@.contains(keyring),
@@ -1018,8 +1046,8 @@ pub fn create_encrypt_stream_model(mem: &mut Mem, keyring: usize, later_ok: bool
     }
 }
 
-/// S10: `create_decrypt_stream` (lib.rs :1984; check at :1985, then `decrypt_client(input)?` at :1986 and the
-/// signed-streaming conversion with `?` at :1993-1997).
+/// S10: `create_decrypt_stream` (lib.rs :2055; check at :2056, then `decrypt_client(input)?` at :2057 and the
+/// signed-streaming conversion with `?` at :2064-2068).
 pub fn create_decrypt_stream_model(mem: &mut Mem, keyring: usize, later_ok: bool) -> (r: KeyringOp)
     requires
         keyring != NULL ==> old(mem).valid@.contains(keyring),
@@ -1071,8 +1099,8 @@ pub enum HierOp {
     Built { key_store: usize, cache: Option<usize> },
 }
 
-/// S10: `create_hierarchical_keyring` (lib.rs :1644): `require_handle` on `key_store` (:1652), then
-/// `unsafe { input.cache.as_ref() }` (:1661), then `from_ffi_duration(..)?` (:1668), then `block_on(builder.build())` (:1690).
+/// S10: `create_hierarchical_keyring` (lib.rs :1715): `require_handle` on `key_store` (:1723), then
+/// `unsafe { input.cache.as_ref() }` (:1732), then `from_ffi_duration(..)?` (:1739), then `block_on(builder.build())` (:1761).
 /// `ttl_ok` and `build_ok` stand for those two last steps.
 pub fn create_hierarchical_model(
     mem: &mut Mem,
@@ -1119,16 +1147,16 @@ pub fn create_hierarchical_model(
 
 /// The result of `create_keystore`.
 pub enum KsOp {
-    /// `make_kms_config(..)?` failed (lib.rs :1552-1555) before either client handle was read.
+    /// `make_kms_config(..)?` failed (lib.rs :1622-1625) before either client handle was read.
     ConfigFailed,
-    /// Both client handles were read and the core builder failed (lib.rs :1573).
+    /// Both client handles were read and the core builder failed (lib.rs :1643).
     BuildFailed,
     /// Both client handles were read; each is None when its handle was null (core default client).
     Built { kms: Option<usize>, ddb: Option<usize> },
 }
 
-/// S10: `create_keystore` (lib.rs :1542-1575): `make_kms_config(..)?` in the builder chain (:1552), then the two
-/// `unsafe { .. .as_ref() }` expressions in order (:1570 KMS, :1571 DynamoDB), then `block_on(builder.build())`.
+/// S10: `create_keystore` (lib.rs :1612-1645): `make_kms_config(..)?` in the builder chain (:1622), then the two
+/// `unsafe { .. .as_ref() }` expressions in order (:1640 KMS, :1641 DynamoDB), then `block_on(builder.build())`.
 /// `config_ok` and `build_ok` stand for the first and last of those.
 pub fn create_keystore_model(
     mem: &mut Mem,
@@ -1209,41 +1237,41 @@ impl Heap {
     }
 }
 
-/// C++ `Keyring::adopt` (EncryptionSDK.cpp :541-547): `rust::Box::from_raw(static_cast<..>(raw_handle))`.
+/// C++ `Keyring::adopt` (EncryptionSDK.cpp :556-562): `rust::Box::from_raw(static_cast<..>(raw_handle))`.
 /// There is no null, type or ownership check (H_ADOPT_NO_CHECK, code reading). This step is what the line does
 /// to the model when it is reached, whatever `raw` is.
 pub open spec fn adopt_step(h: Heap, raw: usize) -> Heap {
     Heap { allocated: h.allocated, raw: h.raw.remove(raw), boxes: h.boxes.insert(raw, h.box_count(raw) + 1) }
 }
 
-/// The C++ `rust::Box` destructor (cxx drop glue, lib.rs :423-424): the allocation is freed.
+/// The C++ `rust::Box` destructor (cxx drop glue, lib.rs :449-450): the allocation is freed.
 pub open spec fn release_step(h: Heap, a: usize) -> Heap {
     Heap { allocated: h.allocated.remove(a), raw: h.raw, boxes: h.boxes.remove(a) }
 }
 
 /// CO1 (CALLER OBLIGATION, not proved): `raw_handle` is a value that `into_keyring_handle` returned
-/// (header EncryptionSDK.h :659 and :661, "any other pointer is undefined behavior"; spec shim.md :203).
+/// (header EncryptionSDK.h :677 and :679, "any other pointer is undefined behavior"; spec shim.md :203).
 pub open spec fn co1_came_from_into_keyring_handle(h: Heap, raw: usize) -> bool {
     h.allocated.contains(raw)
 }
 
 /// CO2 (CALLER OBLIGATION, not proved): each handle is passed to at most one `adopt` call
-/// (EncryptionSDK.h :660; spec shim.md :203-204).
+/// (EncryptionSDK.h :678; spec shim.md :203-204).
 pub open spec fn co2_adopted_at_most_once(h: Heap, raw: usize) -> bool {
     h.box_count(raw) == 0
 }
 
 /// CO3 to CO6 are NOT modeled (the model has one allocation type and no memory contents):
-///   CO3  the pointer is a `Keyring` of the Rust type (no type confusion): EncryptionSDK.h :661 ("any other
-///        pointer is undefined behavior"), the `static_cast` at EncryptionSDK.cpp :546.
+///   CO3  the pointer is a `Keyring` of the Rust type (no type confusion): EncryptionSDK.h :679 ("any other
+///        pointer is undefined behavior"), the `static_cast` at EncryptionSDK.cpp :561.
 ///   CO4  everything the keyring depends on is owned by the Rust keyring; no raw pointers to C++ objects
-///        (EncryptionSDK.h :662-663).
-///   CO5  after the call the caller does not use `raw_handle` again: ownership moved (EncryptionSDK.h :661).
+///        (EncryptionSDK.h :680-681).
+///   CO5  after the call the caller does not use `raw_handle` again: ownership moved (EncryptionSDK.h :679).
 ///   CO6  the custom keyring keeps its own dependencies alive and handles its own thread safety
-///        (EncryptionSDK.h :642-645).
+///        (EncryptionSDK.h :660-663).
 /// They are listed in the header, in the block "CALLER OBLIGATIONS".
 
-/// S11 (the Rust half of adopt): `into_keyring_handle` (lib.rs :2059-2066): `Box::into_raw(Box::new(Keyring { .. }))`
+/// S11 (the Rust half of adopt): `into_keyring_handle` (lib.rs :2130-2137): `Box::into_raw(Box::new(Keyring { .. }))`
 /// then `.cast()`. `a` is the address `Box::new` returned (it is an input, not computed: A_BOX_NEW).
 /// A_BOX_NEW (ASSUMED) is the two non-heap `requires` below: `Box::new` of a non-zero-sized value returns a
 /// non-null address that no live allocation holds. `Box::into_raw` keeps the address (std) and `.cast()` keeps
@@ -1433,7 +1461,7 @@ pub proof fn witness_forged_adopt_breaks_inv(h: Heap, raw: usize)
 /// steps succeed). `old(mem).valid@.contains(a)` is A_BOX_VALID: the pointee of a live C++ Box is valid while
 /// the call runs (assumed, a caller obligation). The model passes the address that `adopt_step` boxed straight to
 /// `encrypt_model` as the keyring field. In the shipped code that needs H_CPP_FORWARDS (`&*keyring.impl_->handle`,
-/// EncryptionSDK.cpp :596, returns the address given to `from_raw`, :546) and `cxx`'s Box deref keeping the
+/// EncryptionSDK.cpp :613, returns the address given to `from_raw`, :561) and `cxx`'s Box deref keeping the
 /// address (A_CXX, not examined).
 pub fn composition_adopted_keyring_passes_the_null_check(
     st: &mut Alloc,
