@@ -837,6 +837,13 @@ justification = "AWS SDK clients are already cheap to clone and share."
 later = "breaking"
 later_why = "Taking a shared handle instead of the AWS client changes the setter."
 [[deviation]]
+id = "*_type:materialProviders#CreateAwsKmsKeyringInput$kmsClient*"
+reason = "AWS SDK clients are already cheap to clone and share; no extra handle."
+what_differs = "The model wraps the AWS KMS client in a shared handle."
+justification = "AWS SDK clients are already cheap to clone and share."
+later = "breaking"
+later_why = "Taking a shared handle instead of the AWS client changes the setter."
+[[deviation]]
 id = "*_type:materialProviders#CreateAwsKmsHierarchicalKeyringInput$cache*"
 reason = "The keyring takes a shared cache handle; the model's CacheType union is folded into the cache builders."
 what_differs = "The model takes a CacheType union."

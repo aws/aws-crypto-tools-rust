@@ -1,8 +1,9 @@
 // Copyright Amazon.com Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-//! AWS KMS keyring tests the shared test-server suite can't run:
-//! the Rust getters and setters, and AWS KMS responses no real KMS sends.
+//! AWS KMS keyring tests that the shared test-server suite doesn't have:
+//! the Rust getters and setters, AWS KMS responses no real KMS sends,
+//! and edge cases of the key identifier and provider info checks.
 
 #![cfg(feature = "kms")]
 
@@ -125,14 +126,19 @@ async fn on_decrypt_err(
 
 #[tokio::test]
 async fn builder_setters_and_getters() {
-    let keyring = AwsKmsKeyring::builder()
+    let builder = AwsKmsKeyring::builder()
         .kms_key_id(KEY_ARN)
         .kms_client(kms_client("{}"))
         .grant_tokens("first")
-        .grant_tokens("second")
-        .build()
-        .await
-        .unwrap();
+        .grant_tokens("second");
+    assert_eq!(builder.get_kms_key_id().as_deref(), Some(KEY_ARN));
+    assert!(builder.get_kms_client().is_some());
+    assert_eq!(
+        builder.get_grant_tokens().as_deref(),
+        Some(&["first".to_string(), "second".to_string()][..])
+    );
+
+    let keyring = builder.build().await.unwrap();
     assert_eq!(keyring.kms_key_id(), KEY_ARN);
     assert_eq!(keyring.grant_tokens(), ["first", "second"]);
     assert_eq!(keyring.name(), format!("aws-kms {KEY_ARN}"));
@@ -144,6 +150,28 @@ async fn builder_setters_and_getters() {
         !debug.contains("first"),
         "Debug shows a grant token: {debug}"
     );
+}
+
+#[tokio::test]
+async fn build_accepts_a_key_identifier_of_2048_characters() {
+    let alias = format!("alias/{}", "a".repeat(2048 - "alias/".len()));
+    let keyring = keyring(&alias, "{}").await;
+    assert_eq!(keyring.kms_key_id(), alias);
+}
+
+#[tokio::test]
+async fn decrypt_with_provider_info_that_does_not_start_with_arn_fails() {
+    let mut info = KEY_ARN.as_bytes().to_vec();
+    info[..3].copy_from_slice(b"nra");
+    let edk = EncryptedDataKey::builder()
+        .key_provider_id("aws-kms")
+        .key_provider_info(info)
+        .ciphertext(vec![1])
+        .build()
+        .unwrap();
+    let err = on_decrypt_err(&keyring(KEY_ARN, "{}").await, None, vec![edk]).await;
+    assert!(matches!(err, Error::Cryptographic(_)), "{err:?}");
+    assert!(err.message().contains("Malformed Arn"), "{err}");
 }
 
 #[tokio::test]
@@ -166,10 +194,9 @@ async fn generate_data_key_with_ciphertext_for_recipient_fails() {
 
 #[tokio::test]
 async fn generate_data_key_with_a_key_id_too_long_for_the_edk_fails() {
-    let long_arn = format!(
-        "arn:aws:kms:us-west-2:111122223333:key/{}",
-        "a".repeat(65_536)
-    );
+    // 65,536 characters, one more than the encrypted data key's provider info can hold.
+    let prefix = "arn:aws:kms:us-west-2:111122223333:key/";
+    let long_arn = format!("{prefix}{}", "a".repeat(65_536 - prefix.len()));
     let body =
         format!(r#"{{"KeyId":"{long_arn}","Plaintext":"{PLAINTEXT_32}","CiphertextBlob":"AAAA"}}"#);
     let err = on_encrypt_err(&keyring(KEY_ARN, body).await, None).await;
