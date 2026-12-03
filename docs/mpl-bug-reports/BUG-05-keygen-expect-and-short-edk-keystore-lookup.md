@@ -113,6 +113,11 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 The call counts are the same as in the original run at `a1e23d7` (`.agents/tasks/bug-reports/logs/bugrepro05.log`). Only the message text differs.
 
+## Formal check (T26)
+Related to part (a) only through the same function, `ecdsa_generate_keypair`. A Verus proof of a model of secret-buffer exit paths exists: `verus-proofs/t26_transient_secret_buffers.rs`. Status: Partly proved (model level, not the shipped code, under stated hypotheses): 48 verified, 7 errors. It is a proof of a re-typed model, not of the shipped code, and it is structural.
+- Its finding F5 is a different defect from this bug: in `prim/src/ecdsa.rs`, the private-key DER is copied into a plain `Vec` (`:387`), and the verification-key length check returns Err (`:391-397`) and drops that `Vec`. The obligation is `lemma_f5_keypair_all_exits_wiped_EXPECTED_FAIL`. The trigger is a verification key of the wrong length, which does not happen for P-256 and P-384 with a correct aws-lc-rs (code reading). On Ok the caller moves the `Vec` into a `SigningKey` (`default_cmm.rs:139-148`; result R8).
+- The `.expect` at `default_cmm.rs:137-138` (part (a)) is outside T26: T26 does not model panics. T16 lists it as site S24.
+The proof does not show that any byte is zero or not zero. It does not change this bug's severity, status, confidence or evidence.
 ## Fix options
 
 These options were written against `a1e23d7` and still apply on `main`, with one change for (b). BUG-02 has since been fixed on `main` (`e9bde48`, #98). That fix checks the key length in `add_data_key`, after the key store lookup and the AES-GCM open. It does not add an exact-length check before the lookup, so it does not resolve (b), as the re-check confirms. "Fold it into the BUG-02 fix" below would now mean adding that pre-lookup check as a separate change. The error type is now `aws_crypto_mpl::Error` instead of `MaterialsError`.

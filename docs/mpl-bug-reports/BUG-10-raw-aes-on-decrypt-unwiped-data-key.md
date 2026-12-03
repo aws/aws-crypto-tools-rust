@@ -67,6 +67,12 @@ This site is already in scope. `docs/mpl-threat-model.md` lists under TM-MPL-015
 
 Code reading only, on `MPL-Verus` HEAD `e3abf2d`. The finding on `Mahnush_Verus` is also code reading ("no proof (mpl is not Verus-enabled)"). No test in `mpl/tests` reaches the wrong-length path of the raw AES keyring with a check on memory contents; a test could not observe freed memory directly in any case.
 
+## Formal check (T26)
+A Verus proof of a model of the exit paths of the secret buffers exists: `verus-proofs/t26_transient_secret_buffers.rs`. Status: Partly proved (model level, not the shipped code, under stated hypotheses): 48 verified, 7 errors. It is a proof of a re-typed model, not of the shipped code, and it is structural: the model has no memory contents.
+- This bug is finding F1, the intentional expected-FAIL obligation `lemma_f1_on_decrypt_all_exits_wiped_EXPECTED_FAIL`. In `on_decrypt`, `plaintext_dk` is a plain `Vec` (`raw_aes_keyring.rs:471`). After `aes_decrypt` returns Ok it holds an authenticated data key. The wrong-length `continue` (`:489-495`) drops it. The Ok exit moves the same `Vec` into a `PlaintextDataKey` (`:497`), which wipes on drop. The companion `lemma_f1_claim_is_false` and a named witness are in the file. The trigger is an EDK made by a holder of the wrapping key whose plaintext has a wrong length (code reading).
+- The two `aes_decrypt` Err exits of `on_decrypt` hold no plain secret in the model, relative to A_AEAD_OPEN_CLEARS (read in aws-lc-sys 0.45.0 `aead.c:296-311`, not proved).
+- `branch_key_wrap::unwrap` (the second site named above) is finding F3, not an obligation: it returns a bare `Vec<u8>`, and its in-repo caller moves it into a wiping type on both exits (`hierarchical_keyring.rs:764-768`; results R5 and R6). A caller outside the repository is not covered.
+Fix option 1 (hold `plaintext_dk` in `Zeroizing<Vec<u8>>`) would change the owner of that buffer to a wiping type, which the model counts as a clean path. The model was not re-run with that change. T26 cites this report as the bug for F1. The proof does not show that any byte is zero or not zero, and it does not show that TM-MPL-015 is mitigated. It does not change this bug's severity, status, confidence or evidence.
 ## Fix options
 
 1. Hold the decrypt buffer in `on_decrypt` as `Zeroizing<Vec<u8>>`, and move the bytes out into `PlaintextDataKey` on success (for example with `std::mem::take`). Do the same for `unwrap`'s buffer. This is the Mahnush_Verus recommendation.
