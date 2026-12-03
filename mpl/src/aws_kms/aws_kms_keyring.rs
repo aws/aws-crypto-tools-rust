@@ -607,6 +607,12 @@ impl AwsKmsKeyringBuilder {
         self
     }
 
+    /// The AWS KMS key, if set.
+    #[must_use]
+    pub fn get_kms_key_id(&self) -> &Option<String> {
+        &self.kms_key_id
+    }
+
     /// The AWS KMS client, in the key's region.
     /// Required.
     #[must_use]
@@ -620,6 +626,12 @@ impl AwsKmsKeyringBuilder {
     pub fn set_kms_client(mut self, kms_client: Option<KmsClient>) -> Self {
         self.kms_client = kms_client;
         self
+    }
+
+    /// The AWS KMS client, if set.
+    #[must_use]
+    pub fn get_kms_client(&self) -> &Option<KmsClient> {
+        &self.kms_client
     }
 
     /// Add a grant token, sent with every AWS KMS request.
@@ -636,6 +648,12 @@ impl AwsKmsKeyringBuilder {
     pub fn set_grant_tokens(mut self, grant_tokens: Option<Vec<String>>) -> Self {
         self.grant_tokens = grant_tokens;
         self
+    }
+
+    /// The grant tokens, if set.
+    #[must_use]
+    pub fn get_grant_tokens(&self) -> &Option<Vec<String>> {
+        &self.grant_tokens
     }
 
     /// Build the keyring.
