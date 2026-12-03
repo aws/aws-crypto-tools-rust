@@ -262,8 +262,7 @@ threats:
   severity: High
   likelihood: Low
   risk: Medium
-  bugs:
-  - BUG-03
+  bugs: []
   source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
 - id: TM-MPL-020
   stride: R
@@ -347,8 +346,7 @@ threats:
   severity: Low
   likelihood: Medium
   risk: Low
-  bugs:
-  - BUG-01
+  bugs: []
   source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
 - id: TM-MPL-023
   stride: D
@@ -431,8 +429,7 @@ threats:
   severity: Critical
   likelihood: Low
   risk: Medium
-  bugs:
-  - BUG-07
+  bugs: []
   source: 'docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix'
 - id: TM-MPL-012
   stride: E
