@@ -1,13 +1,13 @@
 {
   "schema_version": 3,
-  "generated": "2026-12-03T14:00:26",
+  "generated": "2026-12-03T14:07:27",
   "declared_nondeterministic_fields": [
     "generated"
   ],
   "toolkit_version": "1",
   "profile": "MPL",
-  "repo_sha": "84e439f",
-  "snapshot_note": "Proof results are a snapshot of one Verus run per proof file at generation time; re-run the commands for current numbers. Tracked files with uncommitted changes: .kiro/mpl-verification-profile/target-descriptions.yaml, .kiro/mpl-verification-profile/targets.md, .kiro/mpl-verification-profile/verification-profile.yaml, .kiro/mpl-verification-toolkit/dashboard/verify_mpl_dashboard.py, dashboard/plain-english.json, dashboard/proof-runs.json, dashboard/verification-dashboard.html, dashboard/verification-status.json, docs/mpl-verification-targets.md.",
+  "repo_sha": "a8981d8",
+  "snapshot_note": "Proof results are a snapshot of one Verus run per proof file at generation time; re-run the commands for current numbers. Tracked files with uncommitted changes: .kiro/mpl-verification-profile/target-descriptions.yaml, dashboard/plain-english.json, dashboard/proof-runs.json, dashboard/verification-dashboard.html, dashboard/verification-status.json.",
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
   "counts": [],
   "models": {
@@ -1213,7 +1213,7 @@
           "F2a and F2b (BUG-07(a)): aes_encrypt copies the data key into its output Vec before it can fail. The callers in raw_aes_keyring.rs and branch_key_wrap.rs drop that plain Vec on an error. F2b is also T04 observation O1.",
           "F4: LocalCmc removes an expired entry only when it is read, falls in a small window of least recently used entries, or is evicted. The default window is one entry. Its materials wipe on drop, so the finding is about when.",
           "F5: ecdsa_generate_keypair copies the private key into a plain Vec. If the check on the verification key length fails, it returns an error and drops that Vec. This is the same function as BUG-05(a), a different problem.",
-          "F6 and F7 were found while writing the proof. The branch key materials builder takes its key into a plain array before a step that can fail. Two setters drop a key that was already set. The shipped callers do not trigger either today (code reading).",
+          "F6 and F7 were found while writing the proof. The branch key materials builder takes its key into a plain array before a step that can fail. Setters on the raw AES keyring builder and the beacon key materials builder replace a key that was already set and drop the old one. The shipped callers do not trigger either today (code reading).",
           "Not a gap, F3: unwrap, decrypt_branch_key and ecdsa_generate_keypair return a bare Vec. Every caller in the repository moves it into a wiping type first. A caller outside the repository is not covered.",
           "Observations: a fixed-size array that Rust copies freely leaves its source bytes where they were. A failed random draw leaves unread content in a plain Vec. The aes_decrypt error exits are clean only under A_AEAD_OPEN_CLEARS.",
           "Relation to ESDK proofs on branch Mahnush_Verus (the ESDK Rust verification branch): none proves a T26 obligation. VR-014 proves the AES helper keeps the message on an error, which is the first half of BUG-07(a).",
@@ -5555,7 +5555,7 @@
     {
       "path": "dashboard/plain-english.json",
       "role": "plain_cards",
-      "sha256": "c8b6c8b44138b7199ba62626f2e001de53999c09d9d3566a009db0b13e3c3bdc"
+      "sha256": "ed9d3d2934497c78278f92e659829eefc9be40a62ab039ee1f9a464fa1d4b10c"
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
@@ -5596,7 +5596,7 @@
     {
       "path": ".kiro/mpl-verification-profile/target-descriptions.yaml",
       "role": "target_descriptions",
-      "sha256": "18ff9895892c479d55494c801becd4ecd08175d4289e5ae42377cef1606ab42c"
+      "sha256": "73d6f9779aa5f1c010db1047caba040f39e3413a3320d35b6f42bb6dfc268d24"
     },
     {
       "path": ".kiro/mpl-verification-profile/diagrams/architecture.mmd",
@@ -5666,7 +5666,7 @@
     {
       "path": "dashboard/verification-status.json",
       "role": "scope_source",
-      "sha256": "66bb6c92409305c3ab72ec618bd3fbf98baf9dffff3e31862410b07f72c03ebd"
+      "sha256": "32eae643818bbac47584f671d492b62c7ebd3013a251422d22159256c5894329"
     }
   ],
   "source_status": {
