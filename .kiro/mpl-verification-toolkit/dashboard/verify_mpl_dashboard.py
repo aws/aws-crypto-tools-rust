@@ -161,11 +161,11 @@ def main():
     dp = doc_proofs()
     jp = {p["target"]: p for p in status["proofs"]}
     files = {t: dp[t]["file"] if "/" in dp[t]["file"] else "verus-proofs/" + dp[t]["file"] for t in dp}
-    check("proofs-29", len(dp) == 29 and set(dp) == set(jp) and len(status["proofs"]) == 29,
+    check("proofs-30", len(dp) == 30 and set(dp) == set(jp) and len(status["proofs"]) == 30,
           "docs %d, json %d" % (len(dp), len(jp)))
     jres = {t: (p["verified"], p["errors"]) for t, p in jp.items()}
     dres = {t: (v["verified"], v["errors"]) for t, v in dp.items()}
-    check("json-results-equal-docs", jres == dres, "29 result lines equal" if jres == dres else "differ")
+    check("json-results-equal-docs", jres == dres, "30 result lines equal" if jres == dres else "differ")
     if args.no_verus:
         fresh = dict(dres)
         print("SKIP  fresh Verus run (--no-verus), docs results used for the checks below")
@@ -177,17 +177,17 @@ def main():
         else:
             fresh = fresh_verus({t: files[t] for t in dp}, verus)
             check("fresh-verus-run-equals-json-and-docs", fresh == jres == dres,
-                  "29 fresh results equal" if fresh == jres == dres else
+                  "30 fresh results equal" if fresh == jres == dres else
                   "differ: %s" % [t for t in dp if fresh.get(t) != jres.get(t)])
 
     # 6 intentional failing checks
     exp = {t: v.get("expected_failures", []) for t, v in cards["proofs"].items()}
     total = sum(e for (_v, e) in fresh.values() if e is not None)
     failing_targets = sorted(t for t, r in fresh.items() if r and r[1] > 0)
-    want_t = ["T02", "T06", "T09", "T10", "T11", "T13", "T14", "T17", "T27"]
+    want_t = ["T02", "T06", "T09", "T10", "T11", "T13", "T14", "T17", "T26", "T27"]
     exp_total = sum(len(v) for v in exp.values())
-    check("failing-checks-13-over-9-targets", total == 13 and failing_targets == want_t and exp_total == 13 and
-          sorted(t for t, v in exp.items() if v) == want_t and status["summary"]["proofs"]["intentional_failing_checks"] == 13,
+    check("failing-checks-20-over-10-targets", total == 20 and failing_targets == want_t and exp_total == 20 and
+          sorted(t for t, v in exp.items() if v) == want_t and status["summary"]["proofs"]["intentional_failing_checks"] == 20,
           "%d over %s" % (total, ",".join(failing_targets)))
 
     # 7 cards
@@ -220,8 +220,8 @@ def main():
             levels[t] = "unknown"
     counts = {k: sum(1 for x in levels.values() if x == k) for k in
               ("in_crate", "in_crate_other_branch", "model_proved", "model_partly", "not_started")}
-    check("level-counts-0-1-20-9-3",
-          [counts[k] for k in ("in_crate", "in_crate_other_branch", "model_proved", "model_partly", "not_started")] == [0, 1, 20, 9, 3]
+    check("level-counts-0-1-20-10-2",
+          [counts[k] for k in ("in_crate", "in_crate_other_branch", "model_proved", "model_partly", "not_started")] == [0, 1, 20, 10, 2]
           and counts == status["level_counts"] and all(jt[t]["parts"][0]["level"] == levels[t] for t in jt),
           str(counts))
 
@@ -249,7 +249,7 @@ def main():
         if not f.is_file() or sha256(f) != p["sha256"]:
             stale.append(t)
     check("sha256-not-stale", not stale and not any(p["stale"] for p in jp.values()),
-          "STALE: %s" % stale if stale else "29 hashes equal, 0 stale")
+          "STALE: %s" % stale if stale else "30 hashes equal, 0 stale")
 
     # 11 ids in the HTML
     ids_all = sorted(want) + sorted(ids) + sorted(bugs) + sorted(Path(files[t]).name for t in dp)

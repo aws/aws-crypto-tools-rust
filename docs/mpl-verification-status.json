@@ -1,20 +1,20 @@
 {
   "schema_version": 3,
-  "generated": "2026-12-03T11:32:41",
+  "generated": "2026-12-03T14:00:26",
   "declared_nondeterministic_fields": [
     "generated"
   ],
   "toolkit_version": "1",
   "profile": "MPL",
-  "repo_sha": "416e8f6",
-  "snapshot_note": "Proof results are a snapshot of one Verus run per proof file at generation time; re-run the commands for current numbers. Tracked files with uncommitted changes: .kiro/mpl-verification-profile/target-descriptions.yaml, .kiro/mpl-verification-profile/verification-profile.yaml, dashboard/plain-english.json, dashboard/proof-runs.json, dashboard/verification-dashboard.html, dashboard/verification-status.json.",
+  "repo_sha": "84e439f",
+  "snapshot_note": "Proof results are a snapshot of one Verus run per proof file at generation time; re-run the commands for current numbers. Tracked files with uncommitted changes: .kiro/mpl-verification-profile/target-descriptions.yaml, .kiro/mpl-verification-profile/targets.md, .kiro/mpl-verification-profile/verification-profile.yaml, .kiro/mpl-verification-toolkit/dashboard/verify_mpl_dashboard.py, dashboard/plain-english.json, dashboard/proof-runs.json, dashboard/verification-dashboard.html, dashboard/verification-status.json, docs/mpl-verification-targets.md.",
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
   "counts": [],
   "models": {
     "available": true,
-    "files": 29,
-    "verified": 1136,
-    "errors": 13,
+    "files": 30,
+    "verified": 1184,
+    "errors": 20,
     "per_file": {
       "verus-proofs/t01_keystore_auth_ec.rs": 52,
       "verus-proofs/t02_record_reconstruction.rs": 21,
@@ -38,6 +38,7 @@
       "verus-proofs/t22_debug_error_no_secret.rs": 47,
       "verus-proofs/t24_raw_aes_namespace.rs": 19,
       "verus-proofs/t25_cpp_shim_handles.rs": 31,
+      "verus-proofs/t26_transient_secret_buffers.rs": 48,
       "verus-proofs/t27_hierarchical_decrypt_call_bound.rs": 51,
       "verus-proofs/c01_ec_roundtrip.rs": 40,
       "verus-proofs/c02_sign_fixed_len.rs": 21,
@@ -79,8 +80,8 @@
     "in_crate": 0,
     "in_crate_other_branch": 1,
     "model_proved": 20,
-    "model_partly": 9,
-    "not_started": 3
+    "model_partly": 10,
+    "not_started": 2
   },
   "summary": {
     "targets": {
@@ -100,9 +101,9 @@
         "High": 3
       },
       "coverage": {
-        "covered": 20,
+        "covered": 21,
         "partly": 2,
-        "none": 4,
+        "none": 3,
         "outside_scope": 0
       }
     },
@@ -112,9 +113,9 @@
       "fixed": 3
     },
     "proofs": {
-      "run": 29,
-      "verified": 1136,
-      "intentional_failing_checks": 13,
+      "run": 30,
+      "verified": 1184,
+      "intentional_failing_checks": 20,
       "targets_with_failing_checks": [
         "T02",
         "T06",
@@ -124,6 +125,7 @@
         "T13",
         "T14",
         "T17",
+        "T26",
         "T27"
       ]
     }
@@ -945,7 +947,7 @@
       "status_source": "docs/mpl-verification-targets.md section 1 and Proofs written (parts and levels from profile targets[].parts)",
       "oracle": {
         "status_text": "Proved (model level, not the shipped code, under stated hypotheses): 53 verified, 0 errors",
-        "proofs_written_status": "Proved (model level, not the shipped code, under stated hypotheses). The model covers `RawAesKeyring::wrap_data_key` (`raw_aes_keyring.rs:146`; draw `:151-158`, AES call `:162-175`, EDK `:179-183`), the generator calls of `on_encrypt` around it (`:399-416`, `generate_random_data_key` `:535-545`), the key-length gate of `RawAesKeyringBuilder::build` (`:350-390`), the EDK body of `on_decrypt` (`:449-495`) and the provider-info codec (copied from T20). `generate_random_bytes`, `aes_encrypt` and `aes_decrypt` are contracts (A_RNG, A_AES, A_AESD), not proved. Proved: on Ok, `wrap_data_key` makes exactly one 12-byte generator call, and the bytes logged by that call are both the IV given to AES-GCM and the IV written into the provider info (the same keyring's `decode` accepts the EDK and returns exactly those bytes); with no data key supplied, `on_encrypt` makes two draws in order, as two separate log entries (the data key, then the IV); the length preconditions of `aes_encrypt` (key length, IV 12) and of `aes_decrypt` (key length, IV 12, tag 16, plaintext buffer equal in length to the ciphertext) hold at the call sites on every modeled path; the model of `build` is Ok exactly when the key has the algorithm's length (16, 24 or 32), and the composition `build_then_wrap` shows that a wrong-length key makes no draw and never reaches the AES call (for the shipped `build`, which has other Err sources, only \"Ok implies the length matches\" carries over); the EDK ciphertext has the plaintext length plus 16 bytes and the info has name length plus 20 bytes; `unwrap_edk` reads the layout the wrap wrote: for the EDK just built it never ends in NotForKeyring or CiphertextTooShort, and it reaches `aes_decrypt` with the wrap's IV, key, ciphertext and tag (layout and call arguments only, not the plaintext round trip); two calls make two log entries, one per call, and IF the two draws differ (A_RNG_DIFFERS, assumed, never established) THEN the two provider infos differ. IV freshness is assumed (A_RNG), not proved. A_RNG says only that the buffer keeps its length and that an Ok call is logged once. It says nothing about the values. A_RNG_FRESH (random, independent draws) is neither assumed nor used. So the proof does not show that two real wraps use different IVs, the birthday bound and the 2^32 usage bound of TM-MPL-011 are not touched, and the keyring keeps no wrap counter (H_NO_STATE, code reading). No gap found, no EXPECTED_FAIL. Observations, not gaps: O1 the BUG-07(a) caller impact and O2 BUG-10 are not modeled (the model has no memory contents; T26 owns them); O3 prim does not guard the tag length or the plaintext buffer length of `aes_decrypt` (it checks only `plain < cipher`, `prim/src/lib.rs:215-221`), and the keyring meets both by construction, so a second caller would have to do the same; O4 the key length is checked once, in `build`, and relied on at both AES call sites. It does NOT show that the shipped code has these properties (the functions are not inside `verus!`), that TM-MPL-011 is mitigated, that no other code draws from the generator inside the two AES calls (H_NO_DRAW_PRIM, code reading; \"exactly one call\" counts the call sites of the model), AES-GCM correctness or the plaintext round trip (A_AEAD_RT is not assumed), that every shipped keyring came through `build` (H_BUILD_ONLY and H_KEY_IMMUTABLE, code reading; Verus checks the composition for the model only), the `on_decrypt` loop and its error choice, the AAD serialization, zeroization, or that `wrap_data_key` returns Ok. Not a duplicate of anything on `Mahnush_Verus`: VR-013(d) and VR-014 prove the prim functions that T07 takes as contracts; see \"T07 against Mahnush_Verus\" in `docs/mpl-verification-targets.md`.",
+        "proofs_written_status": "Proved (model level, not the shipped code, under stated hypotheses). The model covers `RawAesKeyring::wrap_data_key` (`raw_aes_keyring.rs:146`; draw `:151-158`, AES call `:162-175`, EDK `:179-183`), the generator calls of `on_encrypt` around it (`:399-416`, `generate_random_data_key` `:535-545`), the key-length gate of `RawAesKeyringBuilder::build` (`:350-390`), the EDK body of `on_decrypt` (`:449-495`) and the provider-info codec (copied from T20). `generate_random_bytes`, `aes_encrypt` and `aes_decrypt` are contracts (A_RNG, A_AES, A_AESD), not proved. Proved: on Ok, `wrap_data_key` makes exactly one 12-byte generator call, and the bytes logged by that call are both the IV given to AES-GCM and the IV written into the provider info (the same keyring's `decode` accepts the EDK and returns exactly those bytes); with no data key supplied, `on_encrypt` makes two draws in order, as two separate log entries (the data key, then the IV); the length preconditions of `aes_encrypt` (key length, IV 12) and of `aes_decrypt` (key length, IV 12, tag 16, plaintext buffer equal in length to the ciphertext) hold at the call sites on every modeled path; the model of `build` is Ok exactly when the key has the algorithm's length (16, 24 or 32), and the composition `build_then_wrap` shows that a wrong-length key makes no draw and never reaches the AES call (for the shipped `build`, which has other Err sources, only \"Ok implies the length matches\" carries over); the EDK ciphertext has the plaintext length plus 16 bytes and the info has name length plus 20 bytes; `unwrap_edk` reads the layout the wrap wrote: for the EDK just built it never ends in NotForKeyring or CiphertextTooShort, and it reaches `aes_decrypt` with the wrap's IV, key, ciphertext and tag (layout and call arguments only, not the plaintext round trip); two calls make two log entries, one per call, and IF the two draws differ (A_RNG_DIFFERS, assumed, never established) THEN the two provider infos differ. IV freshness is assumed (A_RNG), not proved. A_RNG says only that the buffer keeps its length and that an Ok call is logged once. It says nothing about the values. A_RNG_FRESH (random, independent draws) is neither assumed nor used. So the proof does not show that two real wraps use different IVs, the birthday bound and the 2^32 usage bound of TM-MPL-011 are not touched, and the keyring keeps no wrap counter (H_NO_STATE, code reading). No gap found, no EXPECTED_FAIL. Observations, not gaps: O1 the BUG-07(a) caller impact and O2 BUG-10 are not modeled (the model has no memory contents; T26 owns them and models them at path level as F2a and F1); O3 prim does not guard the tag length or the plaintext buffer length of `aes_decrypt` (it checks only `plain < cipher`, `prim/src/lib.rs:215-221`), and the keyring meets both by construction, so a second caller would have to do the same; O4 the key length is checked once, in `build`, and relied on at both AES call sites. It does NOT show that the shipped code has these properties (the functions are not inside `verus!`), that TM-MPL-011 is mitigated, that no other code draws from the generator inside the two AES calls (H_NO_DRAW_PRIM, code reading; \"exactly one call\" counts the call sites of the model), AES-GCM correctness or the plaintext round trip (A_AEAD_RT is not assumed), that every shipped keyring came through `build` (H_BUILD_ONLY and H_KEY_IMMUTABLE, code reading; Verus checks the composition for the model only), the `on_decrypt` loop and its error choice, the AAD serialization, zeroization, or that `wrap_data_key` returns Ok. Not a duplicate of anything on `Mahnush_Verus`: VR-013(d) and VR-014 prove the prim functions that T07 takes as contracts; see \"T07 against Mahnush_Verus\" in `docs/mpl-verification-targets.md`.",
         "proofs_written_result": "verification results:: 53 verified, 0 errors"
       },
       "oracle_mismatch": [],
@@ -1162,8 +1164,8 @@
       "parts": [
         {
           "label": "",
-          "text": "Wiped or moved to `ZeroizeOnDrop` on every exit (expected FAIL: BUG-07a, un-wiped decrypt buffers, `ecdsa_generate_keypair` error path); expired `LocalCmc` entries resident until read",
-          "level": "not_started",
+          "text": "Wiped or moved to a wiping type on every exit (model: 7 intentional failing checks F1, F2a, F2b, F4, F5, F6, F7: BUG-10, BUG-07a callers, `ecdsa_generate_keypair` error path, builder paths, expired `LocalCmc` entries resident until read; structural, no memory contents)",
+          "level": "model_partly",
           "where": "mpl/src/keyring/raw_aes_keyring.rs; prim/src/lib.rs; mpl/src/aws_kms/branch_key_wrap.rs; mpl/src/aws_kms/hierarchical_keyring.rs; mpl/src/key_store/kms_ops.rs; mpl/src/cmc/local.rs; prim/src/ecdsa.rs",
           "evidence": [
             "mpl/src/keyring/raw_aes_keyring.rs; prim/src/lib.rs; mpl/src/aws_kms/branch_key_wrap.rs; mpl/src/aws_kms/hierarchical_keyring.rs; mpl/src/key_store/kms_ops.rs; mpl/src/cmc/local.rs; prim/src/ecdsa.rs"
@@ -1181,15 +1183,15 @@
         }
       ],
       "findings": [],
-      "mutation_line": null,
+      "mutation_line": "Mutation checks (local record `.agents/tasks/mpl-batch8-proofs/t26-mutation-run.txt`): 40 model mutants and 8 claim mutants, all 48 rejected; 6 equivalence probes still give `48 verified, 7 errors`, each explained.",
       "status_source": "docs/mpl-verification-targets.md section 1 and Proofs written (parts and levels from profile targets[].parts)",
       "oracle": {
-        "status_text": "None yet",
-        "proofs_written_status": null,
-        "proofs_written_result": null
+        "status_text": "Partly proved (model level, not the shipped code, under stated hypotheses): 48 verified, 7 errors",
+        "proofs_written_status": "Partly proved (model level, not the shipped code, under stated hypotheses). Structural. The model has no memory contents. It does not show that any byte is zero. It shows which type owns each secret-holding buffer when each exit path of its function ends. For each buffer the model keeps the owner (a wiping type: `Zeroizing`, a `#[derive(Zeroize, ZeroizeOnDrop)]` type, or a type whose `Drop` calls `zeroize`; or a plain `Vec<u8>` or `[u8; N]`), whether it holds a secret, and whether the path drops it, hands it out bare or leaves it held. A path is clean when no plain buffer that holds a secret is dropped or handed out. The header inventory (part 6) lists 37 buffers of `mpl/src` and `prim/src` with file and line, owner, exits and class. Proved, relative to the model and the hypotheses: `derive_branch_key` keeps the derived key in a `Zeroizing` on both exits (T04's H_WIPE as a model result); the six `Drop` impls that call `zeroize` do so after the secret is written; `RawAesKeyringBuilder::build` (7 exits), `BeaconKeyMaterialsBuilder::build` (4 exits) and the key-store record function (9 exits) end with the key in a wiping owner; `unwrap` has 4 Err exits with no plain secret (one relies on A_AEAD_OPEN_CLEARS) and returns a bare `Vec` on Ok; each of the three bare hand-offs (`unwrap`, `decrypt_branch_key`, `ecdsa_generate_keypair`) is moved into a wiping type by every in-repo caller before any exit (H_CALLER_MOVES); on every Err exit of `aes_encrypt` the caller's `Vec` is the old content followed by the message (the prim half of BUG-07(a); the same fact is proved on the real code on `Mahnush_Verus` as VR-014). The 7 errors are the 7 intentional `*_EXPECTED_FAIL` obligations, each with a `*_claim_is_false` companion and a named witness. Five are exits of a function that put a secret into a plain buffer first: F1 `raw_aes_keyring.rs:489-495` (wrong-length `continue` in `on_decrypt`, BUG-10), F2a `raw_aes_keyring.rs:162-177` and F2b `branch_key_wrap.rs:192-207` (an `aes_encrypt` Err, BUG-07(a) caller impact; T04 O1), F5 `prim/src/ecdsa.rs:387`, `:391-397` (private-key `Vec` on the length-check Err; BUG-05 concerns the same function) and F6 `branch_key_materials.rs:183`, `:186` (new: the builder takes the key into a plain `[u8; 32]`, then `encryption_context` can return Err). F7 (new) is a setter that replaces a key already set (`raw_aes_keyring.rs:303`, `:311`; `beacon_key_materials.rs:129`, `:137`, `:153-154`, `:162`): the old `Option<Vec<u8>>` is dropped as a bare value. F4 is not a plain buffer: an expired `LocalCmc` entry keeps its materials (which wipe on drop) until it is read, pruned in the tail window (default 1 entry, `local.rs:69`) or evicted. The 3 hand-offs, the `aes_decrypt` Err exits and the Err of `generate_random_data_key` are not obligations (the last is an observation, because what a failed `generate_random_bytes` writes was not read). F4 and T23. T26 covers only whether an expired entry's secret materials stay resident until read. T23 (capacity and TTL invariants, not yet proved) is not proved here: the model has no capacity, TTL bound or LRU invariant. Not shown: that any byte is zero; copies by the compiler or allocator (`Vec` growth, moves, stack and register copies, swap, `[u8; 32]` is `Copy`); panics and unwinding; async cancellation; core dumps; third-party internals (aws-lc-rs `EcdsaKeyPair`, AWS SDK `Blob`); that the triggers of F1, F2, F5, F6 and F7 can fire (code reading, stated at each finding). TM-MPL-015 is not shown mitigated.",
+        "proofs_written_result": "verification results:: 48 verified, 7 errors"
       },
       "oracle_mismatch": [],
-      "yaml_status": "None yet",
+      "yaml_status": "Partly proved (model level, not the shipped code, under stated hypotheses; structural, it shows which exit paths end in a wiping type and does not show that any memory is zero): 48 verified, 7 errors",
       "drift": false,
       "components": [
         "aws-crypto-mpl::keyring::raw_aes_keyring",
@@ -1201,15 +1203,40 @@
         "aws-mpl-primitives::ecdsa"
       ],
       "description": {
-        "title": "Secret key bytes should be wiped on every exit path (docs expect five failures today)",
-        "area": "Temporary buffers that hold plaintext keys in the raw AES keyring, the AES helper, the branch key wrap, the key-store KMS code, the local cache and the ECDSA key generation.",
-        "risk": "A secret could stay in freed memory after an error or after a cache entry expires. Reading it needs access to the process memory. This is threat TM-MPL-015, rated Low. Related reports are BUG-07(a) and BUG-10.",
-        "checks": "That every buffer that held plaintext key bytes is either moved into an owner that wipes on drop or wiped before it is dropped, on every exit path. The docs expect this to fail at five places (F1 to F5), among them the decrypt buffers, the AES helper on error, and the key generation error path.",
-        "not_shown": "The docs exclude copies made when a vector grows, allocator and operating-system residency, the cache holding branch keys for their lifetime by design, and aws-lc-rs internal buffers. Fixes change behavior and are owner decisions.",
-        "notes": [],
-        "failure_explanation": null
+        "title": "In the model, six paths leave a secret in a plain buffer and one cache entry stays until read",
+        "area": "A secret buffer is memory that holds secret bytes, such as a data key or a private key. To zeroize is to overwrite bytes with zeros. A wiping type is a Rust type that zeroizes on drop. Wipe on drop means the overwrite runs when the value goes out of scope. Zeroizing and ZeroizeOnDrop are the two Rust ways to ask for it. A plain Vec is a growable byte list with no such step, so its bytes stay in freed memory until something reuses them. An exit path is one way a function can end, such as success, an error return or an early skip. An error path is an exit that returns an error. Resident means still held in memory. The code covered is the raw AES keyring, which wraps data keys with one AES key. It also covers the AES helper, the branch key wrap, the key-store code and the local cache (LocalCmc). The last part is ECDSA key generation, which makes a signing key pair.",
+        "risk": "A secret could stay in freed memory after an error, or after a cache entry expires. Reading it needs access to the process memory, such as a memory dump. This is threat TM-MPL-015, rated Low. BUG-07(a) is the AES encrypt helper leaving the message in its output buffer on an error. BUG-10 is the raw AES keyring dropping a decrypted data key without wiping it.",
+        "checks": "For each exit path, the model records which type owns each secret buffer when the path ends: a wiping type or a plain Vec. It proves a path clean when no secret is left in a plain buffer. This is a structural check of the model. Seven checks fail on purpose: F1, F2a, F2b, F5, F6, F7 and F4. A failing check means the code, as a person read it, leaves a secret in a plain buffer on that path. The model shows which exit paths end in a wiping type. It does NOT show that memory is zero.",
+        "not_shown": "It does not show that any byte is zero in memory, because the model has no memory contents. That zeroize clears bytes is assumed (A_ZEROIZE_ON_DROP). It does not show that the shipped code matches the model. A person compared them by reading, and a later edit would not be noticed. It does not cover copies by the compiler or allocator, such as a Vec that grew, nor panics, async cancellation, swap or memory dumps. It does not cover buffers inside aws-lc-rs (the crypto library) or the AWS SDK. It does not show that TM-MPL-015 is handled, or that each path can be triggered. Capacity and lifetime rules of the cache are target T23, not proved.",
+        "notes": [
+          "F1 (BUG-10): in raw_aes_keyring.rs on_decrypt, a decrypted data key sits in a plain Vec. A wrong length makes the code skip the key and drop it unwiped. An EDK (encrypted data key) made by a holder of the wrapping key is needed.",
+          "F2a and F2b (BUG-07(a)): aes_encrypt copies the data key into its output Vec before it can fail. The callers in raw_aes_keyring.rs and branch_key_wrap.rs drop that plain Vec on an error. F2b is also T04 observation O1.",
+          "F4: LocalCmc removes an expired entry only when it is read, falls in a small window of least recently used entries, or is evicted. The default window is one entry. Its materials wipe on drop, so the finding is about when.",
+          "F5: ecdsa_generate_keypair copies the private key into a plain Vec. If the check on the verification key length fails, it returns an error and drops that Vec. This is the same function as BUG-05(a), a different problem.",
+          "F6 and F7 were found while writing the proof. The branch key materials builder takes its key into a plain array before a step that can fail. Two setters drop a key that was already set. The shipped callers do not trigger either today (code reading).",
+          "Not a gap, F3: unwrap, decrypt_branch_key and ecdsa_generate_keypair return a bare Vec. Every caller in the repository moves it into a wiping type first. A caller outside the repository is not covered.",
+          "Observations: a fixed-size array that Rust copies freely leaves its source bytes where they were. A failed random draw leaves unread content in a plain Vec. The aes_decrypt error exits are clean only under A_AEAD_OPEN_CLEARS.",
+          "Relation to ESDK proofs on branch Mahnush_Verus (the ESDK Rust verification branch): none proves a T26 obligation. VR-014 proves the AES helper keeps the message on an error, which is the first half of BUG-07(a).",
+          "Related earlier proofs: T04 observation O1, T07 observations O1 and O2, T05 and C08 overlap in code reading. T22 shows that no secret reaches a formatter. T26 does not repeat them.",
+          "Mutation checks: 40 model variants and 8 claim variants were each rejected. 6 equivalent edits survive, each explained in the run record."
+        ],
+        "failure_explanation": "Seven checks fail on purpose, one per path or group of paths: F1, F2a, F2b, F4, F5, F6 and F7. Each states a rule: no secret is left in a plain buffer on any exit. Verus rejects each one. A failing check means that on that path the code, as a person read it, leaves a secret in a plain Vec or array. For F4 it keeps an expired cache entry. It does not mean anyone saw a secret in memory. Each check has a companion that proves the rule false for the model, and a named example. No check was weakened, assumed or commented out. Whether to change the code is an owner decision. It is not a broken proof."
       },
-      "proof": null,
+      "proof": {
+        "file": "verus-proofs/t26_transient_secret_buffers.rs",
+        "result_line": "verification results:: 48 verified, 7 errors",
+        "verified": 48,
+        "errors": 7,
+        "failing": [
+          "lemma_f1_on_decrypt_all_exits_wiped_EXPECTED_FAIL",
+          "lemma_f2a_wrap_data_key_all_exits_wiped_EXPECTED_FAIL",
+          "lemma_f2b_wrap_all_exits_wiped_EXPECTED_FAIL",
+          "lemma_f5_keypair_all_exits_wiped_EXPECTED_FAIL",
+          "lemma_f6_branch_builder_all_exits_wiped_EXPECTED_FAIL",
+          "lemma_f7_setters_replace_set_secret_EXPECTED_FAIL",
+          "lemma_f4_no_expired_entry_resident_after_call_EXPECTED_FAIL"
+        ]
+      },
       "bugs": [
         "BUG-07",
         "BUG-10"
@@ -4443,6 +4470,126 @@
       "sha12": "9f7723973f4c"
     },
     {
+      "target": "T26",
+      "file": "verus-proofs/t26_transient_secret_buffers.rs",
+      "command": "verus verus-proofs/t26_transient_secret_buffers.rs",
+      "verified": 48,
+      "errors": 7,
+      "exit_code": 1,
+      "result_line": "verification results:: 48 verified, 7 errors",
+      "failing": [
+        "lemma_f1_on_decrypt_all_exits_wiped_EXPECTED_FAIL",
+        "lemma_f2a_wrap_data_key_all_exits_wiped_EXPECTED_FAIL",
+        "lemma_f2b_wrap_all_exits_wiped_EXPECTED_FAIL",
+        "lemma_f5_keypair_all_exits_wiped_EXPECTED_FAIL",
+        "lemma_f6_branch_builder_all_exits_wiped_EXPECTED_FAIL",
+        "lemma_f7_setters_replace_set_secret_EXPECTED_FAIL",
+        "lemma_f4_no_expired_entry_resident_after_call_EXPECTED_FAIL"
+      ],
+      "expected_failures": [
+        "lemma_f1_on_decrypt_all_exits_wiped_EXPECTED_FAIL",
+        "lemma_f2a_wrap_data_key_all_exits_wiped_EXPECTED_FAIL",
+        "lemma_f2b_wrap_all_exits_wiped_EXPECTED_FAIL",
+        "lemma_f4_no_expired_entry_resident_after_call_EXPECTED_FAIL",
+        "lemma_f5_keypair_all_exits_wiped_EXPECTED_FAIL",
+        "lemma_f6_branch_builder_all_exits_wiped_EXPECTED_FAIL",
+        "lemma_f7_setters_replace_set_secret_EXPECTED_FAIL"
+      ],
+      "unexpected": [],
+      "missing_expected": [],
+      "located_matches_errors": true,
+      "sha256": "8f8a7bac19b0a9a7e0e0afc972f8317bdb246abdd717baf8660e8152fcac5c0f",
+      "stale": false,
+      "docs_result_line": "verification results:: 48 verified, 7 errors",
+      "docs_match": true,
+      "hypotheses": [
+        {
+          "name": "A_ZEROIZE_ON_DROP",
+          "kind": "assumed",
+          "text": "Dropping a Zeroizing wrapper, or a type with ZeroizeOnDrop, overwrites the bytes it holds with zeros. This is read from the zeroize crate and is not proved. The crate itself calls it best effort."
+        },
+        {
+          "name": "A_ZEROIZE_CALL",
+          "kind": "assumed",
+          "text": "An explicit zeroize call on a Vec or an array overwrites what it holds at that moment. It does not undo copies made earlier, for example when a Vec grew."
+        },
+        {
+          "name": "A_AEAD_OPEN_CLEARS",
+          "kind": "assumed",
+          "text": "After a failed AES-GCM decrypt, the output buffer holds no plaintext. A person read this in aws-lc-sys 0.45.0 and aws-lc-rs 1.18.1. A different version could differ."
+        },
+        {
+          "name": "A_AWS_LC_BUFFER",
+          "kind": "assumed",
+          "text": "The aws-lc-rs Buffer type, which holds the encoded private key, overwrites its bytes when dropped. A person read this in aws-lc-rs 1.18.1."
+        },
+        {
+          "name": "H_MODEL_MATCH",
+          "kind": "code_reading",
+          "text": "The model equals the shipped code at the lines named in the proof file header. A person checked this by reading."
+        },
+        {
+          "name": "H_AES_VEC_SHAPE",
+          "kind": "code_reading",
+          "text": "aes_encrypt appends the message to the output Vec before its three error exits. It appends the tag only on success. A person read this at prim/src/lib.rs:185-195."
+        },
+        {
+          "name": "H_CALLER_MOVES",
+          "kind": "code_reading",
+          "text": "Every caller in the repository moves the bare secret Vec from unwrap, decrypt_branch_key or ecdsa_generate_keypair into a wiping type before any exit. A person read this. A caller outside the repository is not covered."
+        },
+        {
+          "name": "H_NO_GAP",
+          "kind": "code_reading",
+          "text": "Between a function returning a bare secret Vec and the caller moving it, there is no await, no question-mark that can fail and no early return. A person read this."
+        },
+        {
+          "name": "H_NO_REALLOC",
+          "kind": "code_reading",
+          "text": "No Vec growth copies a secret before it is sealed. The two encrypt buffers get one allocation large enough for the message. A person read this."
+        },
+        {
+          "name": "H_TAKE_OPTION",
+          "kind": "code_reading",
+          "text": "Option take leaves None in the field. So a Drop that wipes the field wipes nothing for a value that was already taken."
+        },
+        {
+          "name": "H_STRUCT_ORDER",
+          "kind": "code_reading",
+          "text": "Rust evaluates the fields of a struct expression in the order written. Finding F6 depends on the branch key being taken before the encryption context is read."
+        },
+        {
+          "name": "H_CALLEE_INFALLIBLE",
+          "kind": "code_reading",
+          "text": "The function that rebuilds the custom encryption context has no error return today. So one error exit of get_beacon_key does not exist. A person read this."
+        },
+        {
+          "name": "H_ARC_LAST",
+          "kind": "code_reading",
+          "text": "The raw AES wrapping key is dropped when the last shared clone (an Arc) of the keyring is dropped. Until then it stays in memory."
+        },
+        {
+          "name": "H_LRU_ORDER",
+          "kind": "code_reading",
+          "text": "The cache lists the most recently used entry first. A peek does not promote an entry, a get does, and a pop removes it. A person read this in the code and the lru crate."
+        },
+        {
+          "name": "H_NO_BACKGROUND",
+          "kind": "code_reading",
+          "text": "LocalCmc has no timer and no background task that removes expired entries. A person read this. The spec says an implementation should provide one."
+        },
+        {
+          "name": "H_NOT_SECRET",
+          "kind": "code_reading",
+          "text": "The buffers the inventory lists as not secret hold no secret: salt, IV, AAD, ids, cache identifiers and EDK ciphertext. This was judged by name and use."
+        }
+      ],
+      "failure_explanation": "Seven checks fail on purpose, one per path or group of paths: F1, F2a, F2b, F4, F5, F6 and F7. Each states a rule: no secret is left in a plain buffer on any exit. Verus rejects each one. A failing check means that on that path the code, as a person read it, leaves a secret in a plain Vec or array. For F4 it keeps an expired cache entry. It does not mean anyone saw a secret in memory. Each check has a companion that proves the rule false for the model, and a named example. No check was weakened, assumed or commented out. Whether to change the code is an owner decision. It is not a broken proof.",
+      "result_clause": "the seven failing checks are intentional (F1, F2a, F2b, F4, F5, F6, F7); structural, it does not show that memory is zero",
+      "mutation_line": "Mutation checks (local record `.agents/tasks/mpl-batch8-proofs/t26-mutation-run.txt`): 40 model mutants and 8 claim mutants, all 48 rejected; 6 equivalence probes still give `48 verified, 7 errors`, each explained.",
+      "sha12": "8f8a7bac19b0"
+    },
+    {
       "target": "T27",
       "file": "verus-proofs/t27_hierarchical_decrypt_call_bound.rs",
       "command": "verus verus-proofs/t27_hierarchical_decrypt_call_bound.rs",
@@ -5320,7 +5467,7 @@
       "relation": {
         "kind": "other_branch",
         "target": "C03",
-        "text": "The prim-side facts are partly proved in the shipped prim code on branch Mahnush_Verus (target C03), under assumed aws-lc-rs facts. This branch has no such proof. What the callers in mpl do with the buffer is code reading and belongs to T26."
+        "text": "The prim-side facts are partly proved in the shipped prim code on branch Mahnush_Verus (target C03), under assumed aws-lc-rs facts. This branch has no such proof. The T26 model has two failing checks for what the callers in mpl do with the buffer (F2a and F2b). Model level and structural. It does not show that memory holds the key."
       }
     },
     {
@@ -5387,9 +5534,9 @@
       "priority_doc": "6 – Low",
       "plain": "The raw AES keyring drops a decrypted data key without wiping it when the key has the wrong length.",
       "relation": {
-        "kind": "none",
-        "target": "",
-        "text": "Target T26 covers this. No proof yet, and no proof of any kind exists for it."
+        "kind": "model_relates",
+        "target": "T26",
+        "text": "The T26 model proof has a failing check for this path (F1): the wrong-length exit drops a plain Vec that holds the data key. Model level and structural. It is not a confirmation, and it does not show that memory holds the key."
       }
     }
   ],
@@ -5403,37 +5550,37 @@
     {
       "path": ".kiro/mpl-verification-profile/verification-profile.yaml",
       "role": "profile",
-      "sha256": "51846170147be628593a7a1f5cb08245a04bc15c5cb7364837b8b50a28f8b005"
+      "sha256": "c1ebb73efb7df15ad5d0f9ad94497fc79d4120348f38efc55280c87752233a04"
     },
     {
       "path": "dashboard/plain-english.json",
       "role": "plain_cards",
-      "sha256": "06ccbb7a05f454927ef33d9391abc3227d0737a4442799a7109a0168a5bb0c75"
+      "sha256": "c8b6c8b44138b7199ba62626f2e001de53999c09d9d3566a009db0b13e3c3bdc"
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
       "role": "recommendations",
-      "sha256": "65f7e9be6e153ad894a0f69a653241d59766f60649797a12d8ac1aec7a57606e"
+      "sha256": "cdf60a0e2d451cb37d62ed2c5b153b4a59a65da02e8946c8a922e537ab2abb12"
     },
     {
       "path": "docs/mpl-verification-targets/02-capability-driven.md",
       "role": "recommendations",
-      "sha256": "941d04623f1ed0dce2da86608ac1dcfb91e057c0181fdf66345030bc2b219985"
+      "sha256": "03a18c9f1f3b61233b5ba4803811bed1822aa48d5b9a5fd10f2b2774d66028c1"
     },
     {
       "path": "docs/mpl-verification-targets.md",
       "role": "status_oracle",
-      "sha256": "4c37290de37728707a52a1865b17fa57b82b9130abd58f504857d642c44850d9"
+      "sha256": "09f76f4da6294e3d879a9cd52c60f572117f2eda695a2e55030fe8acb5c71c03"
     },
     {
       "path": "docs/mpl-bug-reports/README.md",
       "role": "bug_index",
-      "sha256": "a40c91ef84dfe4edfb45f61f53af32661225c15e8f4bf308adf43ba700eee639"
+      "sha256": "23b3aaec4b440ae7d0cee096ff8fe7121558a36f7d4e4094d77c18eb94e48d11"
     },
     {
       "path": "verus-proofs/README.md",
       "role": "verus_readme",
-      "sha256": "be824229cd985b02b1d8ec695f719841f96ae4ba451158be82ef3dfbe61151fa"
+      "sha256": "5264ba75db646c975329853a9c582cfc274c21de534d6ea7235da317b65fefab"
     },
     {
       "path": ".kiro/mpl-verification-profile/threat-register.yaml",
@@ -5449,7 +5596,7 @@
     {
       "path": ".kiro/mpl-verification-profile/target-descriptions.yaml",
       "role": "target_descriptions",
-      "sha256": "06f2be089a483bccb1621a5bceaf7c92b6270be56caf19298e46ad1fd3e75a0d"
+      "sha256": "18ff9895892c479d55494c801becd4ecd08175d4289e5ae42377cef1606ab42c"
     },
     {
       "path": ".kiro/mpl-verification-profile/diagrams/architecture.mmd",
@@ -5514,12 +5661,12 @@
     {
       "path": "docs/mpl-threat-model.md",
       "role": "threat_model",
-      "sha256": "8c43f9a9878605e0263abd54255ef7242537d9c8fc357586ecaf9057415139c0"
+      "sha256": "eb44055702362b9505503d0174aa8154bb6d11beaec60690eafb5f190a15798a"
     },
     {
       "path": "dashboard/verification-status.json",
       "role": "scope_source",
-      "sha256": "1edf649669690c62a17a3603a076fcb2db7b7fb98808b3de96379cf4ef5574cd"
+      "sha256": "66bb6c92409305c3ab72ec618bd3fbf98baf9dffff3e31862410b07f72c03ebd"
     }
   ],
   "source_status": {
@@ -5729,7 +5876,7 @@
         {
           "target": "T26",
           "part": "",
-          "level": "not_started"
+          "level": "model_partly"
         },
         {
           "target": "C05",
@@ -6257,7 +6404,7 @@
         {
           "target": "T26",
           "part": "",
-          "level": "not_started"
+          "level": "model_partly"
         },
         {
           "target": "T10",
@@ -6389,7 +6536,7 @@
         {
           "target": "T26",
           "part": "",
-          "level": "not_started"
+          "level": "model_partly"
         },
         {
           "target": "T10",
@@ -6614,7 +6761,7 @@
         {
           "target": "T26",
           "part": "",
-          "level": "not_started"
+          "level": "model_partly"
         },
         {
           "target": "T23",
@@ -7117,7 +7264,7 @@
         {
           "target": "T26",
           "part": "",
-          "level": "not_started"
+          "level": "model_partly"
         },
         {
           "target": "T17",
@@ -7543,7 +7690,7 @@
         {
           "target": "T26",
           "part": "",
-          "level": "not_started"
+          "level": "model_partly"
         },
         {
           "target": "C04",
@@ -8141,7 +8288,7 @@
         {
           "target": "T26",
           "part": "",
-          "level": "not_started"
+          "level": "model_partly"
         },
         {
           "target": "C05",
@@ -9771,7 +9918,7 @@
           "parts": [
             {
               "label": "",
-              "level": "not_started"
+              "level": "model_partly"
             }
           ],
           "in_register": true,
@@ -9785,9 +9932,9 @@
       "link_drift": false,
       "level_summary": {
         "levels": [
-          "not_started"
+          "model_partly"
         ],
-        "text": "No proof yet"
+        "text": "Model proof, with an intentional failing check"
       },
       "no_target_category": null,
       "no_target_reason": null,
@@ -9795,9 +9942,11 @@
       "notes": null,
       "source": "docs/mpl-threat-model.md section 7 and Appendix: Threat Risk Matrix",
       "outside_components": [],
-      "failing_check_targets": [],
-      "coverage": "none",
-      "coverage_group": "no_proof"
+      "failing_check_targets": [
+        "T26"
+      ],
+      "coverage": "covered",
+      "coverage_group": "covered"
     },
     {
       "id": "TM-MPL-021",
@@ -10841,15 +10990,15 @@
   ],
   "threat_coverage": {
     "total": 26,
-    "covered": 20,
+    "covered": 21,
     "partly": 2,
-    "none": 4,
+    "none": 3,
     "outside_scope": 0,
     "outside_label": "Outside the MPL",
     "groups": {
-      "covered": 20,
+      "covered": 21,
       "partly": 2,
-      "no_proof": 1,
+      "no_proof": 0,
       "gap": 0,
       "by_design": 0,
       "trusted_dependency": 0,

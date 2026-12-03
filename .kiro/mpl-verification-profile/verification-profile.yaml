@@ -144,6 +144,7 @@ models:
     - {file: "t22_debug_error_no_secret.rs", target: "T22", status: "model_only"}
     - {file: "t24_raw_aes_namespace.rs", target: "T24", status: "model_only"}
     - {file: "t25_cpp_shim_handles.rs", target: "T25", status: "model_only"}
+    - {file: "t26_transient_secret_buffers.rs", target: "T26", status: "model_only"}
     - {file: "t27_hierarchical_decrypt_call_bound.rs", target: "T27", status: "model_only"}
     - {file: "c01_ec_roundtrip.rs", target: "C01", status: "model_only"}
     - {file: "c02_sign_fixed_len.rs", target: "C02", status: "model_only"}
@@ -468,8 +469,8 @@ targets:
   - id: T26
     title: transient / error-path secret buffers
     parts:
-    - part: 'Wiped or moved to `ZeroizeOnDrop` on every exit (expected FAIL: BUG-07a, un-wiped decrypt buffers, `ecdsa_generate_keypair` error path); expired `LocalCmc` entries resident until read'
-      level: not_started
+    - part: 'Wiped or moved to a wiping type on every exit (model: 7 intentional failing checks F1, F2a, F2b, F4, F5, F6, F7: BUG-10, BUG-07a callers, `ecdsa_generate_keypair` error path, builder paths, expired `LocalCmc` entries resident until read; structural, no memory contents)'
+      level: model_partly
       where: mpl/src/keyring/raw_aes_keyring.rs; prim/src/lib.rs; mpl/src/aws_kms/branch_key_wrap.rs; mpl/src/aws_kms/hierarchical_keyring.rs; mpl/src/key_store/kms_ops.rs; mpl/src/cmc/local.rs; prim/src/ecdsa.rs
     agent: mpl-verus-unsafe-ffi-safety
     details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T26); docs/mpl-verification-targets.md section 1 row and Proofs written row
