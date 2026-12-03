@@ -136,6 +136,7 @@ models:
     - {file: "t13_cache_identifier.rs", target: "T13", status: "model_only"}
     - {file: "t14_hierarchical_cache_gates.rs", target: "T14", status: "model_only"}
     - {file: "t15_encryption_context_codec.rs", target: "T15", status: "model_only"}
+    - {file: "t16_malformed_input_panic_sites.rs", target: "T16", status: "model_only"}
     - {file: "t17_discovery_arn_region.rs", target: "T17", status: "model_only"}
     - {file: "t18_version_key_ec.rs", target: "T18", status: "model_only"}
     - {file: "t19_hierarchical_branch_key_binding.rs", target: "T19", status: "model_only"}
@@ -524,7 +525,7 @@ targets:
     title: malformed-input panic sites
     parts:
     - part: No panic on malformed EDK/EC/ARN
-      level: not_started
+      level: model_proved
       where: mpl/src/aws_kms/branch_key_wrap.rs; mpl/src/aws_kms/hierarchical_keyring.rs; mpl/src/keyring/raw_aes_keyring.rs; mpl/src/structures/encryption_context.rs; mpl/src/aws_kms/mrk_match.rs; mpl/src/aws_kms/cache_entry_identifier.rs; mpl/src/cmm/default_cmm.rs; mpl/src/key_store/branch_key_store.rs; mpl/src/aws_kms/user_agent.rs
     agent: mpl-verus-zero-panic
     details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T16); docs/mpl-verification-targets.md section 1 row and Proofs written row

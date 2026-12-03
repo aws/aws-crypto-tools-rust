@@ -337,6 +337,12 @@
     "CO2": {"kind": "assumed", "text": "Caller obligation, modeled as a requires: each handle is adopted at most once. The C++ code does not check it."},
     "H_COUNTS": {"kind": "code_reading", "text": "The shim has 8 handle types, 6 raw-pointer fields, 8 read sites and 4 unsafe expressions. Counted with grep."},
     "H_STD_AS_REF": {"kind": "code_reading", "text": "The standard library as_ref on a raw pointer returns None for null and Some of the reference otherwise."},
+    "A_AWSLC_SHA384": {"kind": "assumed", "text": "The aws-lc library (the crypto library the code calls) gives a SHA-384 hash that is 48 bytes long. The proof states this as a premise."},
+    "H_NO_DATA_ERR": {"kind": "code_reading", "text": "The digest function in prim returns an error only when the output buffer length differs from the hash length. It never looks at the data. A person read this."},
+    "H_CALLER_DIGEST": {"kind": "code_reading", "text": "build_cache_identifier uses a buffer sized by the SHA-384 output length, and that length is 48 in the prim code. A person read this."},
+    "H_ONLY_CTOR": {"kind": "code_reading", "text": "Without the test-utils feature, one function builds a stored branch key record. It removes the enc entry first. A person checked this with a text search."},
+    "H_CONST_KEYS": {"kind": "code_reading", "text": "The key names in the model equal the string constants in attributes.rs. A script compared them. Verus does not."},
+    "H_NO_OTHER_INSERTS": {"kind": "code_reading", "text": "Between the lines modeled, no other call adds or removes a key of the same map. A person read this."},
     "H_NO_FREE": {"kind": "code_reading", "text": "lib.rs has no Box::from_raw, no drop of a raw handle and no mem::forget. Box::into_raw appears once, in into_keyring_handle."},
     "H_NONZST": {"kind": "code_reading", "text": "Keyring is not zero-sized, so Box::new allocates. It holds a shared pointer."},
     "H_CAST": {"kind": "code_reading", "text": "The cast to a void pointer keeps the address."},
@@ -560,6 +566,13 @@
       "result_clause": "both failing checks are intentional (F1 and F2); partly a consistency check",
       "sources": [{"doc": "verus-proofs/README.md", "locator": "## T11: MRK match for decrypt"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T11, F1: identical alias ARNs"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T11, F2: an empty partition"}]
     },
+    "T16": {
+      "hypotheses": ["A_BYTES", "A_STD", "A_ALLOC", "A_AWSLC_SHA384", "H_MODEL_MATCH", "H_INVENTORY", "H_NO_DATA_ERR", "H_CALLER_DIGEST", "H_ONLY_CTOR", "H_CONST_KEYS", "H_NO_OTHER_INSERTS"],
+      "hypothesis_overrides": {"A_BYTES": {"text": "Strings, ciphertexts and provider info are any sequences of bytes in the model. Every Rust string is one, so the results cover all strings."}, "A_STD": {"text": "Slicing, split_at (cut a list in two at a position), try_into (convert a list to a fixed-size array), map insert and remove, and string splitting behave as the Rust documentation says. Verus has no specs for them."}, "H_INVENTORY": {"text": "The list of 30 sites was built by text search for panic constructs and by reading the modules the threat model names. A construct the search does not match is not in the list. A person did this, not a tool that proves completeness."}},
+      "expected_failures": [],
+      "result_clause": "no panic site reachable from malformed input was found, and the list of sites is not proved complete",
+      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T16"}, {"doc": "verus-proofs/README.md", "locator": "## T16: malformed-input panic sites"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T16: no panic site reachable from untrusted input found at model level"}]
+    },
     "T22": {
       "hypotheses": ["A_SECRET_SET", "A_CLASS", "A_CLASS_GRANT", "A_EC_PUBLIC", "A_SPEC_READ", "A_INFO_PRINT", "A_TOKENS", "A_SDK_CLIENT", "A_SOURCE_DISPLAY", "H_MODEL_MATCH", "H_INVENTORY", "H_FAMILY_UNION", "H_FIELD_COUNTS", "H_SECRET_COUNTS", "H_STD_DEBUG", "H_DERIVE", "H_MESSAGES", "H_PANIC_MSGS", "H_TEST_SERVERS", "H_SOURCES", "H_DKI_CALLERS", "H_BUILDER_CALLERS", "H_CACHE_ID", "H_DEP_PRK", "H_DEP_ALG", "H_SHARED_DEBUG", "H_TABLE_MATCH"],
       "expected_failures": [],
@@ -613,7 +626,7 @@
     },
     "BUG-05": {
       "plain": "(a) The default materials manager panics if key generation fails. (b) An encrypted data key that is too short still causes one key-store read before it is rejected. The reports say (b) is likely not a bug.",
-      "relation": {"kind": "none", "target": "", "text": "Targets T16 and T27 cover these. T27 has a model proof that counts key store calls. It does not decide BUG-05. T16 has no proof."},
+      "relation": {"kind": "none", "target": "", "text": "Targets T16 and T27 cover these. T27 has a model proof that counts key store calls. It does not decide BUG-05. T16 has a model proof that lists the site and does not decide BUG-05 either."},
       "sources": [{"doc": "docs/mpl-bug-reports/BUG-05-keygen-expect-and-short-edk-keystore-lookup.md", "locator": "# BUG-05"}]
     },
     "BUG-06": {
@@ -821,13 +834,13 @@
       "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T15"}, {"doc": "verus-proofs/README.md", "locator": "## T15: encryption context codec"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T15: no gap found at model level"}, {"doc": "docs/mpl-bug-reports/BUG-03-encryption-context-deserialize-accepts-unsorted.md", "locator": "## Formal check (T15)"}]
     },
     "T16": {
-      "title": "Malformed input should return an error, not crash (BUG-05a panics today)",
-      "area": "The places in the library that cut slices, index arrays or call expect on data that can come from outside: encrypted data keys, encryption context bytes and ARN strings.",
-      "risk": "A malformed message or setting could cause a panic (a crash) instead of an error. This is threat TM-MPL-023. One listed place is BUG-05(a), a panic if ECDSA key generation fails.",
-      "checks": "That for every input these paths return a result and never panic. Every slice or index is preceded by a guard that keeps it in range, every length conversion has exactly the right length, and offset arithmetic cannot overflow.",
-      "not_shown": "The docs list the storm-tracking expect calls as test-only and out of scope. BUG-05(b) is not a panic: a short encrypted data key costs one lookup before it is rejected.",
-      "notes": [],
-      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T16"}]
+      "title": "In the model, eight places that could panic on malformed input are guarded, and no reachable panic was found",
+      "area": "A panic is a crash: Rust stops the program on an error it does not handle. Examples are reading past the end of a list, cutting a slice that is too short, and calling unwrap or expect on an error. Slicing means taking a range of bytes out of a list, such as bytes 28 to 44. Unwrap and expect stop the program when a step fails. This target lists every such place in the non-test code of mpl/src and prim/src. The prim crate holds the low-level crypto code. It looks at data from outside. An encrypted data key (EDK) is the protected copy of a data key. Encryption context bytes are labelled text values bound to a message. An ARN is the name of a key in KMS, the AWS Key Management Service. Branch key records are read from DynamoDB, an AWS database.",
+      "risk": "A malformed message or setting could crash the program instead of returning an error. This is threat TM-MPL-023. The threat model rates it as a denial of service, meaning the program stops and cannot serve requests.",
+      "checks": "The list has 30 numbered sites. A person built it by reading the code and by text search, so it may miss a site. Earlier proofs cover 11 sites and this proof models 8. One site, S09, is in both groups. The other 12 are cited from other branches or judged unreachable or guarded by reading. The model proves that each guard keeps the risky step in range for every input of the modeled type. The guards are of three kinds. One is a length test before a slice. One tests that a split gave six parts before each part is read. One checks that a key is present or absent in a map. One site is the SHA-384 hash step. It holds only if aws-lc, the crypto library, returns 48 bytes. That is assumed, not proved. No site was found that malformed input can reach, so no check fails on purpose.",
+      "not_shown": "It does not show that the shipped code behaves like the model. A person compared them by reading, and a later edit to the code would not be noticed. It does not show that TM-MPL-023 is handled. It does not show the list is complete. A panic inside a library the code uses is out of scope. Two known panics stay open and are not input panics: BUG-01 (a very large configured time) and BUG-05(a) (a failed key generation, with no input).",
+      "notes": ["Observation, not a gap: an EDK of 44 to 59 bytes passes the first length test. It is rejected later with an error. This is BUG-05(b), the second part of bug report BUG-05.", "Observation, not a gap: two of the checked places are debug_assert! calls. These run only in debug builds, the builds used for testing. Release builds leave them out.", "Observation, not a gap: the prim sites (hkdf.rs, lib.rs copies) are proved only on the Mahnush_Verus branch. That is the git branch of the ESDK Rust verification work. This proof cites them. It does not repeat them."],
+      "sources": [{"doc": "docs/mpl-verification-targets/01-threat-driven.md", "locator": "id: VR-2026-T16"}, {"doc": "verus-proofs/README.md", "locator": "## T16: malformed-input panic sites"}, {"doc": "docs/mpl-verification-targets.md", "locator": "**T16: no panic site reachable from untrusted input found at model level"}]
     },
     "T17": {
       "title": "In the model, the two discovery modes accept the same records, but MRDiscovery rewrites the Region of single-Region keys too (BUG-04)",

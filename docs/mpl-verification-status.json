@@ -1,19 +1,19 @@
 {
   "schema_version": 3,
-  "generated": "2026-12-02T16:20:43",
+  "generated": "2026-12-02T22:54:01",
   "declared_nondeterministic_fields": [
     "generated"
   ],
   "toolkit_version": "1",
   "profile": "MPL",
-  "repo_sha": "2d2db64",
-  "snapshot_note": "Proof results are a snapshot of one Verus run per proof file at generation time; re-run the commands for current numbers.",
+  "repo_sha": "c0aba11",
+  "snapshot_note": "Proof results are a snapshot of one Verus run per proof file at generation time; re-run the commands for current numbers. Tracked files with uncommitted changes: .kiro/mpl-verification-profile/target-descriptions.yaml, dashboard/plain-english.json, dashboard/proof-runs.json, dashboard/verification-dashboard.html, dashboard/verification-status.json.",
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
   "counts": [],
   "models": {
     "available": true,
-    "files": 28,
-    "verified": 1111,
+    "files": 29,
+    "verified": 1136,
     "errors": 13,
     "per_file": {
       "verus-proofs/t01_keystore_auth_ec.rs": 52,
@@ -30,6 +30,7 @@
       "verus-proofs/t13_cache_identifier.rs": 42,
       "verus-proofs/t14_hierarchical_cache_gates.rs": 48,
       "verus-proofs/t15_encryption_context_codec.rs": 84,
+      "verus-proofs/t16_malformed_input_panic_sites.rs": 25,
       "verus-proofs/t17_discovery_arn_region.rs": 47,
       "verus-proofs/t18_version_key_ec.rs": 40,
       "verus-proofs/t19_hierarchical_branch_key_binding.rs": 34,
@@ -77,9 +78,9 @@
   "level_counts": {
     "in_crate": 0,
     "in_crate_other_branch": 1,
-    "model_proved": 19,
+    "model_proved": 20,
     "model_partly": 9,
-    "not_started": 4
+    "not_started": 3
   },
   "summary": {
     "targets": {
@@ -99,8 +100,8 @@
         "High": 3
       },
       "coverage": {
-        "covered": 19,
-        "partly": 3,
+        "covered": 20,
+        "partly": 2,
         "none": 4,
         "outside_scope": 0
       }
@@ -111,8 +112,8 @@
       "fixed": 3
     },
     "proofs": {
-      "run": 28,
-      "verified": 1111,
+      "run": 29,
+      "verified": 1136,
       "intentional_failing_checks": 13,
       "targets_with_failing_checks": [
         "T02",
@@ -1698,7 +1699,7 @@
         {
           "label": "",
           "text": "No panic on malformed EDK/EC/ARN",
-          "level": "not_started",
+          "level": "model_proved",
           "where": "mpl/src/aws_kms/branch_key_wrap.rs; mpl/src/aws_kms/hierarchical_keyring.rs; mpl/src/keyring/raw_aes_keyring.rs; mpl/src/structures/encryption_context.rs; mpl/src/aws_kms/mrk_match.rs; mpl/src/aws_kms/cache_entry_identifier.rs; mpl/src/cmm/default_cmm.rs; mpl/src/key_store/branch_key_store.rs; mpl/src/aws_kms/user_agent.rs",
           "evidence": [
             "mpl/src/aws_kms/branch_key_wrap.rs; mpl/src/aws_kms/hierarchical_keyring.rs; mpl/src/keyring/raw_aes_keyring.rs; mpl/src/structures/encryption_context.rs; mpl/src/aws_kms/mrk_match.rs; mpl/src/aws_kms/cache_entry_identifier.rs; mpl/src/cmm/default_cmm.rs; mpl/src/key_store/branch_key_store.rs; mpl/src/aws_kms/user_agent.rs"
@@ -1718,15 +1719,15 @@
         }
       ],
       "findings": [],
-      "mutation_line": null,
+      "mutation_line": "Mutation checks (local record `.agents/tasks/mpl-batch7-proofs/mutations.md`): 36 model mutants, all rejected; 9 equivalence probes, all still verify, each explained.",
       "status_source": "docs/mpl-verification-targets.md section 1 and Proofs written (parts and levels from profile targets[].parts)",
       "oracle": {
-        "status_text": "None yet",
-        "proofs_written_status": null,
-        "proofs_written_result": null
+        "status_text": "Proved (model level, not the shipped code, under stated hypotheses; the site list is not proved complete): 25 verified, 0 errors",
+        "proofs_written_status": "Proved (model level, not the shipped code, under stated hypotheses). A classified list of panic sites plus eight small models. The list is not proved complete. The list has 30 site numbers (S01 to S30; S09 has two rows) in the non-test code of `mpl/src` and `prim/src`. Class (c), reachable from untrusted bytes or strings: none. Class (a), covered by an earlier proof: 11 rows. Class (b), guarded: 10 rows. Rows that are both (b) and (d): 2 (the prim sites S12 and S13). Class (d), not reachable from untrusted input: 8 rows. The file models the sites that no earlier proof models: S02 (`hierarchical_keyring.rs:879-892`, deferred by T19 and T27), S05 (`raw_aes_keyring.rs:460-471`), S09b (`mrk_match.rs:54-57`, `:64-67`), S10 (`kms_config.rs:33-54`), S11 (`cache_entry_identifier.rs:62-64`), S15 (`branch_key_store.rs:719`), S16 (`kms_ops.rs:70`) and S17 (`key_store/encryption_context.rs:81`, `:151`, `:165`). Proved, relative to the models: for every byte string, list of segments or map, the guard in front of each index, slice or `expect` holds, so the panic construct is not reached. S11 holds only under the assumption A_AWSLC_SHA384 (the aws-lc SHA-384 output is 48 bytes). The prim sites S12 to S14 are cited, not re-proved: they are proved in the `prim` crate on `Mahnush_Verus` only. No EXPECTED_FAIL was written, because no site is class (c). The known reachable panics (BUG-01, BUG-05(a)) do not come from untrusted bytes and are recorded elsewhere.",
+        "proofs_written_result": "verification results:: 25 verified, 0 errors"
       },
       "oracle_mismatch": [],
-      "yaml_status": "None yet",
+      "yaml_status": "Proved (model level, not the shipped code, under stated hypotheses; the site list is not proved complete): 25 verified, 0 errors",
       "drift": false,
       "components": [
         "aws-crypto-mpl::aws_kms::branch_key_wrap",
@@ -1740,15 +1741,25 @@
         "aws-crypto-mpl::aws_kms::user_agent"
       ],
       "description": {
-        "title": "Malformed input should return an error, not crash (BUG-05a panics today)",
-        "area": "The places in the library that cut slices, index arrays or call expect on data that can come from outside: encrypted data keys, encryption context bytes and ARN strings.",
-        "risk": "A malformed message or setting could cause a panic (a crash) instead of an error. This is threat TM-MPL-023. One listed place is BUG-05(a), a panic if ECDSA key generation fails.",
-        "checks": "That for every input these paths return a result and never panic. Every slice or index is preceded by a guard that keeps it in range, every length conversion has exactly the right length, and offset arithmetic cannot overflow.",
-        "not_shown": "The docs list the storm-tracking expect calls as test-only and out of scope. BUG-05(b) is not a panic: a short encrypted data key costs one lookup before it is rejected.",
-        "notes": [],
+        "title": "In the model, eight places that could panic on malformed input are guarded, and no reachable panic was found",
+        "area": "A panic is a crash: Rust stops the program on an error it does not handle. Examples are reading past the end of a list, cutting a slice that is too short, and calling unwrap or expect on an error. Slicing means taking a range of bytes out of a list, such as bytes 28 to 44. Unwrap and expect stop the program when a step fails. This target lists every such place in the non-test code of mpl/src and prim/src. The prim crate holds the low-level crypto code. It looks at data from outside. An encrypted data key (EDK) is the protected copy of a data key. Encryption context bytes are labelled text values bound to a message. An ARN is the name of a key in KMS, the AWS Key Management Service. Branch key records are read from DynamoDB, an AWS database.",
+        "risk": "A malformed message or setting could crash the program instead of returning an error. This is threat TM-MPL-023. The threat model rates it as a denial of service, meaning the program stops and cannot serve requests.",
+        "checks": "The list has 30 numbered sites. A person built it by reading the code and by text search, so it may miss a site. Earlier proofs cover 11 sites and this proof models 8. One site, S09, is in both groups. The other 12 are cited from other branches or judged unreachable or guarded by reading. The model proves that each guard keeps the risky step in range for every input of the modeled type. The guards are of three kinds. One is a length test before a slice. One tests that a split gave six parts before each part is read. One checks that a key is present or absent in a map. One site is the SHA-384 hash step. It holds only if aws-lc, the crypto library, returns 48 bytes. That is assumed, not proved. No site was found that malformed input can reach, so no check fails on purpose.",
+        "not_shown": "It does not show that the shipped code behaves like the model. A person compared them by reading, and a later edit to the code would not be noticed. It does not show that TM-MPL-023 is handled. It does not show the list is complete. A panic inside a library the code uses is out of scope. Two known panics stay open and are not input panics: BUG-01 (a very large configured time) and BUG-05(a) (a failed key generation, with no input).",
+        "notes": [
+          "Observation, not a gap: an EDK of 44 to 59 bytes passes the first length test. It is rejected later with an error. This is BUG-05(b), the second part of bug report BUG-05.",
+          "Observation, not a gap: two of the checked places are debug_assert! calls. These run only in debug builds, the builds used for testing. Release builds leave them out.",
+          "Observation, not a gap: the prim sites (hkdf.rs, lib.rs copies) are proved only on the Mahnush_Verus branch. That is the git branch of the ESDK Rust verification work. This proof cites them. It does not repeat them."
+        ],
         "failure_explanation": null
       },
-      "proof": null,
+      "proof": {
+        "file": "verus-proofs/t16_malformed_input_panic_sites.rs",
+        "result_line": "verification results:: 25 verified, 0 errors",
+        "verified": 25,
+        "errors": 0,
+        "failing": []
+      },
       "bugs": [
         "BUG-05"
       ]
@@ -3664,6 +3675,85 @@
       "sha12": "a0cb34563ebf"
     },
     {
+      "target": "T16",
+      "file": "verus-proofs/t16_malformed_input_panic_sites.rs",
+      "command": "verus verus-proofs/t16_malformed_input_panic_sites.rs",
+      "verified": 25,
+      "errors": 0,
+      "exit_code": 0,
+      "result_line": "verification results:: 25 verified, 0 errors",
+      "failing": [],
+      "expected_failures": [],
+      "unexpected": [],
+      "missing_expected": [],
+      "located_matches_errors": true,
+      "sha256": "7b99dad6c9d812d4e6400dd44891f3ee716a6bf11262bc0c3921d99b117d336a",
+      "stale": false,
+      "docs_result_line": "verification results:: 25 verified, 0 errors",
+      "docs_match": true,
+      "hypotheses": [
+        {
+          "name": "A_BYTES",
+          "kind": "assumed",
+          "text": "A namespace is any sequence of bytes in the model. Every Rust string is one, so the results cover all strings."
+        },
+        {
+          "name": "A_STD",
+          "kind": "assumed",
+          "text": "Standard Rust byte conversions behave as documented."
+        },
+        {
+          "name": "A_ALLOC",
+          "kind": "assumed",
+          "text": "Allocating the output vector succeeds."
+        },
+        {
+          "name": "A_AWSLC_SHA384",
+          "kind": "assumed",
+          "text": "The aws-lc library (the crypto library the code calls) gives a SHA-384 hash that is 48 bytes long. The proof states this as a premise."
+        },
+        {
+          "name": "H_MODEL_MATCH",
+          "kind": "code_reading",
+          "text": "The model equals the shipped code at the lines named in the proof file header. A person checked this by reading."
+        },
+        {
+          "name": "H_INVENTORY",
+          "kind": "code_reading",
+          "text": "The 143 types are those in mpl/src and prim/src whose Debug can reach a secret, a byte vector, an EDK or an error source. The list adds the types they delegate to. A person scanned the code."
+        },
+        {
+          "name": "H_NO_DATA_ERR",
+          "kind": "code_reading",
+          "text": "The digest function in prim returns an error only when the output buffer length differs from the hash length. It never looks at the data. A person read this."
+        },
+        {
+          "name": "H_CALLER_DIGEST",
+          "kind": "code_reading",
+          "text": "build_cache_identifier uses a buffer sized by the SHA-384 output length, and that length is 48 in the prim code. A person read this."
+        },
+        {
+          "name": "H_ONLY_CTOR",
+          "kind": "code_reading",
+          "text": "Without the test-utils feature, one function builds a stored branch key record. It removes the enc entry first. A person checked this with a text search."
+        },
+        {
+          "name": "H_CONST_KEYS",
+          "kind": "code_reading",
+          "text": "The key names in the model equal the string constants in attributes.rs. A script compared them. Verus does not."
+        },
+        {
+          "name": "H_NO_OTHER_INSERTS",
+          "kind": "code_reading",
+          "text": "Between the lines modeled, no other call adds or removes a key of the same map. A person read this."
+        }
+      ],
+      "failure_explanation": null,
+      "result_clause": "no panic site reachable from malformed input was found, and the list of sites is not proved complete",
+      "mutation_line": "Mutation checks (local record `.agents/tasks/mpl-batch7-proofs/mutations.md`): 36 model mutants, all rejected; 9 equivalence probes, all still verify, each explained.",
+      "sha12": "7b99dad6c9d8"
+    },
+    {
       "target": "T17",
       "file": "verus-proofs/t17_discovery_arn_region.rs",
       "command": "verus verus-proofs/t17_discovery_arn_region.rs",
@@ -5176,7 +5266,7 @@
       "relation": {
         "kind": "none",
         "target": "",
-        "text": "Targets T16 and T27 cover these. T27 has a model proof that counts key store calls. It does not decide BUG-05. T16 has no proof."
+        "text": "Targets T16 and T27 cover these. T27 has a model proof that counts key store calls. It does not decide BUG-05. T16 has a model proof that lists the site and does not decide BUG-05 either."
       }
     },
     {
@@ -5311,27 +5401,27 @@
     {
       "path": ".kiro/mpl-verification-profile/verification-profile.yaml",
       "role": "profile",
-      "sha256": "dfb382bd5963b809480fe30ef30d3743f169aea1ea93ae42e47feef9bac42d76"
+      "sha256": "4362c6fb4206d1e276fc9904631cc3cf87a65340c38b330d30f87fe9a7639e02"
     },
     {
       "path": "dashboard/plain-english.json",
       "role": "plain_cards",
-      "sha256": "0396d18af3daa6c948aaac1aad562e97e708b74ec192891ff02215186d447cbc"
+      "sha256": "9dcfefddc82a5d48cc90fd3ee9ec84ccfbd6efadddc22c578f7ececfedda6432"
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
       "role": "recommendations",
-      "sha256": "e077d8482813d2b721743cdea0e2c5bb1cafa0c907e1feebc937f8d37044d562"
+      "sha256": "61290f20a191884a898d49cdf4b18521b6e74bf9487d76b926b97da02f2df95c"
     },
     {
       "path": "docs/mpl-verification-targets/02-capability-driven.md",
       "role": "recommendations",
-      "sha256": "cf6ab27f97e9c7848ad97e01962b267e73fbd03f0ccb2d5086076976e6ee43bf"
+      "sha256": "8638cf8ed6f44eaeda07d9c523f5a8b0fcafeb32bc749c1ab9142823fbfd21ec"
     },
     {
       "path": "docs/mpl-verification-targets.md",
       "role": "status_oracle",
-      "sha256": "27ef515c4e87223fe980517a04133cdfb66f927c95595a431390b54ff9bf338d"
+      "sha256": "0490c24e54dd73de3cb6d336d3ad20c78669be04e6322cae4a7683ea9309bde1"
     },
     {
       "path": "docs/mpl-bug-reports/README.md",
@@ -5341,7 +5431,7 @@
     {
       "path": "verus-proofs/README.md",
       "role": "verus_readme",
-      "sha256": "87eda56350db55ff3aa8ed7859a53ba7298a06a3ef2631d8120ed3715641dcf4"
+      "sha256": "dc459463ae3fa64974371baf1ea6ec368135342cefd02feb467d3b1491aa8333"
     },
     {
       "path": ".kiro/mpl-verification-profile/threat-register.yaml",
@@ -5357,7 +5447,7 @@
     {
       "path": ".kiro/mpl-verification-profile/target-descriptions.yaml",
       "role": "target_descriptions",
-      "sha256": "cb17b680b13f38014216c0a4e6c0fb2f2e0bb91c50205815205974ace53645f6"
+      "sha256": "04b8cdb768376751bda67dffb8bcd7ab65ad76e12e16de17c1beadc7826a09a0"
     },
     {
       "path": ".kiro/mpl-verification-profile/diagrams/architecture.mmd",
@@ -5422,12 +5512,12 @@
     {
       "path": "docs/mpl-threat-model.md",
       "role": "threat_model",
-      "sha256": "0d389a10a6f8d2624d1a9f057b96db937ac1c67ded9cdff7c265b3d79b88870d"
+      "sha256": "aefbb69a61248461ca87b0c7ae732cf71640d2ffd079b03c22663518cf75d5e4"
     },
     {
       "path": "dashboard/verification-status.json",
       "role": "scope_source",
-      "sha256": "de2ed1d9241db9c80f92fd4aa969d93cc610b3a5ac5ff8d30bc9f0af89460df4"
+      "sha256": "6c9db8c12ebfa1e2b464d484f988a6d39ac4b890481d08b09f6d61ff872c76f9"
     }
   ],
   "source_status": {
@@ -6111,7 +6201,7 @@
         {
           "target": "T16",
           "part": "",
-          "level": "not_started"
+          "level": "model_proved"
         }
       ],
       "threats": [
@@ -6175,7 +6265,7 @@
         {
           "target": "T16",
           "part": "",
-          "level": "not_started"
+          "level": "model_proved"
         }
       ],
       "threats": [
@@ -6229,7 +6319,7 @@
         {
           "target": "T16",
           "part": "",
-          "level": "not_started"
+          "level": "model_proved"
         }
       ],
       "threats": [
@@ -6312,7 +6402,7 @@
         {
           "target": "T16",
           "part": "",
-          "level": "not_started"
+          "level": "model_proved"
         },
         {
           "target": "T21",
@@ -6363,7 +6453,7 @@
         {
           "target": "T16",
           "part": "",
-          "level": "not_started"
+          "level": "model_proved"
         }
       ],
       "threats": [
@@ -6687,7 +6777,7 @@
         {
           "target": "T16",
           "part": "",
-          "level": "not_started"
+          "level": "model_proved"
         }
       ],
       "threats": [
@@ -6820,7 +6910,7 @@
         {
           "target": "T16",
           "part": "",
-          "level": "not_started"
+          "level": "model_proved"
         },
         {
           "target": "T18",
@@ -7461,7 +7551,7 @@
         {
           "target": "T16",
           "part": "",
-          "level": "not_started"
+          "level": "model_proved"
         },
         {
           "target": "T20",
@@ -7836,7 +7926,7 @@
         {
           "target": "T16",
           "part": "",
-          "level": "not_started"
+          "level": "model_proved"
         },
         {
           "target": "T15",
@@ -10077,7 +10167,7 @@
           "parts": [
             {
               "label": "",
-              "level": "not_started"
+              "level": "model_proved"
             }
           ],
           "in_register": true,
@@ -10108,10 +10198,9 @@
       "level_summary": {
         "levels": [
           "model_proved",
-          "model_partly",
-          "not_started"
+          "model_partly"
         ],
-        "text": "Model proof, no failing check · Model proof, with an intentional failing check · No proof yet"
+        "text": "Model proof, no failing check · Model proof, with an intentional failing check"
       },
       "no_target_category": null,
       "no_target_reason": null,
@@ -10122,8 +10211,8 @@
       "failing_check_targets": [
         "T06"
       ],
-      "coverage": "partly",
-      "coverage_group": "partly"
+      "coverage": "covered",
+      "coverage_group": "covered"
     },
     {
       "id": "TM-MPL-025",
@@ -10750,14 +10839,14 @@
   ],
   "threat_coverage": {
     "total": 26,
-    "covered": 19,
-    "partly": 3,
+    "covered": 20,
+    "partly": 2,
     "none": 4,
     "outside_scope": 0,
     "outside_label": "Outside the MPL",
     "groups": {
-      "covered": 19,
-      "partly": 3,
+      "covered": 20,
+      "partly": 2,
       "no_proof": 1,
       "gap": 0,
       "by_design": 0,

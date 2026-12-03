@@ -1,11 +1,11 @@
 {
   "generated": {
-    "commit": "2d2db648fa9752e46144fd6d0ebd74d8d46bf772",
-    "commit_short": "2d2db64",
+    "commit": "c0aba11df158c52704a3b33b31a82562d4eac418",
+    "commit_short": "c0aba11",
     "branch": "MPL-Verus",
     "sources_clean": true,
     "dirty_paths": [],
-    "timestamp_utc": "2026-12-03T00:22:55Z",
+    "timestamp_utc": "2026-12-03T06:53:02Z",
     "generator": "dashboard/generate_dashboard.py",
     "schema_version": 1,
     "commit_meaning": "the commit whose docs/ and verus-proofs/ were read; the dashboard files are committed after it"
@@ -16,8 +16,8 @@
   "verus": {
     "version": "0.2026.07.12.0b42f4c",
     "platform": "release, macos_aarch64, 1.96.0-aarch64-apple-darwin",
-    "runs_recorded_at": "2026-12-02T19:38:08Z",
-    "runs_recorded_on_commit": "0fd529c",
+    "runs_recorded_at": "2026-12-03T06:52:33Z",
+    "runs_recorded_on_commit": "c0aba11",
     "command": "~/verus/verus verus-proofs/<file>.rs, run from the repo root"
   },
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
@@ -74,14 +74,14 @@
     "level_counts": {
       "in_crate": 0,
       "in_crate_other_branch": 1,
-      "model_proved": 19,
+      "model_proved": 20,
       "model_partly": 9,
-      "not_started": 4
+      "not_started": 3
     },
-    "targets_with_model_proof_on_this_branch": 28,
+    "targets_with_model_proof_on_this_branch": 29,
     "targets_with_proof_in_shipped_code_on_this_branch": 0,
     "targets_with_proof_on_other_branch_only": 1,
-    "targets_without_proof": 4,
+    "targets_without_proof": 3,
     "high_threat_count": 3,
     "high_threats_with_current_model_proof": 3,
     "threat_count": 26,
@@ -240,22 +240,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T01",
-            "line": 290
+            "line": 297
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T01: key-store authenticated encryption context",
-            "line": 216
+            "line": 218
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T01: no gap found at model level.**",
-            "line": 391
+            "line": 415
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -296,22 +296,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T02",
-            "line": 356
+            "line": 363
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T02: record reconstruction",
-            "line": 85
+            "line": 87
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**G1 confirmed formally (T02).**",
-            "line": 387
+            "line": 411
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -357,17 +357,17 @@
           {
             "doc": "verus-proofs/README.md",
             "locator": "## C01: encryption-context builders",
-            "line": 122
+            "line": 124
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "- **BUG-08 (C01).**",
-            "line": 514
+            "line": 543
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -411,17 +411,17 @@
           {
             "doc": "verus-proofs/README.md",
             "locator": "## C02: bounded ECDSA signing loop",
-            "line": 170
+            "line": 172
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "C02 and VR-008.",
-            "line": 152
+            "line": 154
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -464,12 +464,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "### C03: in-crate proof on branch Mahnush_Verus (not on this branch)",
-            "line": 99
+            "line": 101
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -513,7 +513,7 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T03",
-            "line": 437
+            "line": 444
           },
           {
             "doc": "verus-proofs/README-t03-t05.md",
@@ -523,12 +523,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**O1, DEV-ALIAS (T03).**",
-            "line": 388
+            "line": 412
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -581,17 +581,17 @@
           {
             "doc": "verus-proofs/README.md",
             "locator": "## C07: materials transition checks",
-            "line": 528
+            "line": 530
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**C07: no gap found that fails a proof at model level",
-            "line": 427
+            "line": 451
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -634,22 +634,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T04",
-            "line": 481
+            "line": 488
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T04: branch-key wrap",
-            "line": 298
+            "line": 300
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T04, what is not proved (TM-MPL-012).**",
-            "line": 398
+            "line": 422
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -693,22 +693,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T13",
-            "line": 526
+            "line": 533
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T13: cache identifier",
-            "line": 261
+            "line": 263
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**BUG-06 confirmed formally (T13).**",
-            "line": 394
+            "line": 418
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -752,7 +752,7 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T05",
-            "line": 589
+            "line": 596
           },
           {
             "doc": "verus-proofs/README-t03-t05.md",
@@ -762,12 +762,12 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**F1 (T05).**",
-            "line": 390
+            "line": 414
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -812,22 +812,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T06",
-            "line": 631
+            "line": 638
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T06: `SystemTime + Duration` additions",
-            "line": 344
+            "line": 346
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**BUG-01 confirmed formally (T06).**",
-            "line": 402
+            "line": 426
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -875,22 +875,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T07",
-            "line": 687
+            "line": 694
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T07: raw AES keyring wrap and unwrap",
-            "line": 732
+            "line": 734
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T07: no gap found at model level.**",
-            "line": 464
+            "line": 488
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -939,22 +939,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T14",
-            "line": 737
+            "line": 744
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T14: hierarchical keyring cache gates",
-            "line": 759
+            "line": 761
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T14, F1: a creation time in the future counts as fresh",
-            "line": 469
+            "line": 493
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1006,32 +1006,32 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T27",
-            "line": 793
+            "line": 800
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T27: `HierarchicalKeyring::on_decrypt` loop bound",
-            "line": 929
+            "line": 931
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T27, F1: no constant bound on key-store calls",
-            "line": 503
+            "line": 527
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T27, what the ESDK side does to the unbounded claim",
-            "line": 505
+            "line": 529
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "### T27 against Mahnush_Verus",
-            "line": 336
+            "line": 338
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1072,12 +1072,12 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T26",
-            "line": 879
+            "line": 886
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1126,22 +1126,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T10",
-            "line": 964
+            "line": 971
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T10: branch-key AAD and UUID codec",
-            "line": 568
+            "line": 570
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T10, F1: the branch-key AAD has no length or separator",
-            "line": 434
+            "line": 458
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1188,27 +1188,27 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T11",
-            "line": 1006
+            "line": 1013
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T11: MRK match for decrypt",
-            "line": 869
+            "line": 871
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T11, F1: identical alias ARNs",
-            "line": 491
+            "line": 515
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T11, F2: an empty partition",
-            "line": 492
+            "line": 516
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1254,22 +1254,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T12",
-            "line": 1047
+            "line": 1054
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T12: reproduced encryption context merge",
-            "line": 614
+            "line": 616
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T12: no gap found at model level.**",
-            "line": 441
+            "line": 465
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1319,17 +1319,17 @@
           {
             "doc": "verus-proofs/README.md",
             "locator": "## C04: plaintext data key length invariant",
-            "line": 491
+            "line": 493
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**C04: no gap found at model level.**",
-            "line": 422
+            "line": 446
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1377,27 +1377,27 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T09",
-            "line": 1088
+            "line": 1095
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T09: commitment policy and",
-            "line": 787
+            "line": 789
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T09, F1: the Forbid default suite differs from the spec text",
-            "line": 474
+            "line": 498
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T09, the `SharedCmm::send()` and C07 boundary.**",
-            "line": 476
+            "line": 500
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1444,17 +1444,17 @@
           {
             "doc": "verus-proofs/README.md",
             "locator": "## C05: algorithm suite table",
-            "line": 382
+            "line": 384
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**C05: no gap found at model level",
-            "line": 408
+            "line": 432
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1471,7 +1471,7 @@
       "effort": "1 week",
       "agent": "mpl-verus-zero-panic",
       "technical_name": "malformed-input panic sites",
-      "title": "Malformed input should return an error, not crash (BUG-05a panics today)",
+      "title": "In the model, eight places that could panic on malformed input are guarded, and no reachable panic was found",
       "threats": [
         "TM-MPL-023"
       ],
@@ -1479,31 +1479,48 @@
       "bugs": [
         "BUG-05"
       ],
-      "level": "not_started",
-      "proof": null,
+      "level": "model_proved",
+      "proof": {
+        "file": "verus-proofs/t16_malformed_input_panic_sites.rs",
+        "state": "current"
+      },
       "card": {
-        "area": "The places in the library that cut slices, index arrays or call expect on data that can come from outside: encrypted data keys, encryption context bytes and ARN strings.",
-        "risk": "A malformed message or setting could cause a panic (a crash) instead of an error. This is threat TM-MPL-023. One listed place is BUG-05(a), a panic if ECDSA key generation fails.",
-        "checks_label": "What a proof would check",
-        "checks": "That for every input these paths return a result and never panic. Every slice or index is preceded by a guard that keeps it in range, every length conversion has exactly the right length, and offset arithmetic cannot overflow.",
-        "not_shown": "No proof exists yet, so nothing here is machine-checked. The docs list the storm-tracking expect calls as test-only and out of scope. BUG-05(b) is not a panic: a short encrypted data key costs one lookup before it is rejected.",
-        "result": "No proof exists yet, so there is no result.",
-        "notes": [],
+        "area": "A panic is a crash: Rust stops the program on an error it does not handle. Examples are reading past the end of a list, cutting a slice that is too short, and calling unwrap or expect on an error. Slicing means taking a range of bytes out of a list, such as bytes 28 to 44. Unwrap and expect stop the program when a step fails. This target lists every such place in the non-test code of mpl/src and prim/src. The prim crate holds the low-level crypto code. It looks at data from outside. An encrypted data key (EDK) is the protected copy of a data key. Encryption context bytes are labelled text values bound to a message. An ARN is the name of a key in KMS, the AWS Key Management Service. Branch key records are read from DynamoDB, an AWS database.",
+        "risk": "A malformed message or setting could crash the program instead of returning an error. This is threat TM-MPL-023. The threat model rates it as a denial of service, meaning the program stops and cannot serve requests.",
+        "checks_label": "What the proof checks",
+        "checks": "The list has 30 numbered sites. A person built it by reading the code and by text search, so it may miss a site. Earlier proofs cover 11 sites and this proof models 8. One site, S09, is in both groups. The other 12 are cited from other branches or judged unreachable or guarded by reading. The model proves that each guard keeps the risky step in range for every input of the modeled type. The guards are of three kinds. One is a length test before a slice. One tests that a split gave six parts before each part is read. One checks that a key is present or absent in a map. One site is the SHA-384 hash step. It holds only if aws-lc, the crypto library, returns 48 bytes. That is assumed, not proved. No site was found that malformed input can reach, so no check fails on purpose.",
+        "not_shown": "It does not show that the shipped code behaves like the model. A person compared them by reading, and a later edit to the code would not be noticed. It does not show that TM-MPL-023 is handled. It does not show the list is complete. A panic inside a library the code uses is out of scope. Two known panics stay open and are not input panics: BUG-01 (a very large configured time) and BUG-05(a) (a failed key generation, with no input).",
+        "result": "Verus reports 25 passing checks and 0 failing checks on a model of this code, not on the shipped code; no panic site reachable from malformed input was found, and the list of sites is not proved complete.",
+        "notes": [
+          "Observation, not a gap: an EDK of 44 to 59 bytes passes the first length test. It is rejected later with an error. This is BUG-05(b), the second part of bug report BUG-05.",
+          "Observation, not a gap: two of the checked places are debug_assert! calls. These run only in debug builds, the builds used for testing. Release builds leave them out.",
+          "Observation, not a gap: the prim sites (hkdf.rs, lib.rs copies) are proved only on the Mahnush_Verus branch. That is the git branch of the ESDK Rust verification work. This proof cites them. It does not repeat them."
+        ],
         "expected_failure_explanation": "",
         "sources": [
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T16",
-            "line": 1146
+            "line": 1153
+          },
+          {
+            "doc": "verus-proofs/README.md",
+            "locator": "## T16: malformed-input panic sites",
+            "line": 997
+          },
+          {
+            "doc": "docs/mpl-verification-targets.md",
+            "locator": "**T16: no panic site reachable from untrusted input found at model level",
+            "line": 538
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
-      "docs_proof_status": "None yet"
+      "docs_proof_status": "Proved (model level, not the shipped code, under stated hypotheses; the site list is not proved complete): 25 verified, 0 errors"
     },
     {
       "id": "T21",
@@ -1539,12 +1556,12 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T21",
-            "line": 1199
+            "line": 1208
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1594,17 +1611,17 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T15",
-            "line": 1294
+            "line": 1303
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T15: encryption context codec",
-            "line": 843
+            "line": 845
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T15: no gap found at model level",
-            "line": 485
+            "line": 509
           },
           {
             "doc": "docs/mpl-bug-reports/BUG-03-encryption-context-deserialize-accepts-unsorted.md",
@@ -1614,7 +1631,7 @@
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1662,22 +1679,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T17",
-            "line": 1339
+            "line": 1348
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T17: Discovery and MrDiscovery ARN construction",
-            "line": 705
+            "line": 707
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T17, F1: MrDiscovery rewrites the region of every accepted ARN",
-            "line": 457
+            "line": 481
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1723,22 +1740,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T18",
-            "line": 1385
+            "line": 1394
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T18: `version_key` encryption context derivation",
-            "line": 677
+            "line": 679
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T18: no gap found at model level.**",
-            "line": 452
+            "line": 476
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1787,22 +1804,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T19",
-            "line": 1428
+            "line": 1437
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T19: hierarchical keyring branch key id binding",
-            "line": 814
+            "line": 816
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T19: no gap found at model level",
-            "line": 480
+            "line": 504
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1848,22 +1865,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T20",
-            "line": 1470
+            "line": 1479
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T20: raw AES keyring provider-info codec",
-            "line": 652
+            "line": 654
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T20: no gap found at model level.**",
-            "line": 447
+            "line": 471
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1911,32 +1928,32 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T22",
-            "line": 1511
+            "line": 1520
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T22: `Debug` output and the error `DataKeyInfo`",
-            "line": 902
+            "line": 904
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T22: no gap found at model level",
-            "line": 497
+            "line": 521
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T22, what `NoMatchingDataKey` exposes",
-            "line": 499
+            "line": 523
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "### T22 against Mahnush_Verus",
-            "line": 319
+            "line": 321
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -1981,32 +1998,32 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T25",
-            "line": 1561
+            "line": 1570
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T25: C++ shim handles",
-            "line": 959
+            "line": 961
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T25: no gap found at model level",
-            "line": 509
+            "line": 533
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T25, observations (not gaps)",
-            "line": 511
+            "line": 535
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "### T25 against Mahnush_Verus",
-            "line": 349
+            "line": 351
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -2044,12 +2061,12 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T23",
-            "line": 1640
+            "line": 1649
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -2093,22 +2110,22 @@
           {
             "doc": "docs/mpl-verification-targets/01-threat-driven.md",
             "locator": "id: VR-2026-T24",
-            "line": 1677
+            "line": 1686
           },
           {
             "doc": "verus-proofs/README.md",
             "locator": "## T24: reserved `aws-kms` namespace",
-            "line": 418
+            "line": 420
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**T24: no gap found at model level.**",
-            "line": 412
+            "line": 436
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -2156,17 +2173,17 @@
           {
             "doc": "verus-proofs/README.md",
             "locator": "## C08: cache usage counters",
-            "line": 455
+            "line": 457
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "**C08: no gap found at model level.**",
-            "line": 416
+            "line": 440
           },
           {
             "doc": "docs/mpl-verification-targets.md",
             "locator": "## 1. Combined ranked summary",
-            "line": 562
+            "line": 591
           }
         ]
       },
@@ -2180,7 +2197,7 @@
       "state": "current",
       "file_sha256_now": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
       "file_sha256_at_run": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
-      "run_at": "2026-12-02T19:38:13Z",
+      "run_at": "2026-12-03T06:52:38Z",
       "verified": 52,
       "errors": 0,
       "exit_code": 0,
@@ -2257,7 +2274,7 @@
       "state": "current",
       "file_sha256_now": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
       "file_sha256_at_run": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
-      "run_at": "2026-12-02T19:38:14Z",
+      "run_at": "2026-12-03T06:52:39Z",
       "verified": 21,
       "errors": 1,
       "exit_code": 1,
@@ -2291,7 +2308,7 @@
       "state": "current",
       "file_sha256_now": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
       "file_sha256_at_run": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
-      "run_at": "2026-12-02T19:38:09Z",
+      "run_at": "2026-12-03T06:52:34Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -2338,7 +2355,7 @@
       "state": "current",
       "file_sha256_now": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
       "file_sha256_at_run": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
-      "run_at": "2026-12-02T19:38:10Z",
+      "run_at": "2026-12-03T06:52:35Z",
       "verified": 21,
       "errors": 0,
       "exit_code": 0,
@@ -2380,7 +2397,7 @@
       "state": "current",
       "file_sha256_now": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
       "file_sha256_at_run": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
-      "run_at": "2026-12-02T19:38:15Z",
+      "run_at": "2026-12-03T06:52:40Z",
       "verified": 39,
       "errors": 0,
       "exit_code": 0,
@@ -2427,7 +2444,7 @@
       "state": "current",
       "file_sha256_now": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
       "file_sha256_at_run": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
-      "run_at": "2026-12-02T19:38:11Z",
+      "run_at": "2026-12-03T06:52:36Z",
       "verified": 65,
       "errors": 0,
       "exit_code": 0,
@@ -2534,7 +2551,7 @@
       "state": "current",
       "file_sha256_now": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
       "file_sha256_at_run": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
-      "run_at": "2026-12-02T19:38:16Z",
+      "run_at": "2026-12-03T06:52:41Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -2621,7 +2638,7 @@
       "state": "current",
       "file_sha256_now": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
       "file_sha256_at_run": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
-      "run_at": "2026-12-02T19:38:24Z",
+      "run_at": "2026-12-03T06:52:48Z",
       "verified": 42,
       "errors": 1,
       "exit_code": 1,
@@ -2685,7 +2702,7 @@
       "state": "current",
       "file_sha256_now": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
       "file_sha256_at_run": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
-      "run_at": "2026-12-02T19:38:17Z",
+      "run_at": "2026-12-03T06:52:41Z",
       "verified": 33,
       "errors": 0,
       "exit_code": 0,
@@ -2732,7 +2749,7 @@
       "state": "current",
       "file_sha256_now": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
       "file_sha256_at_run": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
-      "run_at": "2026-12-02T19:38:17Z",
+      "run_at": "2026-12-03T06:52:42Z",
       "verified": 28,
       "errors": 4,
       "exit_code": 1,
@@ -2846,7 +2863,7 @@
       "state": "current",
       "file_sha256_now": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
       "file_sha256_at_run": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
-      "run_at": "2026-12-02T19:38:18Z",
+      "run_at": "2026-12-03T06:52:43Z",
       "verified": 53,
       "errors": 0,
       "exit_code": 0,
@@ -2953,7 +2970,7 @@
       "state": "current",
       "file_sha256_now": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
       "file_sha256_at_run": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
-      "run_at": "2026-12-02T19:38:24Z",
+      "run_at": "2026-12-03T06:52:49Z",
       "verified": 48,
       "errors": 1,
       "exit_code": 1,
@@ -3067,7 +3084,7 @@
       "state": "current",
       "file_sha256_now": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
       "file_sha256_at_run": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
-      "run_at": "2026-12-02T19:38:39Z",
+      "run_at": "2026-12-03T06:53:02Z",
       "verified": 51,
       "errors": 1,
       "exit_code": 1,
@@ -3241,7 +3258,7 @@
       "state": "current",
       "file_sha256_now": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
       "file_sha256_at_run": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
-      "run_at": "2026-12-02T19:38:20Z",
+      "run_at": "2026-12-03T06:52:45Z",
       "verified": 55,
       "errors": 1,
       "exit_code": 1,
@@ -3320,7 +3337,7 @@
       "state": "current",
       "file_sha256_now": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
       "file_sha256_at_run": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
-      "run_at": "2026-12-02T19:38:21Z",
+      "run_at": "2026-12-03T06:52:46Z",
       "verified": 56,
       "errors": 2,
       "exit_code": 1,
@@ -3414,7 +3431,7 @@
       "state": "current",
       "file_sha256_now": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
       "file_sha256_at_run": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
-      "run_at": "2026-12-02T19:38:22Z",
+      "run_at": "2026-12-03T06:52:46Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -3481,7 +3498,7 @@
       "state": "current",
       "file_sha256_now": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
       "file_sha256_at_run": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
-      "run_at": "2026-12-02T19:38:10Z",
+      "run_at": "2026-12-03T06:52:35Z",
       "verified": 24,
       "errors": 0,
       "exit_code": 0,
@@ -3613,7 +3630,7 @@
       "state": "current",
       "file_sha256_now": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
       "file_sha256_at_run": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
-      "run_at": "2026-12-02T19:38:19Z",
+      "run_at": "2026-12-03T06:52:43Z",
       "verified": 29,
       "errors": 1,
       "exit_code": 1,
@@ -3712,7 +3729,7 @@
       "state": "current",
       "file_sha256_now": "c3c1b9927d3eda9a6a888b1d5c03408661d39ee7cee27f7e5e07c2d16ebb3dbc",
       "file_sha256_at_run": "c3c1b9927d3eda9a6a888b1d5c03408661d39ee7cee27f7e5e07c2d16ebb3dbc",
-      "run_at": "2026-12-02T19:38:11Z",
+      "run_at": "2026-12-03T06:52:36Z",
       "verified": 22,
       "errors": 0,
       "exit_code": 0,
@@ -3809,12 +3826,89 @@
       ]
     },
     {
+      "target": "T16",
+      "file": "verus-proofs/t16_malformed_input_panic_sites.rs",
+      "state": "current",
+      "file_sha256_now": "7b99dad6c9d812d4e6400dd44891f3ee716a6bf11262bc0c3921d99b117d336a",
+      "file_sha256_at_run": "7b99dad6c9d812d4e6400dd44891f3ee716a6bf11262bc0c3921d99b117d336a",
+      "run_at": "2026-12-03T06:52:52Z",
+      "verified": 25,
+      "errors": 0,
+      "exit_code": 0,
+      "verus_output_line": "verification results:: 25 verified, 0 errors",
+      "failing_obligations": [],
+      "expected_failures": [],
+      "unexpected_failures": [],
+      "expected_failures_not_seen": [],
+      "docs_result_line": "verification results:: 25 verified, 0 errors",
+      "docs_match_run": true,
+      "level": "model_proved",
+      "failure_explanation": "",
+      "hypotheses": [
+        {
+          "name": "A_BYTES",
+          "kind": "assumed",
+          "text": "Strings, ciphertexts and provider info are any sequences of bytes in the model. Every Rust string is one, so the results cover all strings."
+        },
+        {
+          "name": "A_STD",
+          "kind": "assumed",
+          "text": "Slicing, split_at (cut a list in two at a position), try_into (convert a list to a fixed-size array), map insert and remove, and string splitting behave as the Rust documentation says. Verus has no specs for them."
+        },
+        {
+          "name": "A_ALLOC",
+          "kind": "assumed",
+          "text": "Allocating the output vector succeeds."
+        },
+        {
+          "name": "A_AWSLC_SHA384",
+          "kind": "assumed",
+          "text": "The aws-lc library (the crypto library the code calls) gives a SHA-384 hash that is 48 bytes long. The proof states this as a premise."
+        },
+        {
+          "name": "H_MODEL_MATCH",
+          "kind": "code_reading",
+          "text": "The model equals the shipped code at the lines named in the proof file header. A person checked this by reading."
+        },
+        {
+          "name": "H_INVENTORY",
+          "kind": "code_reading",
+          "text": "The list of 30 sites was built by text search for panic constructs and by reading the modules the threat model names. A construct the search does not match is not in the list. A person did this, not a tool that proves completeness."
+        },
+        {
+          "name": "H_NO_DATA_ERR",
+          "kind": "code_reading",
+          "text": "The digest function in prim returns an error only when the output buffer length differs from the hash length. It never looks at the data. A person read this."
+        },
+        {
+          "name": "H_CALLER_DIGEST",
+          "kind": "code_reading",
+          "text": "build_cache_identifier uses a buffer sized by the SHA-384 output length, and that length is 48 in the prim code. A person read this."
+        },
+        {
+          "name": "H_ONLY_CTOR",
+          "kind": "code_reading",
+          "text": "Without the test-utils feature, one function builds a stored branch key record. It removes the enc entry first. A person checked this with a text search."
+        },
+        {
+          "name": "H_CONST_KEYS",
+          "kind": "code_reading",
+          "text": "The key names in the model equal the string constants in attributes.rs. A script compared them. Verus does not."
+        },
+        {
+          "name": "H_NO_OTHER_INSERTS",
+          "kind": "code_reading",
+          "text": "Between the lines modeled, no other call adds or removes a key of the same map. A person read this."
+        }
+      ]
+    },
+    {
       "target": "T15",
       "file": "verus-proofs/t15_encryption_context_codec.rs",
       "state": "current",
       "file_sha256_now": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
       "file_sha256_at_run": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
-      "run_at": "2026-12-02T19:38:27Z",
+      "run_at": "2026-12-03T06:52:51Z",
       "verified": 84,
       "errors": 0,
       "exit_code": 0,
@@ -3901,7 +3995,7 @@
       "state": "current",
       "file_sha256_now": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
       "file_sha256_at_run": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
-      "run_at": "2026-12-02T19:38:30Z",
+      "run_at": "2026-12-03T06:52:54Z",
       "verified": 47,
       "errors": 1,
       "exit_code": 1,
@@ -3975,7 +4069,7 @@
       "state": "current",
       "file_sha256_now": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
       "file_sha256_at_run": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
-      "run_at": "2026-12-02T19:38:31Z",
+      "run_at": "2026-12-03T06:52:55Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -4052,7 +4146,7 @@
       "state": "current",
       "file_sha256_now": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
       "file_sha256_at_run": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
-      "run_at": "2026-12-02T19:38:32Z",
+      "run_at": "2026-12-03T06:52:56Z",
       "verified": 34,
       "errors": 0,
       "exit_code": 0,
@@ -4159,7 +4253,7 @@
       "state": "current",
       "file_sha256_now": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
       "file_sha256_at_run": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
-      "run_at": "2026-12-02T19:38:33Z",
+      "run_at": "2026-12-03T06:52:57Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -4231,7 +4325,7 @@
       "state": "current",
       "file_sha256_now": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
       "file_sha256_at_run": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
-      "run_at": "2026-12-02T19:38:36Z",
+      "run_at": "2026-12-03T06:52:59Z",
       "verified": 47,
       "errors": 0,
       "exit_code": 0,
@@ -4388,7 +4482,7 @@
       "state": "current",
       "file_sha256_now": "e0ac93848d4762b3929dc6125e4fa819dd7626d1898d11fb9b85613ce9f25b65",
       "file_sha256_at_run": "e0ac93848d4762b3929dc6125e4fa819dd7626d1898d11fb9b85613ce9f25b65",
-      "run_at": "2026-12-02T19:38:38Z",
+      "run_at": "2026-12-03T06:53:01Z",
       "verified": 31,
       "errors": 0,
       "exit_code": 0,
@@ -4495,7 +4589,7 @@
       "state": "current",
       "file_sha256_now": "797b84005ca5723cc182bfbeea31867bfec42c25d3ecbf1f7e938b6129894b0a",
       "file_sha256_at_run": "797b84005ca5723cc182bfbeea31867bfec42c25d3ecbf1f7e938b6129894b0a",
-      "run_at": "2026-12-02T19:38:36Z",
+      "run_at": "2026-12-03T06:53:00Z",
       "verified": 19,
       "errors": 0,
       "exit_code": 0,
@@ -4577,7 +4671,7 @@
       "state": "current",
       "file_sha256_now": "dcb462295d8e4e802073cc73ac1ad538dfc1f640159b23e8318b75540066b80f",
       "file_sha256_at_run": "dcb462295d8e4e802073cc73ac1ad538dfc1f640159b23e8318b75540066b80f",
-      "run_at": "2026-12-02T19:38:12Z",
+      "run_at": "2026-12-03T06:52:37Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -5159,8 +5253,8 @@
         },
         {
           "id": "T16",
-          "level": "not_started",
-          "state": null
+          "level": "model_proved",
+          "state": "current"
         },
         {
           "id": "T20",
@@ -5264,7 +5358,7 @@
         {
           "doc": "docs/mpl-verification-targets.md",
           "locator": "BUG-01 confirmed formally (T06)",
-          "line": 402
+          "line": 426
         }
       ]
     },
@@ -5389,7 +5483,7 @@
       "proof_relation": {
         "kind": "none",
         "target": "",
-        "text": "Targets T16 and T27 cover these. T27 has a model proof that counts key store calls. It does not decide BUG-05. T16 has no proof.",
+        "text": "Targets T16 and T27 cover these. T27 has a model proof that counts key store calls. It does not decide BUG-05. T16 has a model proof that lists the site and does not decide BUG-05 either.",
         "status": ""
       },
       "sources": [
@@ -5435,7 +5529,7 @@
         {
           "doc": "docs/mpl-verification-targets.md",
           "locator": "BUG-06 confirmed formally (T13)",
-          "line": 394
+          "line": 418
         }
       ]
     },
@@ -5474,7 +5568,7 @@
         {
           "doc": "docs/mpl-verification-targets.md",
           "locator": "BUG-07(a), prim side (C03, VR-014; not on this branch)",
-          "line": 516
+          "line": 545
         }
       ]
     },
@@ -5510,7 +5604,7 @@
         {
           "doc": "docs/mpl-verification-targets.md",
           "locator": "**BUG-08 (C01).**",
-          "line": 514
+          "line": 543
         }
       ]
     },
@@ -5747,19 +5841,19 @@
   "sources": [
     {
       "path": "docs/mpl-verification-targets.md",
-      "sha256": "27ef515c4e87223fe980517a04133cdfb66f927c95595a431390b54ff9bf338d"
+      "sha256": "0490c24e54dd73de3cb6d336d3ad20c78669be04e6322cae4a7683ea9309bde1"
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
-      "sha256": "e077d8482813d2b721743cdea0e2c5bb1cafa0c907e1feebc937f8d37044d562"
+      "sha256": "61290f20a191884a898d49cdf4b18521b6e74bf9487d76b926b97da02f2df95c"
     },
     {
       "path": "docs/mpl-verification-targets/02-capability-driven.md",
-      "sha256": "cf6ab27f97e9c7848ad97e01962b267e73fbd03f0ccb2d5086076976e6ee43bf"
+      "sha256": "8638cf8ed6f44eaeda07d9c523f5a8b0fcafeb32bc749c1ab9142823fbfd21ec"
     },
     {
       "path": "docs/mpl-threat-model.md",
-      "sha256": "0d389a10a6f8d2624d1a9f057b96db937ac1c67ded9cdff7c265b3d79b88870d"
+      "sha256": "aefbb69a61248461ca87b0c7ae732cf71640d2ffd079b03c22663518cf75d5e4"
     },
     {
       "path": "docs/mpl-bug-reports/README.md",
@@ -5767,7 +5861,7 @@
     },
     {
       "path": "verus-proofs/README.md",
-      "sha256": "87eda56350db55ff3aa8ed7859a53ba7298a06a3ef2631d8120ed3715641dcf4"
+      "sha256": "dc459463ae3fa64974371baf1ea6ec368135342cefd02feb467d3b1491aa8333"
     },
     {
       "path": "verus-proofs/README-t03-t05.md",
@@ -5850,6 +5944,10 @@
       "sha256": "c3c1b9927d3eda9a6a888b1d5c03408661d39ee7cee27f7e5e07c2d16ebb3dbc"
     },
     {
+      "path": "verus-proofs/t16_malformed_input_panic_sites.rs",
+      "sha256": "7b99dad6c9d812d4e6400dd44891f3ee716a6bf11262bc0c3921d99b117d336a"
+    },
+    {
       "path": "verus-proofs/t15_encryption_context_codec.rs",
       "sha256": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e"
     },
@@ -5887,7 +5985,7 @@
     },
     {
       "path": "dashboard/plain-english.json",
-      "sha256": "0396d18af3daa6c948aaac1aad562e97e708b74ec192891ff02215186d447cbc"
+      "sha256": "9dcfefddc82a5d48cc90fd3ee9ec84ccfbd6efadddc22c578f7ececfedda6432"
     }
   ]
 }
