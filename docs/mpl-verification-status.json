@@ -1,12 +1,12 @@
 {
   "schema_version": 3,
-  "generated": "2026-12-02T22:54:01",
+  "generated": "2026-12-03T10:21:31",
   "declared_nondeterministic_fields": [
     "generated"
   ],
   "toolkit_version": "1",
   "profile": "MPL",
-  "repo_sha": "c0aba11",
+  "repo_sha": "8d98ab2",
   "snapshot_note": "Proof results are a snapshot of one Verus run per proof file at generation time; re-run the commands for current numbers. Tracked files with uncommitted changes: .kiro/mpl-verification-profile/target-descriptions.yaml, dashboard/plain-english.json, dashboard/proof-runs.json, dashboard/verification-dashboard.html, dashboard/verification-status.json.",
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
   "counts": [],
@@ -1742,9 +1742,9 @@
       ],
       "description": {
         "title": "In the model, eight places that could panic on malformed input are guarded, and no reachable panic was found",
-        "area": "A panic is a crash: Rust stops the program on an error it does not handle. Examples are reading past the end of a list, cutting a slice that is too short, and calling unwrap or expect on an error. Slicing means taking a range of bytes out of a list, such as bytes 28 to 44. Unwrap and expect stop the program when a step fails. This target lists every such place in the non-test code of mpl/src and prim/src. The prim crate holds the low-level crypto code. It looks at data from outside. An encrypted data key (EDK) is the protected copy of a data key. Encryption context bytes are labelled text values bound to a message. An ARN is the name of a key in KMS, the AWS Key Management Service. Branch key records are read from DynamoDB, an AWS database.",
+        "area": "A panic is a crash: Rust stops the program on an error it does not handle. Examples are reading past the end of a list, cutting a slice that is too short, and calling unwrap or expect on an error. Slicing means taking a range of bytes out of a list, such as bytes 28 to 44. Unwrap and expect stop the program when a step fails. This target lists every such place in the non-test code of mpl/src and prim/src. The prim crate holds the low-level crypto code. The code in prim reads data from outside. An encrypted data key (EDK) is the protected copy of a data key. Encryption context bytes are labelled text values bound to a message. An ARN is the name of a key in KMS, the AWS Key Management Service. Branch key records are read from DynamoDB, an AWS database.",
         "risk": "A malformed message or setting could crash the program instead of returning an error. This is threat TM-MPL-023. The threat model rates it as a denial of service, meaning the program stops and cannot serve requests.",
-        "checks": "The list has 30 numbered sites. A person built it by reading the code and by text search, so it may miss a site. Earlier proofs cover 11 sites and this proof models 8. One site, S09, is in both groups. The other 12 are cited from other branches or judged unreachable or guarded by reading. The model proves that each guard keeps the risky step in range for every input of the modeled type. The guards are of three kinds. One is a length test before a slice. One tests that a split gave six parts before each part is read. One checks that a key is present or absent in a map. One site is the SHA-384 hash step. It holds only if aws-lc, the crypto library, returns 48 bytes. That is assumed, not proved. No site was found that malformed input can reach, so no check fails on purpose.",
+        "checks": "A person built the list of 30 sites by reading and text search, so it may miss one. Earlier proofs cover 11 sites and this proof models 8. Site S09 (a row id in the proof file) is in both groups. The other 12 are cited from other branches or judged unreachable or guarded by reading. The model proves each guard keeps the risky step in range for every modeled input. The guards are a length test before a slice, a test that a split gave six parts before each part is read, and a check that a key is present or absent in a map. One site is the SHA-384 hash step, which builds a cache key. It holds only if aws-lc, the crypto library, returns 48 bytes (assumed, not proved). No site was found that malformed input can reach, so no check fails on purpose.",
         "not_shown": "It does not show that the shipped code behaves like the model. A person compared them by reading, and a later edit to the code would not be noticed. It does not show that TM-MPL-023 is handled. It does not show the list is complete. A panic inside a library the code uses is out of scope. Two known panics stay open and are not input panics: BUG-01 (a very large configured time) and BUG-05(a) (a failed key generation, with no input).",
         "notes": [
           "Observation, not a gap: an EDK of 44 to 59 bytes passes the first length test. It is rejected later with an error. This is BUG-05(b), the second part of bug report BUG-05.",
@@ -3687,7 +3687,7 @@
       "unexpected": [],
       "missing_expected": [],
       "located_matches_errors": true,
-      "sha256": "7b99dad6c9d812d4e6400dd44891f3ee716a6bf11262bc0c3921d99b117d336a",
+      "sha256": "53b4024862113482fc2c7cf5711e7d4596c0ba24b98759b2f359251eac50e7bd",
       "stale": false,
       "docs_result_line": "verification results:: 25 verified, 0 errors",
       "docs_match": true,
@@ -3751,7 +3751,7 @@
       "failure_explanation": null,
       "result_clause": "no panic site reachable from malformed input was found, and the list of sites is not proved complete",
       "mutation_line": "Mutation checks (local record `.agents/tasks/mpl-batch7-proofs/mutations.md`): 36 model mutants, all rejected; 9 equivalence probes, all still verify, each explained.",
-      "sha12": "7b99dad6c9d8"
+      "sha12": "53b402486211"
     },
     {
       "target": "T17",
@@ -5406,12 +5406,12 @@
     {
       "path": "dashboard/plain-english.json",
       "role": "plain_cards",
-      "sha256": "9dcfefddc82a5d48cc90fd3ee9ec84ccfbd6efadddc22c578f7ececfedda6432"
+      "sha256": "5f077b08e4db7bcaec0fdf3845a5606eac6c09f735bb9f82e02461de74d85d16"
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
       "role": "recommendations",
-      "sha256": "61290f20a191884a898d49cdf4b18521b6e74bf9487d76b926b97da02f2df95c"
+      "sha256": "4a31503388ebcee5fda567f40ee3862bfc02e7214e912cb5ad1e4d0324d037a2"
     },
     {
       "path": "docs/mpl-verification-targets/02-capability-driven.md",
@@ -5421,7 +5421,7 @@
     {
       "path": "docs/mpl-verification-targets.md",
       "role": "status_oracle",
-      "sha256": "0490c24e54dd73de3cb6d336d3ad20c78669be04e6322cae4a7683ea9309bde1"
+      "sha256": "f8cdf08f85d0518219db7d0ff80003f92e0779d3e087d0dd2c58dc66e2097fc3"
     },
     {
       "path": "docs/mpl-bug-reports/README.md",
@@ -5431,7 +5431,7 @@
     {
       "path": "verus-proofs/README.md",
       "role": "verus_readme",
-      "sha256": "dc459463ae3fa64974371baf1ea6ec368135342cefd02feb467d3b1491aa8333"
+      "sha256": "b55b50a21c847675f3591b96eee9dd7e6de884e1bb27efe273def16a85feeaca"
     },
     {
       "path": ".kiro/mpl-verification-profile/threat-register.yaml",
@@ -5447,7 +5447,7 @@
     {
       "path": ".kiro/mpl-verification-profile/target-descriptions.yaml",
       "role": "target_descriptions",
-      "sha256": "04b8cdb768376751bda67dffb8bcd7ab65ad76e12e16de17c1beadc7826a09a0"
+      "sha256": "cec581ce8cf74c47f8e7bdac44430eaa64022fe8baeaefa8a74bc3916f7bf124"
     },
     {
       "path": ".kiro/mpl-verification-profile/diagrams/architecture.mmd",
@@ -5517,7 +5517,7 @@
     {
       "path": "dashboard/verification-status.json",
       "role": "scope_source",
-      "sha256": "6c9db8c12ebfa1e2b464d484f988a6d39ac4b890481d08b09f6d61ff872c76f9"
+      "sha256": "436e8307d19d89315a1b8f1561704f014e2179f937a4a5667175ebb9faac540f"
     }
   ],
   "source_status": {

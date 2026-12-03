@@ -1,11 +1,11 @@
 {
   "generated": {
-    "commit": "c0aba11df158c52704a3b33b31a82562d4eac418",
-    "commit_short": "c0aba11",
+    "commit": "8d98ab21b7d985db5977e01d554514b5549a776a",
+    "commit_short": "8d98ab2",
     "branch": "MPL-Verus",
     "sources_clean": true,
     "dirty_paths": [],
-    "timestamp_utc": "2026-12-03T06:53:02Z",
+    "timestamp_utc": "2026-12-03T18:18:12Z",
     "generator": "dashboard/generate_dashboard.py",
     "schema_version": 1,
     "commit_meaning": "the commit whose docs/ and verus-proofs/ were read; the dashboard files are committed after it"
@@ -16,8 +16,8 @@
   "verus": {
     "version": "0.2026.07.12.0b42f4c",
     "platform": "release, macos_aarch64, 1.96.0-aarch64-apple-darwin",
-    "runs_recorded_at": "2026-12-03T06:52:33Z",
-    "runs_recorded_on_commit": "c0aba11",
+    "runs_recorded_at": "2026-12-03T18:17:44Z",
+    "runs_recorded_on_commit": "8d98ab2",
     "command": "~/verus/verus verus-proofs/<file>.rs, run from the repo root"
   },
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
@@ -1485,10 +1485,10 @@
         "state": "current"
       },
       "card": {
-        "area": "A panic is a crash: Rust stops the program on an error it does not handle. Examples are reading past the end of a list, cutting a slice that is too short, and calling unwrap or expect on an error. Slicing means taking a range of bytes out of a list, such as bytes 28 to 44. Unwrap and expect stop the program when a step fails. This target lists every such place in the non-test code of mpl/src and prim/src. The prim crate holds the low-level crypto code. It looks at data from outside. An encrypted data key (EDK) is the protected copy of a data key. Encryption context bytes are labelled text values bound to a message. An ARN is the name of a key in KMS, the AWS Key Management Service. Branch key records are read from DynamoDB, an AWS database.",
+        "area": "A panic is a crash: Rust stops the program on an error it does not handle. Examples are reading past the end of a list, cutting a slice that is too short, and calling unwrap or expect on an error. Slicing means taking a range of bytes out of a list, such as bytes 28 to 44. Unwrap and expect stop the program when a step fails. This target lists every such place in the non-test code of mpl/src and prim/src. The prim crate holds the low-level crypto code. The code in prim reads data from outside. An encrypted data key (EDK) is the protected copy of a data key. Encryption context bytes are labelled text values bound to a message. An ARN is the name of a key in KMS, the AWS Key Management Service. Branch key records are read from DynamoDB, an AWS database.",
         "risk": "A malformed message or setting could crash the program instead of returning an error. This is threat TM-MPL-023. The threat model rates it as a denial of service, meaning the program stops and cannot serve requests.",
         "checks_label": "What the proof checks",
-        "checks": "The list has 30 numbered sites. A person built it by reading the code and by text search, so it may miss a site. Earlier proofs cover 11 sites and this proof models 8. One site, S09, is in both groups. The other 12 are cited from other branches or judged unreachable or guarded by reading. The model proves that each guard keeps the risky step in range for every input of the modeled type. The guards are of three kinds. One is a length test before a slice. One tests that a split gave six parts before each part is read. One checks that a key is present or absent in a map. One site is the SHA-384 hash step. It holds only if aws-lc, the crypto library, returns 48 bytes. That is assumed, not proved. No site was found that malformed input can reach, so no check fails on purpose.",
+        "checks": "A person built the list of 30 sites by reading and text search, so it may miss one. Earlier proofs cover 11 sites and this proof models 8. Site S09 (a row id in the proof file) is in both groups. The other 12 are cited from other branches or judged unreachable or guarded by reading. The model proves each guard keeps the risky step in range for every modeled input. The guards are a length test before a slice, a test that a split gave six parts before each part is read, and a check that a key is present or absent in a map. One site is the SHA-384 hash step, which builds a cache key. It holds only if aws-lc, the crypto library, returns 48 bytes (assumed, not proved). No site was found that malformed input can reach, so no check fails on purpose.",
         "not_shown": "It does not show that the shipped code behaves like the model. A person compared them by reading, and a later edit to the code would not be noticed. It does not show that TM-MPL-023 is handled. It does not show the list is complete. A panic inside a library the code uses is out of scope. Two known panics stay open and are not input panics: BUG-01 (a very large configured time) and BUG-05(a) (a failed key generation, with no input).",
         "result": "Verus reports 25 passing checks and 0 failing checks on a model of this code, not on the shipped code; no panic site reachable from malformed input was found, and the list of sites is not proved complete.",
         "notes": [
@@ -2197,7 +2197,7 @@
       "state": "current",
       "file_sha256_now": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
       "file_sha256_at_run": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
-      "run_at": "2026-12-03T06:52:38Z",
+      "run_at": "2026-12-03T18:17:49Z",
       "verified": 52,
       "errors": 0,
       "exit_code": 0,
@@ -2274,7 +2274,7 @@
       "state": "current",
       "file_sha256_now": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
       "file_sha256_at_run": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
-      "run_at": "2026-12-03T06:52:39Z",
+      "run_at": "2026-12-03T18:17:50Z",
       "verified": 21,
       "errors": 1,
       "exit_code": 1,
@@ -2308,7 +2308,7 @@
       "state": "current",
       "file_sha256_now": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
       "file_sha256_at_run": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
-      "run_at": "2026-12-03T06:52:34Z",
+      "run_at": "2026-12-03T18:17:45Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -2355,7 +2355,7 @@
       "state": "current",
       "file_sha256_now": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
       "file_sha256_at_run": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
-      "run_at": "2026-12-03T06:52:35Z",
+      "run_at": "2026-12-03T18:17:46Z",
       "verified": 21,
       "errors": 0,
       "exit_code": 0,
@@ -2397,7 +2397,7 @@
       "state": "current",
       "file_sha256_now": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
       "file_sha256_at_run": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
-      "run_at": "2026-12-03T06:52:40Z",
+      "run_at": "2026-12-03T18:17:51Z",
       "verified": 39,
       "errors": 0,
       "exit_code": 0,
@@ -2444,7 +2444,7 @@
       "state": "current",
       "file_sha256_now": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
       "file_sha256_at_run": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
-      "run_at": "2026-12-03T06:52:36Z",
+      "run_at": "2026-12-03T18:17:47Z",
       "verified": 65,
       "errors": 0,
       "exit_code": 0,
@@ -2551,7 +2551,7 @@
       "state": "current",
       "file_sha256_now": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
       "file_sha256_at_run": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
-      "run_at": "2026-12-03T06:52:41Z",
+      "run_at": "2026-12-03T18:17:52Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -2638,7 +2638,7 @@
       "state": "current",
       "file_sha256_now": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
       "file_sha256_at_run": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
-      "run_at": "2026-12-03T06:52:48Z",
+      "run_at": "2026-12-03T18:17:59Z",
       "verified": 42,
       "errors": 1,
       "exit_code": 1,
@@ -2702,7 +2702,7 @@
       "state": "current",
       "file_sha256_now": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
       "file_sha256_at_run": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
-      "run_at": "2026-12-03T06:52:41Z",
+      "run_at": "2026-12-03T18:17:52Z",
       "verified": 33,
       "errors": 0,
       "exit_code": 0,
@@ -2749,7 +2749,7 @@
       "state": "current",
       "file_sha256_now": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
       "file_sha256_at_run": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
-      "run_at": "2026-12-03T06:52:42Z",
+      "run_at": "2026-12-03T18:17:53Z",
       "verified": 28,
       "errors": 4,
       "exit_code": 1,
@@ -2863,7 +2863,7 @@
       "state": "current",
       "file_sha256_now": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
       "file_sha256_at_run": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
-      "run_at": "2026-12-03T06:52:43Z",
+      "run_at": "2026-12-03T18:17:54Z",
       "verified": 53,
       "errors": 0,
       "exit_code": 0,
@@ -2970,7 +2970,7 @@
       "state": "current",
       "file_sha256_now": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
       "file_sha256_at_run": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
-      "run_at": "2026-12-03T06:52:49Z",
+      "run_at": "2026-12-03T18:17:59Z",
       "verified": 48,
       "errors": 1,
       "exit_code": 1,
@@ -3084,7 +3084,7 @@
       "state": "current",
       "file_sha256_now": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
       "file_sha256_at_run": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
-      "run_at": "2026-12-03T06:53:02Z",
+      "run_at": "2026-12-03T18:18:12Z",
       "verified": 51,
       "errors": 1,
       "exit_code": 1,
@@ -3258,7 +3258,7 @@
       "state": "current",
       "file_sha256_now": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
       "file_sha256_at_run": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
-      "run_at": "2026-12-03T06:52:45Z",
+      "run_at": "2026-12-03T18:17:56Z",
       "verified": 55,
       "errors": 1,
       "exit_code": 1,
@@ -3337,7 +3337,7 @@
       "state": "current",
       "file_sha256_now": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
       "file_sha256_at_run": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
-      "run_at": "2026-12-03T06:52:46Z",
+      "run_at": "2026-12-03T18:17:56Z",
       "verified": 56,
       "errors": 2,
       "exit_code": 1,
@@ -3431,7 +3431,7 @@
       "state": "current",
       "file_sha256_now": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
       "file_sha256_at_run": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
-      "run_at": "2026-12-03T06:52:46Z",
+      "run_at": "2026-12-03T18:17:57Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -3498,7 +3498,7 @@
       "state": "current",
       "file_sha256_now": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
       "file_sha256_at_run": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
-      "run_at": "2026-12-03T06:52:35Z",
+      "run_at": "2026-12-03T18:17:46Z",
       "verified": 24,
       "errors": 0,
       "exit_code": 0,
@@ -3630,7 +3630,7 @@
       "state": "current",
       "file_sha256_now": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
       "file_sha256_at_run": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
-      "run_at": "2026-12-03T06:52:43Z",
+      "run_at": "2026-12-03T18:17:54Z",
       "verified": 29,
       "errors": 1,
       "exit_code": 1,
@@ -3729,7 +3729,7 @@
       "state": "current",
       "file_sha256_now": "c3c1b9927d3eda9a6a888b1d5c03408661d39ee7cee27f7e5e07c2d16ebb3dbc",
       "file_sha256_at_run": "c3c1b9927d3eda9a6a888b1d5c03408661d39ee7cee27f7e5e07c2d16ebb3dbc",
-      "run_at": "2026-12-03T06:52:36Z",
+      "run_at": "2026-12-03T18:17:47Z",
       "verified": 22,
       "errors": 0,
       "exit_code": 0,
@@ -3829,9 +3829,9 @@
       "target": "T16",
       "file": "verus-proofs/t16_malformed_input_panic_sites.rs",
       "state": "current",
-      "file_sha256_now": "7b99dad6c9d812d4e6400dd44891f3ee716a6bf11262bc0c3921d99b117d336a",
-      "file_sha256_at_run": "7b99dad6c9d812d4e6400dd44891f3ee716a6bf11262bc0c3921d99b117d336a",
-      "run_at": "2026-12-03T06:52:52Z",
+      "file_sha256_now": "53b4024862113482fc2c7cf5711e7d4596c0ba24b98759b2f359251eac50e7bd",
+      "file_sha256_at_run": "53b4024862113482fc2c7cf5711e7d4596c0ba24b98759b2f359251eac50e7bd",
+      "run_at": "2026-12-03T18:18:02Z",
       "verified": 25,
       "errors": 0,
       "exit_code": 0,
@@ -3853,7 +3853,7 @@
         {
           "name": "A_STD",
           "kind": "assumed",
-          "text": "Slicing, split_at (cut a list in two at a position), try_into (convert a list to a fixed-size array), map insert and remove, and string splitting behave as the Rust documentation says. Verus has no specs for them."
+          "text": "Slicing, split_at (cut a list in two at a position) and try_into (convert a list to a fixed-size array) behave as the Rust documentation says. So do map insert and remove, and string splitting. Verus has no specs for them."
         },
         {
           "name": "A_ALLOC",
@@ -3908,7 +3908,7 @@
       "state": "current",
       "file_sha256_now": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
       "file_sha256_at_run": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
-      "run_at": "2026-12-03T06:52:51Z",
+      "run_at": "2026-12-03T18:18:02Z",
       "verified": 84,
       "errors": 0,
       "exit_code": 0,
@@ -3995,7 +3995,7 @@
       "state": "current",
       "file_sha256_now": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
       "file_sha256_at_run": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
-      "run_at": "2026-12-03T06:52:54Z",
+      "run_at": "2026-12-03T18:18:05Z",
       "verified": 47,
       "errors": 1,
       "exit_code": 1,
@@ -4069,7 +4069,7 @@
       "state": "current",
       "file_sha256_now": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
       "file_sha256_at_run": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
-      "run_at": "2026-12-03T06:52:55Z",
+      "run_at": "2026-12-03T18:18:05Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -4146,7 +4146,7 @@
       "state": "current",
       "file_sha256_now": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
       "file_sha256_at_run": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
-      "run_at": "2026-12-03T06:52:56Z",
+      "run_at": "2026-12-03T18:18:06Z",
       "verified": 34,
       "errors": 0,
       "exit_code": 0,
@@ -4253,7 +4253,7 @@
       "state": "current",
       "file_sha256_now": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
       "file_sha256_at_run": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
-      "run_at": "2026-12-03T06:52:57Z",
+      "run_at": "2026-12-03T18:18:07Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -4325,7 +4325,7 @@
       "state": "current",
       "file_sha256_now": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
       "file_sha256_at_run": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
-      "run_at": "2026-12-03T06:52:59Z",
+      "run_at": "2026-12-03T18:18:10Z",
       "verified": 47,
       "errors": 0,
       "exit_code": 0,
@@ -4482,7 +4482,7 @@
       "state": "current",
       "file_sha256_now": "e0ac93848d4762b3929dc6125e4fa819dd7626d1898d11fb9b85613ce9f25b65",
       "file_sha256_at_run": "e0ac93848d4762b3929dc6125e4fa819dd7626d1898d11fb9b85613ce9f25b65",
-      "run_at": "2026-12-03T06:53:01Z",
+      "run_at": "2026-12-03T18:18:11Z",
       "verified": 31,
       "errors": 0,
       "exit_code": 0,
@@ -4589,7 +4589,7 @@
       "state": "current",
       "file_sha256_now": "797b84005ca5723cc182bfbeea31867bfec42c25d3ecbf1f7e938b6129894b0a",
       "file_sha256_at_run": "797b84005ca5723cc182bfbeea31867bfec42c25d3ecbf1f7e938b6129894b0a",
-      "run_at": "2026-12-03T06:53:00Z",
+      "run_at": "2026-12-03T18:18:10Z",
       "verified": 19,
       "errors": 0,
       "exit_code": 0,
@@ -4671,7 +4671,7 @@
       "state": "current",
       "file_sha256_now": "dcb462295d8e4e802073cc73ac1ad538dfc1f640159b23e8318b75540066b80f",
       "file_sha256_at_run": "dcb462295d8e4e802073cc73ac1ad538dfc1f640159b23e8318b75540066b80f",
-      "run_at": "2026-12-03T06:52:37Z",
+      "run_at": "2026-12-03T18:17:48Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -5841,11 +5841,11 @@
   "sources": [
     {
       "path": "docs/mpl-verification-targets.md",
-      "sha256": "0490c24e54dd73de3cb6d336d3ad20c78669be04e6322cae4a7683ea9309bde1"
+      "sha256": "f8cdf08f85d0518219db7d0ff80003f92e0779d3e087d0dd2c58dc66e2097fc3"
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
-      "sha256": "61290f20a191884a898d49cdf4b18521b6e74bf9487d76b926b97da02f2df95c"
+      "sha256": "4a31503388ebcee5fda567f40ee3862bfc02e7214e912cb5ad1e4d0324d037a2"
     },
     {
       "path": "docs/mpl-verification-targets/02-capability-driven.md",
@@ -5861,7 +5861,7 @@
     },
     {
       "path": "verus-proofs/README.md",
-      "sha256": "dc459463ae3fa64974371baf1ea6ec368135342cefd02feb467d3b1491aa8333"
+      "sha256": "b55b50a21c847675f3591b96eee9dd7e6de884e1bb27efe273def16a85feeaca"
     },
     {
       "path": "verus-proofs/README-t03-t05.md",
@@ -5945,7 +5945,7 @@
     },
     {
       "path": "verus-proofs/t16_malformed_input_panic_sites.rs",
-      "sha256": "7b99dad6c9d812d4e6400dd44891f3ee716a6bf11262bc0c3921d99b117d336a"
+      "sha256": "53b4024862113482fc2c7cf5711e7d4596c0ba24b98759b2f359251eac50e7bd"
     },
     {
       "path": "verus-proofs/t15_encryption_context_codec.rs",
@@ -5985,7 +5985,7 @@
     },
     {
       "path": "dashboard/plain-english.json",
-      "sha256": "9dcfefddc82a5d48cc90fd3ee9ec84ccfbd6efadddc22c578f7ececfedda6432"
+      "sha256": "5f077b08e4db7bcaec0fdf3845a5606eac6c09f735bb9f82e02461de74d85d16"
     }
   ]
 }
