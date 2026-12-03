@@ -1,8 +1,10 @@
 # Record which library lines each of a project's own tests runs, for the duvet test reach check.
 #
-# A push or a nightly run records every test.
-# A pull request records only the tests whose duvet test annotations or cited code it changes,
-# and records nothing when there are none.
+# A push or a nightly run records every test, and every library file each test runs.
+# A pull request that changes library source files runs every test but records only those files.
+# A pull request that changes the duvet test annotations of some tests (or the code they cite)
+# also records every file those tests run, for the duvet test reach check.
+# A pull request that does neither records nothing.
 name: Library Rust Per-Test Coverage
 
 on:
@@ -44,7 +46,8 @@ jobs:
           echo "PER_TEST_RUN=true" >> "$GITHUB_ENV"
           echo "PER_TEST_FILTER=all()" >> "$GITHUB_ENV"
 
-      - name: Pick the tests this pull request's duvet annotations name
+      # PER_TEST_FILES names a file listing the library files to record; unset records every file.
+      - name: Pick the tests and files this pull request needs
         if: github.event_name == 'pull_request'
         env:
           PROJECT: ${{ inputs.project }}
@@ -55,23 +58,44 @@ jobs:
             --language rust --library "$PROJECT" --repository "$GITHUB_REPOSITORY" --repo-root . \
             --source "$PROJECT/src" --local-tests "$PROJECT/tests" --crate "$CRATE" \
             --changed-since "library=$BASE_SHA" --select-tests "$RUNNER_TEMP/selection.json"
-          filter=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["local"])' "$RUNNER_TEMP/selection.json")
-          if [ -z "$filter" ]; then
-            echo "PER_TEST_RUN=false" >> "$GITHUB_ENV"
-            echo "This pull request changes no duvet annotation of a local test: nothing to record."
-          else
+          selected=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["local"])' "$RUNNER_TEMP/selection.json")
+          git diff --name-only --diff-filter=d "$BASE_SHA" HEAD -- "$PROJECT/src" | grep '\.rs$' > "$RUNNER_TEMP/changed-files.txt" || true
+          echo "Library source files this pull request changes:"
+          cat "$RUNNER_TEMP/changed-files.txt"
+          if [ -s "$RUNNER_TEMP/changed-files.txt" ]; then
             echo "PER_TEST_RUN=true" >> "$GITHUB_ENV"
-            echo "PER_TEST_FILTER=$filter" >> "$GITHUB_ENV"
+            echo "PER_TEST_FILTER=all()" >> "$GITHUB_ENV"
+            if [ -z "$selected" ]; then
+              echo "PER_TEST_FILES=$RUNNER_TEMP/changed-files.txt" >> "$GITHUB_ENV"
+            fi
+          elif [ -n "$selected" ]; then
+            echo "PER_TEST_RUN=true" >> "$GITHUB_ENV"
+            echo "PER_TEST_FILTER=$selected" >> "$GITHUB_ENV"
+          else
+            echo "PER_TEST_RUN=false" >> "$GITHUB_ENV"
+            echo "This pull request changes no library source file and no duvet annotation of a local test: nothing to record."
           fi
 
       - name: Install CMake
         if: env.PER_TEST_RUN == 'true'
         run: sudo apt-get update && sudo apt-get install -y cmake
 
+      # cargo llvm-cov --branch needs a nightly compiler. Inside an `#[async_trait]` method body,
+      # rustc records only branch counts, and per_test_coverage.py counts a line with a taken branch as hit.
+      - name: Install the nightly Rust toolchain for branch coverage
+        if: env.PER_TEST_RUN == 'true'
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-10-26
+          components: llvm-tools-preview
+
+      - name: Use the nightly toolchain for every cargo command below
+        if: env.PER_TEST_RUN == 'true'
+        run: echo "RUSTUP_TOOLCHAIN=nightly-2026-10-26" >> "$GITHUB_ENV"
+
       - uses: ./.github/actions/setup-rust
         if: env.PER_TEST_RUN == 'true'
         with:
-          components: llvm-tools-preview
           workspaces: ${{ inputs.project }}
 
       - name: Install cargo-llvm-cov
@@ -101,11 +125,14 @@ jobs:
           PER_TEST_COVERAGE_DIR: ${{ runner.temp }}/per-test-raw
           PER_TEST_REPOSITORY: ${{ github.repository }}
           PER_TEST_ROOT: ${{ github.workspace }}
-        run: cargo llvm-cov nextest --all-features --workspace --no-report --no-fail-fast -E "$PER_TEST_FILTER"
+        run: cargo llvm-cov nextest --all-features --workspace --branch --no-report --no-fail-fast -E "$PER_TEST_FILTER"
 
       - name: Write the per-test line coverage
         if: env.PER_TEST_RUN == 'true'
-        run: python3 commons/test-server-common/tools/per_test_coverage.py build "$RUNNER_TEMP/per-test-raw" "$RUNNER_TEMP/per-test-coverage/per-test-coverage"
+        run: >-
+          python3 commons/test-server-common/tools/per_test_coverage.py build
+          "$RUNNER_TEMP/per-test-raw" "$RUNNER_TEMP/per-test-coverage/per-test-coverage"
+          ${PER_TEST_FILES:+--files "$PER_TEST_FILES"}
 
       - name: Upload the per-test line coverage
         if: env.PER_TEST_RUN == 'true'

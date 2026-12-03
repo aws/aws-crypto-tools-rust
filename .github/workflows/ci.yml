@@ -758,7 +758,7 @@ jobs:
           PR_FINDINGS_CACHE: ${{ runner.temp }}/pr-findings-cache
         run: >-
           python3 commons/test-server-common/tools/pr_findings.py build "$PR" --run "$GITHUB_RUN_ID"
-          --exclude '*/test-server/*' --exclude '*/test-server-control/*' --fuzz-count 20
+          --exclude '*/test-server/*' --exclude '*/test-server-control/*' --exclude 'test-server-control/*' --fuzz-count 20
           --out "$RUNNER_TEMP/findings.json" --summary "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
