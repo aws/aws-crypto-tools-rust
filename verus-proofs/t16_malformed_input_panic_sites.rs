@@ -224,7 +224,7 @@
 //  S25  hierarchical_keyring.rs :702, :945; storm_tracking.rs :333,   (a)    T06 `lemma_bug01_site_*_EXPECTED_FAIL` (t06 :604, :619,
 //       :680 (`SystemTime + Duration`)                                       :635, :655). Config-driven (`Duration::MAX`), not bytes.
 //                                                                            Already recorded; T16 adds no obligation
-//  S26  structures/algorithm_suite.rs :118-128 (`ALL_SUITES[0..10]`) (d)    Never-called `const fn` with constant indices. CODE READING
+//  S26  structures/algorithm_suite.rs :118-128 (`ALL_SUITES[0]` to `ALL_SUITES[10]`) (d)    Never-called `const fn` with constant indices. CODE READING
 //  S27  key_store/branch_key_store.rs :1075-1081 (`format_description (d)    Compile-time macro; the format error is mapped to an
 //       !` and `format`)                                                     Err. CODE READING
 //  S28  error.rs :471, :519-575; error/generated.rs :3423-;           (d)    Test modules (`error.rs:461`, `#[cfg(test)]`). Not in
@@ -242,7 +242,7 @@
 // has no panic construct; T19 models the filter. It is not a numbered site.
 //
 // Counts in non-test code (grep, H_INVENTORY): `unreachable!`, `panic!`, `assert!`, `assert_eq!`,
-// `todo!`, `unimplemented!`, `.unwrap()`: 0. `debug_assert!`/`debug_assert_eq!`: 9 (S01, S06, S16, S17 and S30). `.expect(`: 11.
+// `todo!`, `unimplemented!`, `.unwrap()`: 0. `debug_assert!`/`debug_assert_eq!`: 9 (S01, S06, S16, S17, S20 and S30). `.expect(`: 11.
 //
 // =============================================================================
 // 4. HYPOTHESES AND EVIDENCE LEVELS
