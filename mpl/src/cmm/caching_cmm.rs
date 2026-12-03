@@ -29,7 +29,10 @@ use crate::structures::{
     EncryptionMaterials, KeyDerivationAlgorithm,
 };
 
-const SHA512_LEN: usize = DigestAlg::Sha512.output_len();
+const RESOURCE_ID_CACHING_CMM: u8 = 0x01;
+const SCOPE_ID_ENCRYPT: u8 = 0x01;
+const SCOPE_ID_DECRYPT: u8 = 0x02;
+const NULL_BYTE: u8 = 0x00;
 
 /// The default and largest [`limit_bytes`](CachingCmmBuilder::limit_bytes): 2^63 - 1.
 pub const MAX_LIMIT_BYTES: u64 = i64::MAX.unsigned_abs();
@@ -81,7 +84,6 @@ struct Inner {
     cache: SharedCmc,
     ttl: Duration,
     partition_id: String,
-    partition_hash: [u8; SHA512_LEN],
     limit_bytes: u64,
     limit_messages: u64,
 }
@@ -269,6 +271,9 @@ impl CachingCmmBuilder {
                 ));
             }
         };
+        //= spec/framework/caching-cmm.md#initialization
+        //# On caching CMM initialization,
+        //# the caller MUST provide the following values:
         let Some(cache) = self.cache else {
             return Err(Error::new(Kind::Validation, "cache is required"));
         };
@@ -310,25 +315,17 @@ impl CachingCmmBuilder {
         let partition_id = self
             .partition_id
             .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-        let partition_hash = sha512(partition_id.as_bytes());
         Ok(CachingCmm {
             inner: Arc::new(Inner {
                 underlying_cmm,
                 cache,
                 ttl,
                 partition_id,
-                partition_hash,
                 limit_bytes,
                 limit_messages,
             }),
         })
     }
-}
-
-fn sha512(data: &[u8]) -> [u8; SHA512_LEN] {
-    let mut out = [0u8; SHA512_LEN];
-    digest(DigestAlg::Sha512, data, &mut out).expect("output is exactly SHA-512 length");
-    out
 }
 
 fn has_identity_kdf(id: AlgorithmSuiteId) -> bool {
@@ -360,65 +357,67 @@ fn serialize_edk(edk: &EncryptedDataKey) -> Result<Vec<u8>, Error> {
 }
 
 impl Inner {
+    /// The SHA-384 hash of the resource ID, scope ID, partition ID
+    /// and `suffix` fields, with a null byte between each field.
+    fn cache_id(&self, scope_id: u8, suffix: &[&[u8]]) -> Vec<u8> {
+        let mut buf = vec![RESOURCE_ID_CACHING_CMM, NULL_BYTE, scope_id, NULL_BYTE];
+        buf.extend_from_slice(self.partition_id.as_bytes());
+        for field in suffix {
+            buf.push(NULL_BYTE);
+            buf.extend_from_slice(field);
+        }
+        let mut out = vec![0u8; DigestAlg::Sha384.output_len()];
+        digest(DigestAlg::Sha384, &buf, &mut out).expect("output is exactly SHA-384 length");
+        out
+    }
+
     fn encrypt_cache_id(
         &self,
         suite: Option<AlgorithmSuiteId>,
         ec: &EncryptionContext,
     ) -> Result<Vec<u8>, Error> {
-        let mut buf = Vec::with_capacity(3 * SHA512_LEN + 3);
-        buf.extend_from_slice(&self.partition_hash);
-        match suite {
+        let ec = ec.to_bytes()?;
+        Ok(match suite {
             //= spec/framework/caching-cmm.md#encryption-materials-without-algorithm-suite
             //# If the Get Encryption Materials request does not specify an algorithm suite,
             //# then the cache entry identifier MUST be calculated
-            //# as the SHA-512 hash of the concatenation of the following byte strings,
+            //# as the SHA-384 hash of the concatenation of the following byte strings,
             //# in the order listed:
-            None => buf.push(0x00),
+            None => self.cache_id(SCOPE_ID_ENCRYPT, &[&[0x00], &ec]),
             //= spec/framework/caching-cmm.md#encryption-materials-with-algorithm-suite
             //# If the Get Encryption Materials request does specify an algorithm suite,
             //# then the cache entry identifier MUST be calculated
-            //# as the SHA-512 hash of the concatenation of the following byte strings,
+            //# as the SHA-384 hash of the concatenation of the following byte strings,
             //# in the order listed:
-            Some(id) => {
-                buf.push(0x01);
-                buf.extend_from_slice(&id.id_bytes());
-            }
-        }
-        buf.extend_from_slice(&sha512(&ec.to_bytes()?));
-        Ok(sha512(&buf).to_vec())
+            Some(id) => self.cache_id(SCOPE_ID_ENCRYPT, &[&[0x01], &id.id_bytes(), &ec]),
+        })
     }
 
     //= spec/framework/caching-cmm.md#decryption-materials
     //# When the caching CMM receives a Decrypt Materials request,
     //# it MUST calculate the cache entry identifier as
-    //# the SHA-512 hash of the concatenation of the following byte strings,
+    //# the SHA-384 hash of the concatenation of the following byte strings,
     //# in the order listed:
     fn decrypt_cache_id(&self, input: &DecryptMaterialsInput) -> Result<Vec<u8>, Error> {
-        let mut edk_hashes = input
+        let mut edks = input
             .encrypted_data_keys()
             .iter()
-            .map(|edk| serialize_edk(edk).map(|bytes| sha512(&bytes)))
+            .map(serialize_edk)
             .collect::<Result<Vec<_>, _>>()?;
-        edk_hashes.sort_unstable();
-        let mut buf = Vec::with_capacity((edk_hashes.len() + 3) * SHA512_LEN + 2);
-        buf.extend_from_slice(&self.partition_hash);
-        buf.extend_from_slice(&input.algorithm_suite_id().id_bytes());
-        for hash in &edk_hashes {
-            buf.extend_from_slice(hash);
-        }
-        buf.extend_from_slice(&[0u8; SHA512_LEN]);
-        buf.extend_from_slice(&sha512(&input.encryption_context().to_bytes()?));
-        Ok(sha512(&buf).to_vec())
+        edks.sort_unstable();
+        Ok(self.cache_id(
+            SCOPE_ID_DECRYPT,
+            &[
+                &input.algorithm_suite_id().id_bytes(),
+                &edks.concat(),
+                &input.encryption_context().to_bytes()?,
+            ],
+        ))
     }
 
-    fn exceeds_limits(&self, entry: &CacheEntry) -> bool {
-        let usage = entry.usage_metadata();
-        let age = SystemTime::now()
-            .duration_since(entry.creation_time())
-            .unwrap_or_default();
-        age > self.ttl
-            || usage.messages_used() > self.limit_messages
-            || usage.bytes_used() > self.limit_bytes
+    /// The cache drops entries past their expiry time, so only the usage limits are checked here.
+    fn exceeds_limits(&self, usage: &UsageMetadata) -> bool {
+        usage.messages_used() > self.limit_messages || usage.bytes_used() > self.limit_bytes
     }
 
     async fn put(
@@ -481,7 +480,7 @@ impl Inner {
             .bytes_used(bytes)
             .send()
             .await?;
-        if self.exceeds_limits(&entry) {
+        if self.exceeds_limits(&entry.usage_metadata()) {
             self.cache
                 .delete_cache_entry()
                 .identifier(id)
@@ -522,48 +521,37 @@ impl Inner {
         let required_supplied = materials
             .required_encryption_context_keys()
             .iter()
-            .all(|k| reproduced.get(k).is_some() && reproduced.get(k) == ec.get(k));
+            .all(|k| reproduced.contains_key(k));
         if !reproduced_matches || !required_supplied {
             return Ok(None);
         }
         Ok(Some(materials.clone()))
-    }
-}
-
-#[async_trait]
-impl Cmm for crate::shared::Builtin<CachingCmm> {
-    fn name(&self) -> Cow<'_, str> {
-        self.0.name()
     }
 
     async fn get_encryption_materials(
         &self,
         mut input: GetEncryptionMaterialsInput,
     ) -> Result<GetEncryptionMaterialsOutput, Error> {
-        let inner = &self.0.inner;
         //= spec/framework/caching-cmm.md#get-encryption-materials
         //# If the [algorithm suite](algorithm-suites.md) requested contains a [Identity KDF](algorithm-suites.md#identity-kdf),
         //# the caching CMM MUST obtain the encryption materials by making a call to the underlying CMM's [Get Encryption Materials](cmm-interface.md#get-encryption-materials) function.
         if input.algorithm_suite_id().is_some_and(has_identity_kdf) {
-            return Cmm::get_encryption_materials(&*inner.underlying_cmm.0, input).await;
+            return Cmm::get_encryption_materials(&*self.underlying_cmm.0, input).await;
         }
         // Like the Python ESDK, count usage only against a known length,
         // and never cache for a message that alone exceeds the byte limit.
         let bytes = match input.max_plaintext_length() {
-            Some(bytes) if bytes <= inner.limit_bytes => bytes,
-            _ => return Cmm::get_encryption_materials(&*inner.underlying_cmm.0, input).await,
+            Some(bytes) if bytes <= self.limit_bytes => bytes,
+            _ => return Cmm::get_encryption_materials(&*self.underlying_cmm.0, input).await,
         };
 
         //= spec/framework/caching-cmm.md#get-encryption-materials
         //# The caching CMM MUST use the formulas specified in [Appendix A](#appendix-a-cache-entry-identifier-formulas)
         //# in order to compute the [cache entry identifier](cryptographic-materials-cache.md#cache-identifier).
-        let id = inner.encrypt_cache_id(input.algorithm_suite_id(), input.encryption_context())?;
+        let id = self.encrypt_cache_id(input.algorithm_suite_id(), input.encryption_context())?;
         //= spec/framework/caching-cmm.md#get-encryption-materials
         //# If a cache entry is found, the caching CMM MUST return the encryption materials retrieved.
-        if let Some(materials) = inner
-            .cached_encryption_materials(&id, bytes, &input)
-            .await?
-        {
+        if let Some(materials) = self.cached_encryption_materials(&id, bytes, &input).await? {
             return Ok(materials.into());
         }
 
@@ -573,7 +561,7 @@ impl Cmm for crate::shared::Builtin<CachingCmm> {
         // The materials may encrypt other messages, so the underlying CMM
         // does not see this message's length.
         input.max_plaintext_length = None;
-        let output = Cmm::get_encryption_materials(&*inner.underlying_cmm.0, input).await?;
+        let output = Cmm::get_encryption_materials(&*self.underlying_cmm.0, input).await?;
         let materials = output.encryption_materials();
 
         //= spec/framework/caching-cmm.md#get-encryption-materials
@@ -592,8 +580,7 @@ impl Cmm for crate::shared::Builtin<CachingCmm> {
         //= spec/framework/caching-cmm.md#get-encryption-materials
         //# If the [algorithm suite](algorithm-suites.md) requested does not contain an [Identity KDF](algorithm-suites.md#identity-kdf),
         //# the caching CMM MUST add the encryption materials obtained from the underlying CMM into the underlying CMC.
-        inner
-            .put(id, CachedMaterials::Encryption(materials.clone()), usage)
+        self.put(id, CachedMaterials::Encryption(materials.clone()), usage)
             .await?;
         Ok(output)
     }
@@ -602,7 +589,6 @@ impl Cmm for crate::shared::Builtin<CachingCmm> {
         &self,
         input: DecryptMaterialsInput,
     ) -> Result<DecryptMaterialsOutput, Error> {
-        let inner = &self.0.inner;
         //= spec/framework/caching-cmm.md#decrypt-materials
         //# If the [algorithm suite](algorithm-suites.md) requested contains a [Identity KDF](algorithm-suites.md#identity-kdf),
         //# the caching CMM MUST obtain the decryption materials by making a call to the underlying CMM's [Decrypt Materials](cmm-interface.md#decrypt-materials) function.
@@ -611,33 +597,55 @@ impl Cmm for crate::shared::Builtin<CachingCmm> {
         //# If the [algorithm suite](algorithm-suites.md) requested contains an Identity KDF,
         //# the caching CMM MUST NOT store the decryption materials in the underlying CMC.
         if has_identity_kdf(input.algorithm_suite_id()) {
-            return Cmm::decrypt_materials(&*inner.underlying_cmm.0, input).await;
+            return Cmm::decrypt_materials(&*self.underlying_cmm.0, input).await;
         }
 
         //= spec/framework/caching-cmm.md#decrypt-materials
         //# The caching CMM MUST use the formulas specified in [Appendix A](#appendix-a-cache-entry-identifier-formulas)
         //# in order to compute the [cache entry identifier](cryptographic-materials-cache.md#cache-identifier).
-        let id = inner.decrypt_cache_id(&input)?;
+        let id = self.decrypt_cache_id(&input)?;
         //= spec/framework/caching-cmm.md#decrypt-materials
         //# If a cache entry is found, the caching CMM MUST return the decryption materials retrieved.
-        if let Some(materials) = inner.cached_decryption_materials(&id, &input).await? {
+        if let Some(materials) = self.cached_decryption_materials(&id, &input).await? {
             return Ok(materials.into());
         }
 
         //= spec/framework/caching-cmm.md#decrypt-materials
         //# If a cache entry is not found or the cache entry is expired, the caching CMM MUST attempt to obtain the decryption materials
         //# by making a call to the underlying CMM's [Decrypt Materials](cmm-interface.md#decrypt-materials).
-        let output = Cmm::decrypt_materials(&*inner.underlying_cmm.0, input).await?;
+        let output = Cmm::decrypt_materials(&*self.underlying_cmm.0, input).await?;
         //= spec/framework/caching-cmm.md#decrypt-materials
         //# If the [algorithm suite](algorithm-suites.md) requested does not contain an [Identity KDF](algorithm-suites.md#identity-kdf),
         //# the caching CMM MUST add the decryption materials obtained from the underlying CMM into the underlying CMC.
-        inner
-            .put(
-                id,
-                CachedMaterials::Decryption(output.decryption_materials().clone()),
-                UsageMetadata::default(),
-            )
-            .await?;
+        self.put(
+            id,
+            CachedMaterials::Decryption(output.decryption_materials().clone()),
+            UsageMetadata::default(),
+        )
+        .await?;
         Ok(output)
+    }
+}
+
+// Code inside `#[async_trait]` methods gets no coverage data,
+// so these delegate to `Inner`, where tests can see the code run.
+#[async_trait]
+impl Cmm for crate::shared::Builtin<CachingCmm> {
+    fn name(&self) -> Cow<'_, str> {
+        self.0.name()
+    }
+
+    async fn get_encryption_materials(
+        &self,
+        input: GetEncryptionMaterialsInput,
+    ) -> Result<GetEncryptionMaterialsOutput, Error> {
+        self.0.inner.get_encryption_materials(input).await
+    }
+
+    async fn decrypt_materials(
+        &self,
+        input: DecryptMaterialsInput,
+    ) -> Result<DecryptMaterialsOutput, Error> {
+        self.0.inner.decrypt_materials(input).await
     }
 }
