@@ -1721,7 +1721,7 @@ recommendation:
     #[derive(Clone, Zeroize, ZeroizeOnDrop)] on PlaintextDataKey (algorithm_suite.rs:505); SigningKey (:571)
     and SymmetricSigningKey (:655) got the same derive. `\bunsafe\b` has no match in mpl/src or prim/src.
     The zeroize crate's own implementation is third-party (TCB).
-  successor: VR-2026-T26 (TM-MPL-015 residual: transient and error-path buffers)
+  successor: "VR-2026-T26 (TM-MPL-015 residual: transient and error-path buffers)"
   threat_references_at_retirement: [TM-MPL-015]   # threat still active; now mapped to T26
   proof_status: "None (retired)"
 ```

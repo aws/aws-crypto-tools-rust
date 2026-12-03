@@ -188,6 +188,8 @@ threats:
   title: Forged branch-key-store record decrypts under an attacker-influenced KMS key (key-id confusion)
   components:
   - aws-crypto-mpl::key_store::kms_ops
+  - aws-crypto-mpl::key_store::branch_key_store
+  - aws-crypto-mpl::key_store::record
   severity: Critical
   likelihood: Low
   risk: Medium
@@ -233,6 +235,8 @@ threats:
   title: Branch-key wrap/unwrap AAD built inconsistently, breaking context binding
   components:
   - aws-crypto-mpl::aws_kms::branch_key_wrap
+  - aws-crypto-mpl::aws_kms::hierarchical_keyring
+  - aws-crypto-mpl::structures::encryption_context
   severity: High
   likelihood: Low
   risk: Medium
@@ -254,6 +258,7 @@ threats:
   title: Encryption-context / reproduced-EC merge lets an attacker drop or alter bound context
   components:
   - aws-crypto-mpl::cmm::default_cmm
+  - aws-crypto-mpl::structures::encryption_context
   severity: High
   likelihood: Low
   risk: Medium
@@ -283,6 +288,8 @@ threats:
   - aws-crypto-mpl::keyring::raw_aes_keyring
   - aws-mpl-primitives
   - aws-crypto-mpl::cmc::local
+  - aws-crypto-mpl::aws_kms::hierarchical_keyring
+  - aws-crypto-mpl::key_store::kms_ops
   severity: Medium
   likelihood: Low
   risk: Low
@@ -296,6 +303,9 @@ threats:
   components:
   - aws-crypto-mpl::structures
   - aws-crypto-mpl::error
+  - aws-crypto-mpl::keyring::raw_aes_keyring
+  - aws-mpl-primitives::ecdsa
+  - aws-mpl-primitives::error
   severity: Medium
   likelihood: Low
   risk: Low
@@ -319,6 +329,7 @@ threats:
   title: Storm-tracking misconfiguration or logic error causes a stampede, deadlock, InFlightTTL failures, a stale-mark wedge or a panic
   components:
   - aws-crypto-mpl::cmc::storm_tracking
+  - aws-crypto-mpl::aws_kms::hierarchical_keyring
   severity: Medium
   likelihood: Medium
   risk: Medium
@@ -331,6 +342,8 @@ threats:
   components:
   - aws-crypto-mpl::cmc::local
   - aws-crypto-mpl::cmc::default
+  - aws-crypto-mpl::aws_kms::hierarchical_keyring
+  - aws-crypto-mpl::cmc::storm_tracking
   severity: Low
   likelihood: Medium
   risk: Low
@@ -345,6 +358,12 @@ threats:
   - aws-crypto-mpl::keyring
   - aws-crypto-mpl::aws_kms::hierarchical_keyring
   - aws-crypto-mpl::cmm::default_cmm
+  - aws-crypto-mpl::cmc::storm_tracking
+  - aws-crypto-mpl::structures::encryption_context
+  - aws-crypto-mpl::aws_kms::mrk_match
+  - aws-crypto-mpl::aws_kms::cache_entry_identifier
+  - aws-crypto-mpl::key_store::branch_key_store
+  - aws-crypto-mpl::aws_kms::user_agent
   severity: Medium
   likelihood: Low
   risk: Low
@@ -384,6 +403,7 @@ threats:
   title: Discovery/MRDiscovery config decrypts a record under an alias or attacker-region key
   components:
   - aws-crypto-mpl::key_store::kms_ops
+  - aws-crypto-mpl::key_store::kms_config
   severity: High
   likelihood: Low
   risk: Medium
@@ -395,6 +415,7 @@ threats:
   title: Cache-identifier collision returns the wrong branch-key materials
   components:
   - aws-crypto-mpl::aws_kms::cache_entry_identifier
+  - aws-crypto-mpl::aws_kms::hierarchical_keyring
   severity: High
   likelihood: Medium
   risk: High
@@ -439,6 +460,7 @@ threats:
   components:
   - aws-crypto-mpl::structures::commitment_policy
   - aws-crypto-mpl::cmm::default_cmm
+  - aws-crypto-mpl::structures::materials_checks
   severity: High
   likelihood: Low
   risk: Medium
