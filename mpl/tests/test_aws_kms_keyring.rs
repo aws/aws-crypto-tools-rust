@@ -138,10 +138,7 @@ async fn builder_setters_and_getters() {
         Some(&["first".to_string(), "second".to_string()][..])
     );
 
-    let keyring = builder
-        .build()
-        .await
-        .unwrap();
+    let keyring = builder.build().await.unwrap();
     assert_eq!(keyring.kms_key_id(), KEY_ARN);
     assert_eq!(keyring.grant_tokens(), ["first", "second"]);
     assert_eq!(keyring.name(), format!("aws-kms {KEY_ARN}"));
