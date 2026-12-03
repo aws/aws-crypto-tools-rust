@@ -1,13 +1,13 @@
 {
   "schema_version": 3,
-  "generated": "2026-12-03T14:07:27",
+  "generated": "2026-12-03T14:10:55",
   "declared_nondeterministic_fields": [
     "generated"
   ],
   "toolkit_version": "1",
   "profile": "MPL",
-  "repo_sha": "a8981d8",
-  "snapshot_note": "Proof results are a snapshot of one Verus run per proof file at generation time; re-run the commands for current numbers. Tracked files with uncommitted changes: .kiro/mpl-verification-profile/target-descriptions.yaml, dashboard/plain-english.json, dashboard/proof-runs.json, dashboard/verification-dashboard.html, dashboard/verification-status.json.",
+  "repo_sha": "1caa424",
+  "snapshot_note": "Proof results are a snapshot of one Verus run per proof file at generation time; re-run the commands for current numbers.",
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
   "counts": [],
   "models": {
