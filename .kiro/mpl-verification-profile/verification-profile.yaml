@@ -289,7 +289,7 @@ trust_boundaries:
   - id: "TB8"
     what: "C++ to the shim to the MPL. Crossing: raw handle pointers to keyrings, key stores, caches and SDK clients (borrowed), and a type-erased keyring pointer (adopted)."
     where: "esdk/shims/aws-esdk-cpp/src/lib.rs"
-    trusted_for: "Null checks on borrow only (lib.rs:720). None on adopt (src/EncryptionSDK.cpp:541-547)."
+    trusted_for: "Null checks on borrow only (lib.rs:766). None on adopt (src/EncryptionSDK.cpp:556-562)."
     ladder_level: ""
   - id: "TB9"
     what: "Loopback client to the test server to the MPL. Crossing: CBOR requests on 127.0.0.1 that build keyrings and AWS clients."
@@ -305,7 +305,7 @@ unsafe_surface:
     - # File with unsafe code; read by: ffi, capabilities, recommender
       path: "esdk/shims/aws-esdk-cpp/src/lib.rs"
       # What the unsafe code does; read by: ffi, capabilities, recommender
-      what: "Four unsafe sites: a raw-pointer borrow in require_handle (:728) and three Option::as_ref reads of C++ supplied pointers (:1570, :1571, :1661)"
+      what: "Four unsafe sites: a raw-pointer borrow in require_handle (:774) and three Option::as_ref reads of C++ supplied pointers (:1640, :1641, :1732)"
       # Verification status of that code; read by: ffi, capabilities, recommender
       status: "Model proof for the Rust half (target T25). The C++ half, and the validity of a non-null pointer, are caller obligations and are not proved."
   # Command that confirms the unsafe surface; read by: ffi
@@ -586,7 +586,7 @@ targets:
     agent: mpl-verus-unsafe-ffi-safety
     details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T22); docs/mpl-verification-targets.md section 1 row and Proofs written row
   - id: T25
-    title: C++ shim handles (esdk/shims/aws-esdk-cpp/src/lib.rs:715, :728, :1570-1571, :1661; into_keyring_handle :2059)
+    title: C++ shim handles (esdk/shims/aws-esdk-cpp/src/lib.rs:761, :774, :1640-1641, :1732; into_keyring_handle :2130)
     parts:
     - part: Every deref null-dominated; the Rust half of `Keyring::adopt` (non-null unique `Box`) is provable, the C++ half is a caller obligation
       level: model_proved

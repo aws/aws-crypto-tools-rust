@@ -1,11 +1,11 @@
 {
   "generated": {
-    "commit": "8d98ab21b7d985db5977e01d554514b5549a776a",
-    "commit_short": "8d98ab2",
+    "commit": "416e8f6ce50dc26d3a751f06466c2cfff474615b",
+    "commit_short": "416e8f6",
     "branch": "MPL-Verus",
     "sources_clean": true,
     "dirty_paths": [],
-    "timestamp_utc": "2026-12-03T18:18:12Z",
+    "timestamp_utc": "2026-12-03T19:31:57Z",
     "generator": "dashboard/generate_dashboard.py",
     "schema_version": 1,
     "commit_meaning": "the commit whose docs/ and verus-proofs/ were read; the dashboard files are committed after it"
@@ -16,8 +16,8 @@
   "verus": {
     "version": "0.2026.07.12.0b42f4c",
     "platform": "release, macos_aarch64, 1.96.0-aarch64-apple-darwin",
-    "runs_recorded_at": "2026-12-03T18:17:44Z",
-    "runs_recorded_on_commit": "8d98ab2",
+    "runs_recorded_at": "2026-12-03T19:31:25Z",
+    "runs_recorded_on_commit": "416e8f6",
     "command": "~/verus/verus verus-proofs/<file>.rs, run from the repo root"
   },
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
@@ -1969,7 +1969,7 @@
       "quick_win": false,
       "effort": "1 week",
       "agent": "mpl-verus-unsafe-ffi-safety",
-      "technical_name": "C++ shim handles (esdk/shims/aws-esdk-cpp/src/lib.rs:715, :728, :1570-1571, :1661; into_keyring_handle :2059)",
+      "technical_name": "C++ shim handles (esdk/shims/aws-esdk-cpp/src/lib.rs:761, :774, :1640-1641, :1732; into_keyring_handle :2130)",
       "title": "In the model, every raw handle use in the Rust shim follows a null check; the C++ half is not shown",
       "threats": [
         "TM-MPL-024"
@@ -1985,13 +1985,15 @@
         "area": "The C++ shim in esdk/shims/aws-esdk-cpp, which lets C++ programs call the ESDK (the AWS Encryption SDK) and the MPL. FFI (foreign function interface) means code in one language calls code in another. C++ passes raw handles, which are bare memory addresses of Rust objects. The objects are a keyring (the object that protects data keys), a key store (a database of branch keys), a client or a cache. A null handle means no object. In src/lib.rs, require_handle checks for null before it uses a handle. encrypt, decrypt, create_encrypt_stream, create_decrypt_stream and create_hierarchical_keyring call it. create_keystore and create_hierarchical_keyring read the optional AWS Key Management Service (KMS) client, DynamoDB client and cache handles with as_ref. A client is a connection to an AWS service. as_ref turns a null handle into not supplied. A Box is a Rust owner of one heap object (memory the program allocates). into_keyring_handle turns a Box into a raw handle, and the C++ function Keyring::adopt turns it back.",
         "risk": "A null, dangling (pointing to freed memory), forged or doubly owned handle would cause undefined behavior, where the program can do anything. This is threat TM-MPL-024, rated Medium.",
         "checks_label": "What the proof checks",
-        "checks": "In the model, a null check comes first at each of the eight places where lib.rs reads a raw handle. The code has these checks, which a person read. A null required handle (keyring or key store) gives a validation error and no dereference (no use of the address). A null optional handle (KMS client, DynamoDB client or cache) means not supplied. lib.rs has no code that frees a raw handle (code reading). For into_keyring_handle the model assumes Box::new gives a non-null address that nobody else holds. Verus then shows that adding it keeps one owner for every live object. That result is the assumption passed through, not an independent finding. The model's lists of handle types, reads and unsafe expressions (Rust code the compiler does not check) match counts from grep. grep is a text search tool, so this checks only sizes.",
+        "checks": "In the model, a null check comes first at each of the eight places where lib.rs reads a raw handle. All eight exist in the build with all default features. The code has these checks, which a person read. A null required handle (keyring or key store) gives a validation error and no dereference (no use of the address). A null optional handle (KMS client, DynamoDB client or cache) means not supplied. lib.rs has no code that frees a raw handle (code reading). For into_keyring_handle the model assumes Box::new gives a non-null address that nobody else holds. Verus then shows that adding it keeps one owner for every live object. That result is the assumption passed through, not an independent finding. The model's lists of handle types, reads and unsafe expressions (Rust code the compiler does not check) match counts from grep. grep is a text search tool, so this checks only sizes.",
         "not_shown": "It does not show that the shipped shim behaves like the model. A person compared them by reading. Nothing on the C++ side is proved. A caller obligation is a rule the C++ caller must keep, and nothing here checks it. That a non-null pointer is valid, live and of the right type is one. So is the C++ half of Keyring::adopt in EncryptionSDK.cpp, which has no null, type or ownership check. Two of its rules are modeled as assumptions: the argument came from into_keyring_handle, and each handle is adopted at most once. Four more rules are listed in the docs and not modeled. It does not show that the cxx glue, the generated bridge code, is faithful. It does not show that TM-MPL-024 is handled, because dangling, forged and doubly owned handles are not covered.",
         "result": "Verus reports 31 passing checks and 0 failing checks on a model of this code, not on the shipped code; no gap in the Rust half; the C++ half is a caller obligation, not shown.",
         "notes": [
           "Observation, not a gap: the C++ side dereferences a rust::Box (the C++ wrapper of a Rust Box) at 17 places with no null check. Those uses come before the Rust null checks, so the checks do not cover them. They are not modeled and are not an expected failure, because the property is about the Rust reads.",
           "ESDK relation: no ESDK proof (VR-001 to VR-020 and verification/*.rs, on the user's branch Mahnush_Verus) covers the shim or this boundary. Their files stop at esdk/src, prim/src and verification/. T25 is not a duplicate. The ESDK documents list the shim's four unsafe expressions as trusted, not checked by Verus.",
-          "Observation, not a gap: into_keyring_handle has no unsafe keyword, because calling Box::into_raw needs no unsafe block. The C++ test adopt_keyring_test.cpp takes its pointer from into_raw() of a bridge Box, not from into_keyring_handle."
+          "Observation, not a gap: into_keyring_handle has no unsafe keyword, because calling Box::into_raw needs no unsafe block. The C++ test adopt_keyring_test.cpp takes its pointer from into_raw() of a bridge Box, not from into_keyring_handle.",
+          "Scope by build, from reading the code: the model covers the shim built with all default Cargo features. A Cargo feature is a build switch that turns parts of the code on or off. With fewer switches on, some handle uses do not exist. The key store ones need both kms (AWS Key Management Service) and ddb (DynamoDB). No switch adds a handle use. No build with fewer switches was run.",
+          "Caller obligation from the shim README, not modeled: do not use the shim across fork(). Fork is the system call that copies a running process into a child process. Create clients, keyrings and caches in each child, after the fork. The README gives no reason. It is a rule for the whole process, not for one handle. Nothing here checks it."
         ],
         "expected_failure_explanation": "",
         "sources": [
@@ -2197,7 +2199,7 @@
       "state": "current",
       "file_sha256_now": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
       "file_sha256_at_run": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
-      "run_at": "2026-12-03T18:17:49Z",
+      "run_at": "2026-12-03T19:31:31Z",
       "verified": 52,
       "errors": 0,
       "exit_code": 0,
@@ -2274,7 +2276,7 @@
       "state": "current",
       "file_sha256_now": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
       "file_sha256_at_run": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
-      "run_at": "2026-12-03T18:17:50Z",
+      "run_at": "2026-12-03T19:31:32Z",
       "verified": 21,
       "errors": 1,
       "exit_code": 1,
@@ -2308,7 +2310,7 @@
       "state": "current",
       "file_sha256_now": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
       "file_sha256_at_run": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
-      "run_at": "2026-12-03T18:17:45Z",
+      "run_at": "2026-12-03T19:31:27Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -2355,7 +2357,7 @@
       "state": "current",
       "file_sha256_now": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
       "file_sha256_at_run": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
-      "run_at": "2026-12-03T18:17:46Z",
+      "run_at": "2026-12-03T19:31:27Z",
       "verified": 21,
       "errors": 0,
       "exit_code": 0,
@@ -2397,7 +2399,7 @@
       "state": "current",
       "file_sha256_now": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
       "file_sha256_at_run": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
-      "run_at": "2026-12-03T18:17:51Z",
+      "run_at": "2026-12-03T19:31:33Z",
       "verified": 39,
       "errors": 0,
       "exit_code": 0,
@@ -2444,7 +2446,7 @@
       "state": "current",
       "file_sha256_now": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
       "file_sha256_at_run": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
-      "run_at": "2026-12-03T18:17:47Z",
+      "run_at": "2026-12-03T19:31:29Z",
       "verified": 65,
       "errors": 0,
       "exit_code": 0,
@@ -2551,7 +2553,7 @@
       "state": "current",
       "file_sha256_now": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
       "file_sha256_at_run": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
-      "run_at": "2026-12-03T18:17:52Z",
+      "run_at": "2026-12-03T19:31:34Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -2638,7 +2640,7 @@
       "state": "current",
       "file_sha256_now": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
       "file_sha256_at_run": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
-      "run_at": "2026-12-03T18:17:59Z",
+      "run_at": "2026-12-03T19:31:41Z",
       "verified": 42,
       "errors": 1,
       "exit_code": 1,
@@ -2702,7 +2704,7 @@
       "state": "current",
       "file_sha256_now": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
       "file_sha256_at_run": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
-      "run_at": "2026-12-03T18:17:52Z",
+      "run_at": "2026-12-03T19:31:34Z",
       "verified": 33,
       "errors": 0,
       "exit_code": 0,
@@ -2749,7 +2751,7 @@
       "state": "current",
       "file_sha256_now": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
       "file_sha256_at_run": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
-      "run_at": "2026-12-03T18:17:53Z",
+      "run_at": "2026-12-03T19:31:35Z",
       "verified": 28,
       "errors": 4,
       "exit_code": 1,
@@ -2863,7 +2865,7 @@
       "state": "current",
       "file_sha256_now": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
       "file_sha256_at_run": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
-      "run_at": "2026-12-03T18:17:54Z",
+      "run_at": "2026-12-03T19:31:36Z",
       "verified": 53,
       "errors": 0,
       "exit_code": 0,
@@ -2970,7 +2972,7 @@
       "state": "current",
       "file_sha256_now": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
       "file_sha256_at_run": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
-      "run_at": "2026-12-03T18:17:59Z",
+      "run_at": "2026-12-03T19:31:42Z",
       "verified": 48,
       "errors": 1,
       "exit_code": 1,
@@ -3084,7 +3086,7 @@
       "state": "current",
       "file_sha256_now": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
       "file_sha256_at_run": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
-      "run_at": "2026-12-03T18:18:12Z",
+      "run_at": "2026-12-03T19:31:57Z",
       "verified": 51,
       "errors": 1,
       "exit_code": 1,
@@ -3258,7 +3260,7 @@
       "state": "current",
       "file_sha256_now": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
       "file_sha256_at_run": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
-      "run_at": "2026-12-03T18:17:56Z",
+      "run_at": "2026-12-03T19:31:38Z",
       "verified": 55,
       "errors": 1,
       "exit_code": 1,
@@ -3337,7 +3339,7 @@
       "state": "current",
       "file_sha256_now": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
       "file_sha256_at_run": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
-      "run_at": "2026-12-03T18:17:56Z",
+      "run_at": "2026-12-03T19:31:39Z",
       "verified": 56,
       "errors": 2,
       "exit_code": 1,
@@ -3431,7 +3433,7 @@
       "state": "current",
       "file_sha256_now": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
       "file_sha256_at_run": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
-      "run_at": "2026-12-03T18:17:57Z",
+      "run_at": "2026-12-03T19:31:40Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -3498,7 +3500,7 @@
       "state": "current",
       "file_sha256_now": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
       "file_sha256_at_run": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
-      "run_at": "2026-12-03T18:17:46Z",
+      "run_at": "2026-12-03T19:31:28Z",
       "verified": 24,
       "errors": 0,
       "exit_code": 0,
@@ -3630,7 +3632,7 @@
       "state": "current",
       "file_sha256_now": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
       "file_sha256_at_run": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
-      "run_at": "2026-12-03T18:17:54Z",
+      "run_at": "2026-12-03T19:31:37Z",
       "verified": 29,
       "errors": 1,
       "exit_code": 1,
@@ -3729,7 +3731,7 @@
       "state": "current",
       "file_sha256_now": "c3c1b9927d3eda9a6a888b1d5c03408661d39ee7cee27f7e5e07c2d16ebb3dbc",
       "file_sha256_at_run": "c3c1b9927d3eda9a6a888b1d5c03408661d39ee7cee27f7e5e07c2d16ebb3dbc",
-      "run_at": "2026-12-03T18:17:47Z",
+      "run_at": "2026-12-03T19:31:28Z",
       "verified": 22,
       "errors": 0,
       "exit_code": 0,
@@ -3831,7 +3833,7 @@
       "state": "current",
       "file_sha256_now": "53b4024862113482fc2c7cf5711e7d4596c0ba24b98759b2f359251eac50e7bd",
       "file_sha256_at_run": "53b4024862113482fc2c7cf5711e7d4596c0ba24b98759b2f359251eac50e7bd",
-      "run_at": "2026-12-03T18:18:02Z",
+      "run_at": "2026-12-03T19:31:46Z",
       "verified": 25,
       "errors": 0,
       "exit_code": 0,
@@ -3908,7 +3910,7 @@
       "state": "current",
       "file_sha256_now": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
       "file_sha256_at_run": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
-      "run_at": "2026-12-03T18:18:02Z",
+      "run_at": "2026-12-03T19:31:45Z",
       "verified": 84,
       "errors": 0,
       "exit_code": 0,
@@ -3995,7 +3997,7 @@
       "state": "current",
       "file_sha256_now": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
       "file_sha256_at_run": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
-      "run_at": "2026-12-03T18:18:05Z",
+      "run_at": "2026-12-03T19:31:48Z",
       "verified": 47,
       "errors": 1,
       "exit_code": 1,
@@ -4069,7 +4071,7 @@
       "state": "current",
       "file_sha256_now": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
       "file_sha256_at_run": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
-      "run_at": "2026-12-03T18:18:05Z",
+      "run_at": "2026-12-03T19:31:49Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -4146,7 +4148,7 @@
       "state": "current",
       "file_sha256_now": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
       "file_sha256_at_run": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
-      "run_at": "2026-12-03T18:18:06Z",
+      "run_at": "2026-12-03T19:31:50Z",
       "verified": 34,
       "errors": 0,
       "exit_code": 0,
@@ -4253,7 +4255,7 @@
       "state": "current",
       "file_sha256_now": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
       "file_sha256_at_run": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
-      "run_at": "2026-12-03T18:18:07Z",
+      "run_at": "2026-12-03T19:31:52Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -4325,7 +4327,7 @@
       "state": "current",
       "file_sha256_now": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
       "file_sha256_at_run": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
-      "run_at": "2026-12-03T18:18:10Z",
+      "run_at": "2026-12-03T19:31:54Z",
       "verified": 47,
       "errors": 0,
       "exit_code": 0,
@@ -4480,9 +4482,9 @@
       "target": "T25",
       "file": "verus-proofs/t25_cpp_shim_handles.rs",
       "state": "current",
-      "file_sha256_now": "e0ac93848d4762b3929dc6125e4fa819dd7626d1898d11fb9b85613ce9f25b65",
-      "file_sha256_at_run": "e0ac93848d4762b3929dc6125e4fa819dd7626d1898d11fb9b85613ce9f25b65",
-      "run_at": "2026-12-03T18:18:11Z",
+      "file_sha256_now": "9f7723973f4c18b02f9cab1edebbc454ffb1e3be44551daa6064d7824b203f77",
+      "file_sha256_at_run": "9f7723973f4c18b02f9cab1edebbc454ffb1e3be44551daa6064d7824b203f77",
+      "run_at": "2026-12-03T19:31:56Z",
       "verified": 31,
       "errors": 0,
       "exit_code": 0,
@@ -4589,7 +4591,7 @@
       "state": "current",
       "file_sha256_now": "797b84005ca5723cc182bfbeea31867bfec42c25d3ecbf1f7e938b6129894b0a",
       "file_sha256_at_run": "797b84005ca5723cc182bfbeea31867bfec42c25d3ecbf1f7e938b6129894b0a",
-      "run_at": "2026-12-03T18:18:10Z",
+      "run_at": "2026-12-03T19:31:55Z",
       "verified": 19,
       "errors": 0,
       "exit_code": 0,
@@ -4671,7 +4673,7 @@
       "state": "current",
       "file_sha256_now": "dcb462295d8e4e802073cc73ac1ad538dfc1f640159b23e8318b75540066b80f",
       "file_sha256_at_run": "dcb462295d8e4e802073cc73ac1ad538dfc1f640159b23e8318b75540066b80f",
-      "run_at": "2026-12-03T18:17:48Z",
+      "run_at": "2026-12-03T19:31:29Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -5841,19 +5843,19 @@
   "sources": [
     {
       "path": "docs/mpl-verification-targets.md",
-      "sha256": "f8cdf08f85d0518219db7d0ff80003f92e0779d3e087d0dd2c58dc66e2097fc3"
+      "sha256": "4c37290de37728707a52a1865b17fa57b82b9130abd58f504857d642c44850d9"
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
-      "sha256": "4a31503388ebcee5fda567f40ee3862bfc02e7214e912cb5ad1e4d0324d037a2"
+      "sha256": "65f7e9be6e153ad894a0f69a653241d59766f60649797a12d8ac1aec7a57606e"
     },
     {
       "path": "docs/mpl-verification-targets/02-capability-driven.md",
-      "sha256": "8638cf8ed6f44eaeda07d9c523f5a8b0fcafeb32bc749c1ab9142823fbfd21ec"
+      "sha256": "941d04623f1ed0dce2da86608ac1dcfb91e057c0181fdf66345030bc2b219985"
     },
     {
       "path": "docs/mpl-threat-model.md",
-      "sha256": "aefbb69a61248461ca87b0c7ae732cf71640d2ffd079b03c22663518cf75d5e4"
+      "sha256": "8c43f9a9878605e0263abd54255ef7242537d9c8fc357586ecaf9057415139c0"
     },
     {
       "path": "docs/mpl-bug-reports/README.md",
@@ -5861,7 +5863,7 @@
     },
     {
       "path": "verus-proofs/README.md",
-      "sha256": "b55b50a21c847675f3591b96eee9dd7e6de884e1bb27efe273def16a85feeaca"
+      "sha256": "be824229cd985b02b1d8ec695f719841f96ae4ba451158be82ef3dfbe61151fa"
     },
     {
       "path": "verus-proofs/README-t03-t05.md",
@@ -5973,7 +5975,7 @@
     },
     {
       "path": "verus-proofs/t25_cpp_shim_handles.rs",
-      "sha256": "e0ac93848d4762b3929dc6125e4fa819dd7626d1898d11fb9b85613ce9f25b65"
+      "sha256": "9f7723973f4c18b02f9cab1edebbc454ffb1e3be44551daa6064d7824b203f77"
     },
     {
       "path": "verus-proofs/t24_raw_aes_namespace.rs",
@@ -5985,7 +5987,7 @@
     },
     {
       "path": "dashboard/plain-english.json",
-      "sha256": "5f077b08e4db7bcaec0fdf3845a5606eac6c09f735bb9f82e02461de74d85d16"
+      "sha256": "06ccbb7a05f454927ef33d9391abc3227d0737a4442799a7109a0168a5bb0c75"
     }
   ]
 }
