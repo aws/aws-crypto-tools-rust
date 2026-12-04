@@ -1,0 +1,256 @@
+# Structured component source for the MPL dashboard (the spec-analyzer side of the
+# generator design). One entry per component id: crate name, or crate + '::' + Rust
+# module path. The tree itself comes from the profile crates[] and the `mod` lines of
+# profile artifacts.dashboard.module_files; this file adds the simple specs.
+# purpose is written only where the profile components[] has no role for the component.
+# inputs / outputs: one line each, from the module's functions (read the code; the
+# signatures were checked in the tree at HEAD 3b90c5d).
+# trusts: explicit boundary ids; the generator adds the boundaries whose `where`
+# path covers the component. No ladder levels here.
+# The tree has `mod` lines for the library crates (aws-crypto-mpl and aws-mpl-primitives).
+# The C++ shim aws-esdk-cpp and the loopback test server are shown as single nodes.
+schema_version: 1
+components:
+  # ---- aws-crypto-mpl::keyring
+  - id: aws-crypto-mpl::keyring::raw_aes_keyring
+    purpose: "Raw-AES keyring: wraps the data key with a local AES-GCM wrapping key, and unwraps it on decrypt."
+    inputs: ["builder: wrapping key, wrapping algorithm, key namespace and name", "OnEncryptInput / OnDecryptInput (materials, EDKs)"]
+    outputs: ["OnEncryptOutput / OnDecryptOutput", "an EncryptedDataKey whose provider info is the key name, two be32 lengths and the IV"]
+    spec_refs: ["spec/framework/raw-aes-keyring.md"]
+    source: "mpl/src/keyring/raw_aes_keyring.rs (RawAesKeyringBuilder::build :350, on_encrypt :399, on_decrypt :422, wrap_data_key, decryptable_edk_iv)"
+  # ---- aws-crypto-mpl::aws_kms
+  - id: aws-crypto-mpl::aws_kms::hierarchical_keyring
+    purpose: "Hierarchical keyring: unwraps and wraps data keys under a branch key that it reads from the key store and keeps in the cache."
+    inputs: ["builder: key store, branch key id or supplier, TTL, cache, partition id", "OnEncryptInput / OnDecryptInput (materials, EDKs)"]
+    outputs: ["OnEncryptOutput / OnDecryptOutput", "EDKs with provider id aws-kms-hierarchy and ciphertext salt, IV, version, encrypted key and tag"]
+    trusts: [TB2, TB3, TB7]
+    spec_refs: ["spec/framework/aws-kms/aws-kms-hierarchical-keyring.md"]
+    source: "mpl/src/aws_kms/hierarchical_keyring.rs (build :535, on_encrypt :654, on_decrypt :734, cache_entry_within_limits :989, as_branch_key_materials :1000)"
+  - id: aws-crypto-mpl::aws_kms::branch_key_wrap
+    purpose: "Wraps and unwraps a data key under a key derived from the branch key (KBKDF) with AES-256-GCM."
+    inputs: ["BranchKeyMaterials", "encryption context", "plaintext data key (wrap) or ciphertext (unwrap)"]
+    outputs: ["wrapped bytes: salt, IV, version, encrypted key and tag (wrap)", "plaintext data key (unwrap)", "the AAD bytes (compute_aad)"]
+    spec_refs: ["spec/framework/aws-kms/aws-kms-hierarchical-keyring.md"]
+    source: "mpl/src/aws_kms/branch_key_wrap.rs (compute_aad :61, derive_branch_key :122, wrap :157, unwrap :230)"
+  - id: aws-crypto-mpl::aws_kms::mrk_match
+    purpose: "Decides whether two KMS key ARNs name the same multi-Region key."
+    inputs: ["two key ARN strings"]
+    outputs: ["bool"]
+    spec_refs: ["spec/framework/aws-kms/aws-kms-mrk-match-for-decrypt.md"]
+    source: "mpl/src/aws_kms/mrk_match.rs (aws_kms_mrk_match_for_decrypt :24)"
+  - id: aws-crypto-mpl::aws_kms::cache_entry_identifier
+    purpose: "Builds the cache identifier of a branch-key cache entry: a SHA-384 digest over a fixed layout of its fields."
+    inputs: ["scope id", "partition id", "logical key store name", "branch key id", "optional branch key version"]
+    outputs: ["the identifier bytes"]
+    spec_refs: ["spec/framework/aws-kms/aws-kms-hierarchical-keyring.md"]
+    source: "mpl/src/aws_kms/cache_entry_identifier.rs (build_cache_identifier :35)"
+  # ---- aws-crypto-mpl::key_store
+  - id: aws-crypto-mpl::key_store::kms_ops
+    purpose: "The KMS calls of the branch-key store and the rules that choose the key ARN."
+    inputs: ["KMS client and configuration", "the stored record", "branch key id", "logical key store name", "grant tokens"]
+    outputs: ["the plaintext branch key (decrypt)", "wrapped keys (generate and re-encrypt)", "the authenticated encryption context", "the resolved key ARN"]
+    trusts: [TB2]
+    spec_refs: ["spec/framework/branch-key-store.md"]
+    source: "mpl/src/key_store/kms_ops.rs (build_authenticated_encryption_context :49, resolve_key_store_arn :88, decrypt_branch_key :162, generate_wrapped_key :222, reencrypt_wrapped_key :260)"
+  - id: aws-crypto-mpl::key_store::branch_key_store
+    purpose: "DynamoDbKeyStore: creates, versions and reads branch-key and beacon-key records in a DynamoDB table."
+    inputs: ["builder: table name, logical key store name, KMS configuration, clients", "CreateKeyInput, VersionKeyInput, GetActiveBranchKeyInput, GetBranchKeyVersionInput, GetBeaconKeyInput"]
+    outputs: ["the matching output type of each operation (branch key materials or beacon key materials)"]
+    trusts: [TB2, TB3]
+    spec_refs: ["spec/framework/branch-key-store.md"]
+    source: "mpl/src/key_store/branch_key_store.rs (build :373, create_key, version_key, get_active_branch_key, get_branch_key_version, get_beacon_key, item_from_ec_and_enc :1089, record_from_ddb_item :1141)"
+  - id: aws-crypto-mpl::key_store::record
+    purpose: "Reads a branch-key record's authenticated encryption context back into materials."
+    inputs: ["the authenticated encryption context map", "the plaintext branch key"]
+    outputs: ["BranchKeyMaterials", "the custom EncryptionContext"]
+    spec_refs: ["spec/framework/branch-key-store.md"]
+    source: "mpl/src/key_store/record.rs (branch_key_materials_from_authenticated_encryption_context :95, custom_encryption_context_from_authenticated_encryption_context :79; the item helpers :37 and :61 exist for tests)"
+  - id: aws-crypto-mpl::key_store::encryption_context
+    purpose: "Builds the encryption contexts that are stored with ACTIVE, DECRYPT_ONLY and beacon records."
+    inputs: ["EncryptionContextInput (branch key id, custom encryption context)", "the version"]
+    outputs: ["a map of attribute names to values for each record kind"]
+    spec_refs: ["spec/framework/branch-key-store.md"]
+    source: "mpl/src/key_store/encryption_context.rs (active_encryption_context :117, decrypt_only_encryption_context :137, beacon_key_encryption_context :160)"
+  - id: aws-crypto-mpl::key_store::kms_config
+    purpose: "KMS key ARN parsing and the check that a stored ARN fits the configured mode."
+    inputs: ["an ARN string", "KmsConfiguration"]
+    outputs: ["ArnParts", "bool (is_arn_compatible)"]
+    spec_refs: ["spec/framework/branch-key-store.md"]
+    source: "mpl/src/key_store/kms_config.rs (parse_arn :31, validate_kms_key_arn :61, is_arn_compatible :86)"
+  # ---- aws-crypto-mpl::cmm
+  - id: aws-crypto-mpl::cmm::default_cmm
+    purpose: "The default CMM: picks the algorithm suite under the commitment policy, generates the signing key pair, merges the reproduced encryption context."
+    inputs: ["a keyring", "GetEncryptionMaterialsInput / DecryptMaterialsInput"]
+    outputs: ["GetEncryptionMaterialsOutput / DecryptMaterialsOutput"]
+    trusts: [TB1]
+    spec_refs: ["spec/framework/default-cmm.md", "spec/framework/commitment-policy.md"]
+    source: "mpl/src/cmm/default_cmm.rs (new :72, get_encryption_materials, decrypt_materials, merge_reproduced_encryption_context :273)"
+  # ---- aws-crypto-mpl::cmc
+  - id: aws-crypto-mpl::cmc::local
+    purpose: "LocalCmc: the in-process cache with a capacity and an eviction tail."
+    inputs: ["builder: entry capacity, pruning tail size, clock", "PutCacheEntryInput, GetCacheEntryInput, UpdateUsageMetadataInput"]
+    outputs: ["the matching output types"]
+    spec_refs: ["spec/framework/local-cryptographic-materials-cache.md"]
+    source: "mpl/src/cmc/local.rs (build :267, put_cache_entry, get_cache_entry, update_usage_metadata)"
+  - id: aws-crypto-mpl::cmc::storm_tracking
+    purpose: "StormTrackingCmc: wraps a LocalCmc and tracks in-flight requests to limit stampedes."
+    inputs: ["builder: entry capacity, grace period, grace interval, fan out, in-flight TTL, sleep", "cache requests"]
+    outputs: ["cache entries, or a wait on a leader request"]
+    spec_refs: ["spec/framework/storm-tracking-cryptographic-materials-cache.md"]
+    source: "mpl/src/cmc/storm_tracking.rs (build :606, classify_and_mark, wait_for_leader, within_grace_period :661, within_grace_interval :675)"
+  - id: aws-crypto-mpl::cmc::default
+    purpose: "DefaultCmc: a StormTrackingCmc with default settings and a capacity that the caller sets."
+    inputs: ["builder: entry capacity"]
+    outputs: ["cache entries (same operations as the Cmc trait)"]
+    spec_refs: ["spec/framework/cryptographic-materials-cache.md"]
+    source: "mpl/src/cmc/default.rs (build :77)"
+  - id: aws-crypto-mpl::cmc::entry
+    purpose: "CacheEntry and UsageMetadata: the cached materials with creation time, expiry and usage counters."
+    inputs: ["builder: materials, creation and expiry times, usage metadata"]
+    outputs: ["CacheEntry, UsageMetadata"]
+    spec_refs: ["spec/framework/cryptographic-materials-cache.md"]
+    source: "mpl/src/cmc/entry.rs (UsageMetadata build :119, CacheEntry build :321, record_use :206)"
+  # ---- aws-crypto-mpl::structures
+  - id: aws-crypto-mpl::structures::algorithm_suite
+    purpose: "Algorithm suite ids and the suite table, and the secret key types (PlaintextDataKey, SigningKey) that zeroize on drop."
+    inputs: ["an algorithm suite id"]
+    outputs: ["AlgorithmSuite", "id bytes", "key types"]
+    spec_refs: ["spec/framework/algorithm-suites.md"]
+    source: "mpl/src/structures/algorithm_suite.rs (AlgorithmSuiteId :25, specification :32, EsdkAlgorithmSuiteId :69, AlgorithmSuite :344)"
+  - id: aws-crypto-mpl::structures::commitment_policy
+    purpose: "Commitment policies and the tables of which suites each policy allows for encrypt and decrypt."
+    inputs: ["a commitment policy", "an algorithm suite id"]
+    outputs: ["bool (allows_for_encrypt, allows_for_decrypt)", "the default suite id"]
+    spec_refs: ["spec/framework/commitment-policy.md"]
+    source: "mpl/src/structures/commitment_policy.rs (default_algorithm_suite_id :43, allows_for_encrypt :62, allows_for_decrypt :77)"
+  - id: aws-crypto-mpl::structures::materials_checks
+    purpose: "Checks that encryption and decryption materials are complete and that a keyring only adds to them."
+    inputs: ["materials before and after a keyring call"]
+    outputs: ["Ok or an Error"]
+    spec_refs: ["spec/framework/structures.md"]
+    source: "mpl/src/structures/materials_checks.rs (check_encryption_materials :18, check_decryption_materials :37, check_encryption_transition :72, check_decryption_transition :117)"
+  - id: aws-crypto-mpl::structures::encryption_context
+    purpose: "EncryptionContext: a sorted map with a canonical byte encoding."
+    inputs: ["keys and values", "bytes (from_bytes)"]
+    outputs: ["bytes (to_bytes)", "an EncryptionContext (from_bytes)"]
+    spec_refs: ["spec/framework/structures.md"]
+    source: "mpl/src/structures/encryption_context.rs (to_bytes :91, from_bytes :145)"
+  - id: aws-crypto-mpl::structures::branch_key_materials
+    purpose: "BranchKeyMaterials: a 32-byte branch key with its id, version and encryption context. Zeroized on drop."
+    inputs: ["builder: branch key, id, version, encryption context"]
+    outputs: ["accessors for each field"]
+    spec_refs: ["spec/framework/structures.md"]
+    source: "mpl/src/structures/branch_key_materials.rs (BranchKeyMaterials :16, builder :26)"
+  - id: aws-crypto-mpl::structures::beacon_key_materials
+    purpose: "BeaconKeyMaterials: the beacon key and its derived HMAC keys. Zeroized on drop."
+    inputs: ["builder: beacon key id, encryption context, beacon key, HMAC keys"]
+    outputs: ["accessors for each field"]
+    spec_refs: ["spec/framework/structures.md"]
+    source: "mpl/src/structures/beacon_key_materials.rs (BeaconKeyMaterials :18, builder :28)"
+  - id: aws-crypto-mpl::structures::encrypted_data_key
+    purpose: "EncryptedDataKey: provider id, provider info and ciphertext."
+    inputs: ["builder: provider id, provider info, ciphertext"]
+    outputs: ["accessors for each field"]
+    spec_refs: ["spec/framework/structures.md"]
+    source: "mpl/src/structures/encrypted_data_key.rs (EncryptedDataKey :14, builder :32)"
+  - id: aws-crypto-mpl::structures::encryption_materials
+    purpose: "EncryptionMaterials: the suite, encryption context, data key, EDKs and signing key of one encrypt."
+    inputs: ["builder", "add_data_key and add_encrypted_data_key"]
+    outputs: ["accessors for each field"]
+    spec_refs: ["spec/framework/structures.md"]
+    source: "mpl/src/structures/encryption_materials.rs (EncryptionMaterials :21, add_data_key :48, add_encrypted_data_key :71)"
+  - id: aws-crypto-mpl::structures::decryption_materials
+    purpose: "DecryptionMaterials: the suite, encryption context, data key and verification key of one decrypt."
+    inputs: ["builder", "add_data_key"]
+    outputs: ["accessors for each field"]
+    spec_refs: ["spec/framework/structures.md"]
+    source: "mpl/src/structures/decryption_materials.rs (DecryptionMaterials :20, add_data_key :45)"
+  # ---- aws-crypto-mpl::error
+  - id: aws-crypto-mpl::error
+    purpose: "The Error type of the library. Its formatting never carries EDK ciphertext (docs/mpl-threat-model.md section 1)."
+    inputs: ["error kinds raised across the crate"]
+    outputs: ["Error with message, retry kind, service and resource accessors"]
+    source: "mpl/src/error/generated.rs (Error :59, message :715, is_retryable :742)"
+  # ---- aws-mpl-primitives
+  - id: aws-mpl-primitives::ecdsa
+    purpose: "ECDSA key generation, signing and verification over aws-lc-rs, with a fixed-length signature."
+    inputs: ["algorithm", "key bytes", "message or digest", "an output buffer"]
+    outputs: ["a signature, a bool (verify), or a SignatureKeyPair"]
+    trusts: [TB5]
+    source: "prim/src/ecdsa.rs (sign_fixed_len :180, ecdsa_sign :224, ecdsa_verify :282, ecdsa_generate_keypair)"
+  - id: aws-mpl-primitives::hkdf
+    purpose: "HKDF extract and expand over aws-lc-rs."
+    inputs: ["digest algorithm", "salt", "input key material", "info", "an output buffer"]
+    outputs: ["output key material"]
+    trusts: [TB5]
+    source: "prim/src/hkdf.rs (hkdf :46, hkdf_no_salt :76, hkdf_extract :89, hkdf_expand :101)"
+  - id: aws-mpl-primitives::error
+    purpose: "The error type of the primitives."
+    inputs: ["failures reported by aws-lc-rs or by a length check"]
+    outputs: ["Error"]
+    source: "prim/src/error.rs"
+externals:
+  - id: aws-lc-rs
+    name: "aws-lc-rs"
+    interface: "safe Rust crypto API behind prim: AES-GCM, KDF, HKDF, HMAC, ECDSA, digest, random bytes, constant-time compare"
+    trusts: [TB5]
+  - id: ext::aws-kms
+    name: "AWS KMS"
+    interface: "GenerateDataKeyWithoutPlaintext, ReEncrypt and Decrypt, reached through the key store (kms_ops)"
+    trusts: [TB2]
+  - id: ext::dynamodb
+    name: "Amazon DynamoDB (branch-key table)"
+    interface: "GetItem and TransactWriteItems, reached through DynamoDbKeyStore"
+    trusts: [TB3]
+  - id: ext::other-callers
+    name: "Other callers"
+    interface: "DB-ESDK, S3EC and other applications that call the MPL (docs/mpl-threat-model.md section 2)"
+    trusts: [TB1]
+  - id: ext::cpp-callers
+    name: "C++ callers"
+    interface: "C++ code that calls the aws-esdk-cpp shim"
+    trusts: [TB8]
+  - id: ext::user-components
+    name: "User-supplied components"
+    interface: "KeyStore, Cmc, BranchKeyIdSupplier, Keyring and Cmm implementations written by the application"
+    trusts: [TB7]
+  - id: ext::loopback-clients
+    name: "Loopback clients"
+    interface: "local processes that connect to 127.0.0.1 and send CBOR requests to a test server"
+    trusts: [TB9]
+no_spec:
+  - {id: "aws-crypto-mpl::builder", reason: "the required() helper for builder fields; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::error_chain", reason: "keeps the source error in the error chain; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::shared", reason: "shared-handle traits (IntoShared, FromUnshared); not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::types", reason: "public type re-exports; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::aws_kms::user_agent", reason: "builds the KMS user-agent override; named only by the exclusion of TM-MPL-020"}
+  - {id: "aws-crypto-mpl::cmc::fluent_builders", reason: "SharedCmc and the fluent builders of the cache operations; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::cmc::operation", reason: "input and output types of the cache operations; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::cmm::fluent_builders", reason: "SharedCmm; its send() checks are the subject of target C07, which names the file but is tagged on materials_checks"}
+  - {id: "aws-crypto-mpl::cmm::types", reason: "input and output types of the CMM; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::keyring::fluent_builders", reason: "SharedKeyring; its send() checks are the subject of target C07, which names the file but is tagged on materials_checks"}
+  - {id: "aws-crypto-mpl::keyring::types", reason: "input and output types of the keyring; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::attributes", reason: "attribute names and type values of the branch-key record; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::client_impl", reason: "SharedKeyStore and its fluent builders; boundary TB7 cites this file, no threat or target tags it as a component"}
+  - {id: "aws-crypto-mpl::key_store::config", reason: "KMS configuration of a key store; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::shapes", reason: "inputs and outputs of the KeyStore operations; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::structures::aes_wrapping_alg", reason: "AES wrapping algorithm enum; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::structures::required_encryption_context_keys", reason: "set of required encryption-context keys; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::__test_internals", reason: "test-only re-exports; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::aws_kms::__test_internals", reason: "test-only re-exports; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::cmc::__test_internals", reason: "test-only re-exports; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::__test_internals", reason: "test-only re-exports; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::types", reason: "inline module of public type re-exports; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::builders", reason: "inline modules of fluent-builder re-exports (one per operation); not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::operation", reason: "inline module that groups the operation modules; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::get_key_store_info", reason: "inline module of one key-store operation; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::create_key_store", reason: "inline module of one key-store operation; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::create_key", reason: "inline module of one key-store operation; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::version_key", reason: "inline module of one key-store operation; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::get_active_branch_key", reason: "inline module of one key-store operation; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::get_branch_key_version", reason: "inline module of one key-store operation; not named by a threat or a target"}
+  - {id: "aws-crypto-mpl::key_store::get_beacon_key", reason: "inline module of one key-store operation; not named by a threat or a target"}
+# Text of a target part's `where` (exact, leading text, or one path token) -> component.
+# Empty: every target part names source files, and the file path maps to a component.
+where_aliases: []
+direct_uses: []

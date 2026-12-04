@@ -1,0 +1,748 @@
+# MPL verification profile: an instance of the toolkit template
+# (the ESDK template verification-profile.template.yaml, same key set).
+# Every value comes from the repository (grep, ls, the build files) and from the MPL docs,
+# never from memory. Never put a proof count or a score in this file.
+# Readers: pipeline = mpl-ai-verification-pipeline, update = ai-verification-update,
+# spec-analyzer, threat-model = mpl-threat-model-generator, recommender =
+# mpl-verification-recommender, capabilities = mpl-verus-capabilities, header-parsing =
+# mpl-verus-header-parsing-proofs, zero-panic = mpl-verus-zero-panic, ffi =
+# mpl-verus-unsafe-ffi-safety, SKILL = the verus skill, steering = the steering pointer.
+# R1 = recipe R1, proof-reviewer = verus-proof-reviewer, dashboard = the dashboard
+# generator in .kiro/mpl-verification-toolkit/dashboard/. A reader list of "all"
+# covers R1 and proof-reviewer.
+# In a list, the comments on the first entry apply to every entry.
+#
+# This instance: the native Rust AWS Cryptographic Material Providers Library (MPL) in
+# esdk-native-mpl, branch MPL-Verus. Every proof on this branch checks a hand-written
+# model of the code. None checks the shipped code. The live status of each target is in
+# docs/mpl-verification-targets.md (section 1 table and the "Proofs written" table).
+# Version of this schema; read by: R1
+schema_version: 1
+# Identity and kind of the library; read by: all
+library:
+  # Full name of the library; read by: all
+  name: "AWS Cryptographic Material Providers Library (native Rust)"
+  # Short name used in prose; read by: R1, proof-reviewer
+  short_name: "MPL"
+  # Repository name or URL; read by: pipeline, update
+  repo: "esdk-native-mpl"
+  # Kind of system (library, service, ...); read by: pipeline Stage 1, threat-model, spec-analyzer
+  system_type: "Key-management library (keyrings, cryptographic materials managers, branch-key store, cache). Not a managed service."
+  # One-paragraph description of what the library does; read by: pipeline, threat-model, spec-analyzer
+  description: "Produces and manages data keys, branch keys and key wrapping for the AWS Encryption SDK and related clients. It has raw-AES and hierarchical keyrings, a default cryptographic materials manager (CMM) with commitment-policy and algorithm-suite selection, a branch-key store on DynamoDB with AWS KMS as the root of trust, and an in-process cryptographic materials cache (CMC). `mpl/` (crate `aws-crypto-mpl`) is built on `prim/` (crate `aws-mpl-primitives`, safe wrappers over aws-lc-rs). The ESDK in `esdk/` and the C++ shim are callers."
+# Every crate the agents verify or read; read by: all agents, SKILL "Running Verus" and mutation recipe, update (live counts), R1
+crates:
+  - # Cargo package name, as printed in "Checking <name> v..."; read by: all
+    name: "aws-crypto-mpl"
+    # Crate directory from the repo root; read by: all
+    path: "mpl/"
+    # What the crate is for and how it is treated; read by: pipeline, capabilities, recommender
+    role: "The Material Providers Library: keyrings, CMMs, branch-key store, cache, material types. This is the library the verification targets are about. It is not Verus-checked: no `verus!` block and no `[package.metadata.verus]` in `mpl/Cargo.toml`. Every proof on this branch is a model in `verus-proofs/`."
+    # true if Verus checks the crate's verus! blocks; read by: all proof agents, recommender, update, capabilities
+    verus_enabled: false
+    # The dashboard expands this crate into modules (an MPL profile key; the ESDK rule is verus_enabled)
+    expand: true
+    # Source directories holding the code under verification; read by: recommender, update, proof agents
+    source_dirs: ["mpl/src/"]
+    # Test directories; read by: spec-analyzer, recommender, proof-reviewer
+    test_dirs: ["mpl/tests/"]
+    # Command that runs Verus on the crate, from the repo root; read by: SKILL, proof agents, update, R1, proof-reviewer
+    verify_cmd: ""
+    # Each feature set verify_cmd runs, with the reason; read by: SKILL, proof agents, update, R1, proof-reviewer
+    feature_sets: []
+    # Rule for picking this crate's "verification results::" line; read by: SKILL, proof agents, update, R1, proof-reviewer
+    result_line: ""
+    # Command that forces a re-check of a cached crate; read by: SKILL mutation recipe, proof agents, update, R1, proof-reviewer
+    cache_bust: ""
+    # Command that runs the crate's tests; read by: R1, proof-reviewer
+    test_cmd: "cargo test --workspace (in mpl/); CI: .github/workflows/library_rust_tests.yml"
+    # Lint and format commands to run before delivery; read by: R1, proof-reviewer
+    lint_cmds: ["cargo fmt --all -- --check (in mpl/)", "cargo clippy --all-targets -- -D warnings (in mpl/)"]
+    # Tests known to fail locally, with the reason; read by: R1, proof-reviewer
+    known_test_failures: ["mpl/tests/test_aws_kms_hierarchical_keyring_integ.rs: needs AWS credentials and KMS access", "mpl/tests/test_key_store_branch_key_store_integ.rs: needs AWS credentials and DynamoDB and KMS access"]
+    # Where unsafe code is in this crate (or none); read by: ffi, capabilities, recommender
+    unsafe: "none in mpl/src (docs/mpl-threat-model.md section 1)"
+  - name: "aws-mpl-primitives"
+    path: "prim/"
+    role: "Safe wrappers over aws-lc-rs: AES-GCM, KBKDF, HKDF, HMAC, ECDSA, digest, random bytes, constant-time compare. The only place the MPL reaches aws-lc-rs (trust boundary TB5). Not Verus-checked on this branch. A partial in-crate proof (target C03) exists only on branch Mahnush_Verus."
+    verus_enabled: false
+    expand: true
+    source_dirs: ["prim/src/"]
+    test_dirs: ["prim/tests/"]
+    verify_cmd: ""
+    feature_sets: []
+    result_line: ""
+    cache_bust: ""
+    test_cmd: "make -C prim test (also runs --no-default-features --features fips, which needs cmake and go)"
+    lint_cmds: ["make -C prim clippy", "cargo fmt --all -- --check (in prim/)"]
+    known_test_failures: []
+    unsafe: "none in prim/src (docs/mpl-threat-model.md section 1; the lint name unsafe_op_in_unsafe_fn at prim/src/lib.rs:33 is not unsafe code)"
+  - name: "aws-esdk-cpp"
+    path: "esdk/shims/aws-esdk-cpp/"
+    role: "The C++ shim (cxx bridge) between C++ callers and the MPL. In scope only for target T25 and threat TM-MPL-024 (raw handle pointers and the type-erased keyring adopt path). Not Verus-checked."
+    verus_enabled: false
+    expand: true
+    source_dirs: ["esdk/shims/aws-esdk-cpp/src/"]
+    test_dirs: ["esdk/shims/aws-esdk-cpp/tests/"]
+    verify_cmd: ""
+    feature_sets: []
+    result_line: ""
+    cache_bust: ""
+    test_cmd: "cargo test (in esdk/shims/aws-esdk-cpp/); C++ tests run in .github/workflows/library_cpp_shim_tests.yml"
+    lint_cmds: []
+    known_test_failures: []
+    unsafe: "four unsafe sites in esdk/shims/aws-esdk-cpp/src/lib.rs (see unsafe_surface)"
+  - name: "aws-esdk"
+    path: "esdk/"
+    role: "The native Rust ESDK. A caller of the MPL. Out of scope for the MPL verification model (docs/mpl-threat-model.md header: message-format concerns are out of scope). Shown as an external node."
+    verus_enabled: false
+    expand: false
+    source_dirs: ["esdk/src/"]
+    test_dirs: ["esdk/tests/"]
+    verify_cmd: ""
+    feature_sets: []
+    result_line: ""
+    cache_bust: ""
+    test_cmd: ""
+    lint_cmds: []
+    known_test_failures: []
+    unsafe: "not assessed here (outside the MPL scope)"
+# Standalone Verus models that do not import the shipped code; read by: capabilities, update, proof agents (model-only harness), pipeline, R1, proof-reviewer
+models:
+  # Directory of the models; read by: capabilities, update, proof agents, pipeline
+  path: "verus-proofs/"
+  # Command that verifies every model (display text; the generator runs each file itself); read by: update, proof agents, R1, proof-reviewer
+  verify_cmd: "~/verus/verus verus-proofs/<file>.rs (one run per file, from the repo root)"
+  # File that records each model's status; read by: update, capabilities
+  status_file: "verus-proofs/README.md"
+  # Each model file with its target and status (superseded, model_only, possibly_stale, deferred); read by: capabilities, update, recommender
+  files:
+    - # Model file name; read by: capabilities, update, recommender
+      file: "t01_keystore_auth_ec.rs"
+      # Target id the model belongs to; read by: capabilities, update, recommender
+      target: "T01"
+      # Status of the model; read by: capabilities, update, recommender
+      status: "model_only"
+    - {file: "t02_record_reconstruction.rs", target: "T02", status: "model_only"}
+    - {file: "t03_resolve_pinned_arn.rs", target: "T03", status: "model_only"}
+    - {file: "t04_branch_key_wrap.rs", target: "T04", status: "model_only"}
+    - {file: "t05_kbkdf_fixed_info.rs", target: "T05", status: "model_only"}
+    - {file: "t06_systemtime_add_overflow.rs", target: "T06", status: "model_only"}
+    - {file: "t07_raw_aes_wrap.rs", target: "T07", status: "model_only"}
+    - {file: "t09_commitment_policy_gates.rs", target: "T09", status: "model_only"}
+    - {file: "t10_compute_aad_uuid.rs", target: "T10", status: "model_only"}
+    - {file: "t11_mrk_match_for_decrypt.rs", target: "T11", status: "model_only"}
+    - {file: "t12_merge_reproduced_ec.rs", target: "T12", status: "model_only"}
+    - {file: "t13_cache_identifier.rs", target: "T13", status: "model_only"}
+    - {file: "t14_hierarchical_cache_gates.rs", target: "T14", status: "model_only"}
+    - {file: "t15_encryption_context_codec.rs", target: "T15", status: "model_only"}
+    - {file: "t16_malformed_input_panic_sites.rs", target: "T16", status: "model_only"}
+    - {file: "t17_discovery_arn_region.rs", target: "T17", status: "model_only"}
+    - {file: "t18_version_key_ec.rs", target: "T18", status: "model_only"}
+    - {file: "t19_hierarchical_branch_key_binding.rs", target: "T19", status: "model_only"}
+    - {file: "t20_raw_aes_provider_info.rs", target: "T20", status: "model_only"}
+    - {file: "t22_debug_error_no_secret.rs", target: "T22", status: "model_only"}
+    - {file: "t24_raw_aes_namespace.rs", target: "T24", status: "model_only"}
+    - {file: "t25_cpp_shim_handles.rs", target: "T25", status: "model_only"}
+    - {file: "t26_transient_secret_buffers.rs", target: "T26", status: "model_only"}
+    - {file: "t27_hierarchical_decrypt_call_bound.rs", target: "T27", status: "model_only"}
+    - {file: "c01_ec_roundtrip.rs", target: "C01", status: "model_only"}
+    - {file: "c02_sign_fixed_len.rs", target: "C02", status: "model_only"}
+    - {file: "c04_pdk_length_invariant.rs", target: "C04", status: "model_only"}
+    - {file: "c05_algorithm_suite_table.rs", target: "C05", status: "model_only"}
+    - {file: "c07_materials_checks.rs", target: "C07", status: "model_only"}
+    - {file: "c08_cache_usage_counters.rs", target: "C08", status: "model_only"}
+  # Whether the models are kept or removed, and where that is decided; read by: update, pipeline
+  decision: "Kept. They are the only Verus evidence on this branch. Every file is a hand-written model that does not import the shipped code and is not part of a cargo build (verus-proofs/README.md). Moving a proof into the crates is not decided here."
+# Version pins of the verification toolchain; read by: SKILL Environment, capabilities, R1
+toolchain:
+  # Verus release version; read by: SKILL, capabilities
+  verus_version: "0.2026.07.12.0b42f4c"
+  # Path of the Verus binary (the generator also reads VERUS_BIN); read by: SKILL, capabilities, proof agents
+  verus_binary: "~/verus/verus"
+  # Rust toolchain Verus needs; read by: SKILL, capabilities
+  rust_toolchain: "1.96.0"
+  # vstd version pin in the crates; read by: SKILL, capabilities, R1
+  vstd_pin: "none: no crate on this branch depends on vstd. The model files use the vstd that ships with the Verus binary."
+  # How cargo-verus treats dependencies and which crates it verifies; read by: SKILL, capabilities
+  cargo_verus: "none: there is no cargo-verus crate on this branch. Each proof file is run as a single file with the Verus binary."
+# The library's specification; read by: spec-analyzer, threat-model, pipeline, recommender, proof agents, R1
+spec:
+  # Directory of the spec from the repo root; read by: spec-analyzer, threat-model, proof agents
+  location: "spec/framework/"
+  # Script that fetches the spec when it is absent; read by: spec-analyzer, threat-model
+  resolver: "scripts/resolve-spec.sh"
+  # Upstream source of the spec (url and ref); read by: spec-analyzer, R1
+  source: "scripts/spec-source.json (url and ref); the checkout in spec/ is git-ignored and is not a submodule"
+  # true if the spec directory may be missing in a local checkout; read by: spec-analyzer, threat-model
+  may_be_absent: true
+  # Spec documents the code is traced against; read by: spec-analyzer, threat-model, pipeline
+  tracked_documents: []
+  # Further spec documents agents read that are not in the trace config; read by: spec-analyzer, proof agents
+  extra_documents: ["spec/framework/branch-key-store.md", "spec/framework/default-cmm.md", "spec/framework/raw-aes-keyring.md", "spec/framework/aws-kms/aws-kms-hierarchical-keyring.md", "spec/framework/algorithm-suites.md", "spec/framework/commitment-policy.md", "spec/framework/cryptographic-materials-cache.md", "spec/framework/storm-tracking-cryptographic-materials-cache.md", "spec/framework/structures.md"]
+  # External standards the library relies on; read by: pipeline Stage 1, threat-model
+  standards: ["AES-GCM", "HKDF", "KBKDF (counter mode, HMAC)", "ECDSA", "SHA-384"]
+  # Spec documents each proof agent reads first; read by: header-parsing, zero-panic
+  per_agent_documents:
+    # Spec documents for header parsing proofs; read by: header-parsing
+    header_parsing: []
+    # Spec documents for zero-panic proofs; read by: zero-panic
+    zero_panic: []
+# Spec-to-code annotations; read by: spec-analyzer, threat-model, recommender, pipeline, R1, proof-reviewer
+traceability:
+  # Annotation tool; read by: spec-analyzer, threat-model, recommender, pipeline
+  tool: "Duvet (no MPL config on main; threat TM-MPL-019)"
+  # Tool config file listing the tracked documents; read by: spec-analyzer, threat-model
+  config: ""
+  # Comment markers that carry annotations; read by: spec-analyzer, SKILL Core/adapter pattern
+  markers: ["//= ", "//# "]
+  # Directories that carry annotations; read by: spec-analyzer, threat-model, recommender
+  annotated_dirs: ["mpl/src/cmc/entry.rs"]
+  # Honesty-ladder level for each annotation type; read by: spec-analyzer, recommender, threat-model
+  type_to_ladder:
+    # Ladder level of a test annotation; read by: spec-analyzer, recommender, threat-model
+    test: ""
+    # Ladder level of an implication annotation; read by: spec-analyzer, recommender, threat-model
+    implication: ""
+# What is in and out of scope; read by: pipeline Stage 1/2, spec-analyzer, threat-model
+scope:
+  # In-scope areas; read by: pipeline, spec-analyzer, threat-model
+  in_scope: ["mpl/ (key management)", "prim/ (safe aws-lc-rs wrappers)", "esdk/shims/aws-esdk-cpp/ (the handle boundary only: TM-MPL-024, T25)"]
+  # Out-of-scope areas and trusted dependencies; read by: pipeline, spec-analyzer, threat-model, recommender
+  out_of_scope: ["ESDK message-format concerns (the ESDK and the C++ shim appear only as callers)", "AWS KMS and Amazon DynamoDB service behavior", "aws-lc-rs internals", "user-supplied KeyStore, Cmc, BranchKeyIdSupplier, Keyring and Cmm implementations (trust boundary TB7)"]
+  # Threat mindset for threat modeling; read by: pipeline, threat-model
+  threat_mindset: "STRIDE with a likelihood by severity rating (docs/mpl-threat-model.md, Appendix). Threat ids TM-MPL-NNN are never renumbered or deleted."
+  # Literature on the primitives used; read by: pipeline Stage 2, threat-model
+  related_literature: []
+  # Sibling libraries whose vulnerabilities are relevant; read by: pipeline Stage 2, threat-model
+  sibling_libraries: ["the Dafny AWS Cryptographic Material Providers Library (spec source and cross-runtime comparison)"]
+# Architecture inventory (the dashboard reads path and role); read by: spec-analyzer, threat-model
+components:
+  - # Component name; read by: spec-analyzer, threat-model
+    name: "CMM"
+    # Path of the component; read by: spec-analyzer, threat-model
+    path: "mpl/src/cmm/"
+    # What the component does; read by: spec-analyzer, threat-model
+    role: "SharedCmm and DefaultCmm: commitment policy and suite selection, ECDSA key generation, reproduced encryption-context merge. Output checked on each send()."
+  - name: "Keyrings"
+    path: "mpl/src/keyring/"
+    role: "SharedKeyring and the raw-AES keyring. Materials transitions checked on each send()."
+  - name: "AWS KMS keyrings"
+    path: "mpl/src/aws_kms/"
+    role: "The hierarchical keyring, branch-key wrap and unwrap (KBKDF plus AES-256-GCM), cache identifier, MRK match."
+  - name: "Branch-key store"
+    path: "mpl/src/key_store/"
+    role: "DynamoDbKeyStore: branch-key and beacon-key records, KMS calls, the authenticated encryption context."
+  - name: "Cache (CMC)"
+    path: "mpl/src/cmc/"
+    role: "LocalCmc, StormTrackingCmc and DefaultCmc: in-process cryptographic materials cache."
+  - name: "Structures"
+    path: "mpl/src/structures/"
+    role: "Materials, algorithm suites, commitment policy, encryption context, secret types (zeroize on drop)."
+  - name: "Primitives"
+    path: "prim/src/"
+    role: "The safe wrappers over aws-lc-rs."
+  - name: "Loopback test server"
+    path: "mpl/test-server/"
+    role: "Unpublished test server on 127.0.0.1 that builds keyrings and AWS clients from CBOR requests. Threat TM-MPL-026. The three other test servers (prim, esdk, shim) have the same shape and are not drawn."
+# Trust boundaries (docs/mpl-threat-model.md section 5); read by: threat-model, spec-analyzer, ffi, capabilities
+trust_boundaries:
+  - # Boundary id; read by: threat-model, spec-analyzer, ffi, capabilities
+    id: "TB1"
+    # What is at this boundary; read by: threat-model, spec-analyzer, ffi, capabilities, dashboard
+    what: "Caller or ciphertext sender to the MPL API. Crossing: materials requests, encryption context, EDKs, suite id."
+    # Where the boundary is in the code; read by: threat-model, ffi, capabilities
+    where: "mpl/src/cmm/ (SharedCmm) and mpl/src/keyring/ (SharedKeyring)"
+    # What the library does at this boundary today (the controls column of section 5); read by: threat-model, ffi, capabilities
+    trusted_for: "CMM validation, reserved-key checks, commitment policy, materials checks on send(). On decrypt, nothing bounds the EDK count in the MPL (TM-MPL-025)."
+    # Honesty-ladder level of facts that rest on this boundary; read by: threat-model, capabilities, ffi
+    ladder_level: ""
+  - id: "TB2"
+    what: "MPL to AWS KMS. Crossing: GenerateDataKeyWithoutPlaintext, ReEncrypt, Decrypt."
+    where: "mpl/src/key_store/kms_ops.rs"
+    trusted_for: "KMS authentication, encryption context as AAD, key-ARN restriction, grant tokens. AWS KMS is the root of trust for branch and beacon keys."
+    ladder_level: ""
+  - id: "TB3"
+    what: "MPL to Amazon DynamoDB. Crossing: GetItem, TransactWriteItems."
+    where: "mpl/src/key_store/branch_key_store.rs"
+    trusted_for: "The KMS encryption-context binding makes records tamper-evident, not fresh. Conditional writes. GetItem is not a consistent read (branch_key_store.rs:148, :155-163)."
+    ladder_level: ""
+  - id: "TB4"
+    what: "Keyring to the in-process cache. Crossing: put and get of a cache entry."
+    where: "mpl/src/aws_kms/hierarchical_keyring.rs"
+    trusted_for: "SHA-384 cache identifier (not injective with NUL, BUG-06), exact TTL, materials-kind check."
+    ladder_level: ""
+  - id: "TB5"
+    what: "mpl and prim to aws-lc-rs (FFI). Crossing: AES-GCM, KDF, ECDSA and RNG calls."
+    where: "prim/src/lib.rs"
+    trusted_for: "Safe prim wrappers, length checks, Nonce::try_assume_unique_for_key. aws-lc-rs is reached only through prim."
+    ladder_level: ""
+  - id: "TB6"
+    what: "Process memory to the operating system. Crossing: freed heap, swap, core dump."
+    where: "mpl/src/structures/"
+    trusted_for: "Zeroize on drop for secret types and Debug redaction. Transient copies remain (TM-MPL-015)."
+    ladder_level: ""
+  - id: "TB7"
+    what: "MPL to user-supplied components. Crossing: KeyStore, Cmc, BranchKeyIdSupplier, user Keyring and Cmm."
+    where: "mpl/src/key_store/client_impl.rs"
+    trusted_for: "Keyring and CMM output is checked by send(). Key store, cache and supplier output are not checked (client_impl.rs:305-308, :373-376; hierarchical_keyring.rs:260-263). Only the material kind of a cache entry is checked (:1000)."
+    ladder_level: ""
+  - id: "TB8"
+    what: "C++ to the shim to the MPL. Crossing: raw handle pointers to keyrings, key stores, caches and SDK clients (borrowed), and a type-erased keyring pointer (adopted)."
+    where: "esdk/shims/aws-esdk-cpp/src/lib.rs"
+    trusted_for: "Null checks on borrow only (lib.rs:766). None on adopt (src/EncryptionSDK.cpp:556-562)."
+    ladder_level: ""
+  - id: "TB9"
+    what: "Loopback client to the test server to the MPL. Crossing: CBOR requests on 127.0.0.1 that build keyrings and AWS clients."
+    where: "mpl/test-server/src/handlers.rs"
+    trusted_for: "Loopback bind only. No authentication. Not published (publish = false)."
+    ladder_level: ""
+# Where unsafe code is; read by: ffi, capabilities Cat 3, recommender
+unsafe_surface:
+  # unsafe inside the crates in scope (or none); read by: ffi, capabilities, recommender
+  in_crate: "none in mpl/ and prim/ (docs/mpl-threat-model.md section 1; grep -rn unsafe mpl/src prim/src finds only the lint name unsafe_op_in_unsafe_fn at prim/src/lib.rs:33)"
+  # unsafe outside the crates in scope; read by: ffi, capabilities, recommender
+  elsewhere:
+    - # File with unsafe code; read by: ffi, capabilities, recommender
+      path: "esdk/shims/aws-esdk-cpp/src/lib.rs"
+      # What the unsafe code does; read by: ffi, capabilities, recommender
+      what: "Four unsafe sites: a raw-pointer borrow in require_handle (:774) and three Option::as_ref reads of C++ supplied pointers (:1640, :1641, :1732)"
+      # Verification status of that code; read by: ffi, capabilities, recommender
+      status: "Model proof for the Rust half (target T25). The C++ half, and the validity of a non-null pointer, are caller obligations and are not proved."
+  # Command that confirms the unsafe surface; read by: ffi
+  confirm_cmd: "grep -rn unsafe mpl/src prim/src esdk/shims/aws-esdk-cpp/src/lib.rs"
+# The trusted-spec (TCB) list; read by: ffi (owner), SKILL "Trusted boundary", capabilities, update drift item 4, R1, proof-reviewer
+# The MPL docs have no TCB table. The model proofs state their assumptions as hypotheses
+# (A_KMS, A_DDB, A_RNG and so on) in docs/mpl-verification-targets.md "Proofs written".
+tcb:
+  # Agent that owns the TCB list; read by: SKILL, ffi, capabilities, R1, proof-reviewer
+  owner_agent: ""
+  # Source files holding the trusted specs; read by: ffi, SKILL, capabilities, R1, proof-reviewer
+  modules: []
+  # Doc section with the TCB table; read by: ffi, update, proof-reviewer
+  doc_section: ""
+  # Row ids of the TCB table and the row-id convention; read by: ffi, update, capabilities, R1, proof-reviewer
+  row_ids: ""
+  # TCB rows that are labeled assumptions; read by: ffi, capabilities, update
+  labeled_assumptions: []
+  # Per-crate rules for trusted specs; read by: ffi, SKILL, header-parsing, zero-panic, proof-reviewer
+  crate_rules: []
+# Typestate gate modules (capabilities Category 1e); read by: capabilities 1e, header-parsing, recommender
+# The MPL has no typestate gate modules.
+typestate_gates: []
+# Platform facts the proofs or tests rely on; read by: R1, proof-reviewer
+platform_assumptions: ["The platform range of std::time::SystemTime is assumed by the T06 model (verus-proofs/README.md)."]
+# Numbering of targets and findings; read by: recommender, update, capabilities, SKILL "Stop and report", R1, proof-reviewer
+ids:
+  # Format of target ids; read by: recommender, update, capabilities
+  target_format: "<id>"
+  # Format of ids in the YAML recommendations; read by: recommender, update
+  yaml_id_format: "VR-2026-<id>"
+  # Next free target id; read by: recommender, update, R1
+  next_free: "T28 (threat-driven) and C09 (capability-driven)"
+  # Command that confirms next_free is still free; read by: recommender, update, R1, proof-reviewer
+  next_free_check: "grep -n 'id: VR-2026-T28\\|id: VR-2026-C09' docs/mpl-verification-targets/01-threat-driven.md docs/mpl-verification-targets/02-capability-driven.md (no output means free)"
+  # Format of finding ids; read by: SKILL, proof agents, recommender, R1, proof-reviewer
+  finding_format: "F<n> inside a target section (for example F1 of T13); G<n> for completeness-audit gaps (G1); BUG-NN for bug reports (docs/mpl-bug-reports/)"
+  # Ids used by other repositories that must not be confused with ours; read by: recommender, update, R1, proof-reviewer
+  external_ids: ["VR-NNN (for example VR-008, VR-013, VR-014) belong to the ESDK repository and its branch Mahnush_Verus; this repository uses VR-2026-T01 and VR-2026-C01"]
+  # Known gaps in the numbering; read by: recommender, update, R1, proof-reviewer
+  known_gaps: ["T08 retired (the unsafe zeroize loop was removed from the code; its concern moved to T26)", "C06 retired (the grace-versus-TTL integer division was removed from the code)"]
+# Every target with the ladder level of each part; read by: recommender, capabilities, proof agents, update, R1
+# One part per target. The level is the one place a level is written (the generator checks it
+# against the fresh Verus run, the Proofs written table and the section 1 table). Part text and
+# where come from docs/mpl-verification-targets.md section 1 and the YAML target.file field.
+# Scores and ranks are not stored here; they stay in the docs table.
+targets:
+  - id: T01
+    title: key-store auth-EC builders (kms_ops.rs:49, branch_key_store.rs:132, :1089, :1141)
+    parts:
+    - part: Write-time encryption context == encryption context sent to KMS as additional authenticated data (AAD) == rebuilt encryption context
+      level: model_proved
+      where: mpl/src/key_store/kms_ops.rs; mpl/src/key_store/branch_key_store.rs; mpl/src/key_store/record.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T01); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T02
+    title: record::branch_key_materials_from_authenticated_encryption_context (record.rs:95)
+    parts:
+    - part: Exact Ok/Err characterization, including the spec clause that a record MUST include `create-time` and `hierarchy-version` (expected FAIL, G1)
+      level: model_partly
+      where: mpl/src/key_store/record.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T02); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: C01
+    title: key_store/encryption_context.rs builders ∘ record.rs reconstruction
+    parts:
+    - part: Round trip on (id, version, custom EC); collision branch dead (BUG-08)
+      level: model_proved
+      where: mpl/src/key_store/encryption_context.rs; mpl/src/key_store/record.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/02-capability-driven.md (YAML id VR-2026-C01); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: C02
+    title: prim::ecdsa sign_fixed_len (ecdsa.rs:180) and callers
+    parts:
+    - part: ≤ 128 attempts; no panic; no partial write
+      level: model_proved
+      where: prim/src/ecdsa.rs
+    agent: mpl-verus-zero-panic
+    details: docs/mpl-verification-targets/02-capability-driven.md (YAML id VR-2026-C02); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: C03
+    title: prim::{hmac, digest, aes_encrypt, aes_decrypt, hkdf*, kbkdf_ctr_hmac}, DigestContext::finish
+    parts:
+    - part: No panic; exact length contract
+      level: in_crate_other_branch
+      where: prim/src/lib.rs; prim/src/ecdsa.rs; prim/src/hkdf.rs
+    agent: mpl-verus-zero-panic
+    details: docs/mpl-verification-targets/02-capability-driven.md (YAML id VR-2026-C03); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T03
+    title: kms_ops::resolve_key_store_arn pinned modes (kms_ops.rs:88)
+    parts:
+    - part: KeyId is always the configured ARN
+      level: model_proved
+      where: mpl/src/key_store/kms_ops.rs (+ caller decrypt_branch_key :162; version_key in branch_key_store.rs:641)
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T03); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: C07
+    title: materials_checks transitions + send() wiring
+    parts:
+    - part: Keyring may only add PDK/EDKs; every `send()` checks
+      level: model_proved
+      where: mpl/src/structures/materials_checks.rs; mpl/src/keyring/fluent_builders.rs; mpl/src/cmm/fluent_builders.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/02-capability-driven.md (YAML id VR-2026-C07); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T04
+    title: branch_key_wrap::wrap (:157)
+    parts:
+    - part: Fresh salt + IV per call; 60+n layout
+      level: model_proved
+      where: mpl/src/aws_kms/branch_key_wrap.rs
+    agent: mpl-verus-unsafe-ffi-safety
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T04); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T13
+    title: build_cache_identifier (cache_entry_identifier.rs:35) + keyring inputs
+    parts:
+    - part: Injective iff fields NUL-free (BUG-06 counterexample)
+      level: model_partly
+      where: mpl/src/aws_kms/cache_entry_identifier.rs; mpl/src/aws_kms/hierarchical_keyring.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T13); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T05
+    title: branch_key_wrap::derive_branch_key (:122)
+    parts:
+    - part: KBKDF fixed-info layout, 32 B out
+      level: model_proved
+      where: mpl/src/aws_kms/branch_key_wrap.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T05); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T06
+    title: SystemTime + Duration (hierarchical_keyring.rs:702, :945; storm_tracking.rs:333, :680)
+    parts:
+    - part: No overflow panic (expected FAIL, BUG-01)
+      level: model_partly
+      where: mpl/src/aws_kms/hierarchical_keyring.rs; mpl/src/cmc/storm_tracking.rs
+    agent: mpl-verus-zero-panic
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T06); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T07
+    title: raw-AES wrap/unwrap + prim::aes_*
+    parts:
+    - part: Fresh 12 B IV; length preconditions
+      level: model_proved
+      where: mpl/src/keyring/raw_aes_keyring.rs; prim/src/lib.rs
+    agent: mpl-verus-unsafe-ffi-safety
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T07); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T14
+    title: as_branch_key_materials (:1000), cache_entry_within_limits (:989), generate_partition_id (:626)
+    parts:
+    - part: Only BranchKey entries; exact `Duration` TTL; v4 id
+      level: model_partly
+      where: mpl/src/aws_kms/hierarchical_keyring.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T14); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T27
+    title: HierarchicalKeyring::on_decrypt EDK loop → try_decrypt_edk → decrypt_edk_at_version (hierarchical_keyring.rs:734, :751-772, :901)
+    parts:
+    - part: Key-store calls and loop iterations per decrypt bounded by the EDK list (verifies); no constant bound (expected FAIL; provisional, TM-MPL-025 unconfirmed)
+      level: model_partly
+      where: mpl/src/aws_kms/hierarchical_keyring.rs; mpl/src/cmc/storm_tracking.rs
+    agent: mpl-verus-zero-panic
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T27); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T26
+    title: transient / error-path secret buffers
+    parts:
+    - part: 'Wiped or moved to a wiping type on every exit (model: 7 intentional failing checks F1, F2a, F2b, F4, F5, F6, F7: BUG-10, BUG-07a callers, `ecdsa_generate_keypair` error path, builder paths, expired `LocalCmc` entries resident until read; structural, no memory contents)'
+      level: model_partly
+      where: mpl/src/keyring/raw_aes_keyring.rs; prim/src/lib.rs; mpl/src/aws_kms/branch_key_wrap.rs; mpl/src/aws_kms/hierarchical_keyring.rs; mpl/src/key_store/kms_ops.rs; mpl/src/cmc/local.rs; prim/src/ecdsa.rs
+    agent: mpl-verus-unsafe-ffi-safety
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T26); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T10
+    title: compute_aad (:61), UUID codec
+    parts:
+    - part: AAD layout; UUID round trip
+      level: model_partly
+      where: mpl/src/aws_kms/branch_key_wrap.rs; mpl/src/aws_kms/hierarchical_keyring.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T10); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T11
+    title: aws_kms_mrk_match_for_decrypt (mrk_match.rs:24), is_arn_compatible
+    parts:
+    - part: MRK match semantics
+      level: model_partly
+      where: mpl/src/aws_kms/mrk_match.rs; mpl/src/key_store/kms_config.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T11); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T12
+    title: merge_reproduced_encryption_context (default_cmm.rs:273)
+    parts:
+    - part: Union on agreement
+      level: model_proved
+      where: mpl/src/cmm/default_cmm.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T12); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: C04
+    title: PDK length invariant (check_data_key_length, algorithm_suite.rs:547)
+    parts:
+    - part: PDK length = suite key length (expected VERIFY)
+      level: model_proved
+      where: mpl/src/structures/algorithm_suite.rs; mpl/src/structures/encryption_materials.rs; mpl/src/structures/decryption_materials.rs; mpl/src/keyring/raw_aes_keyring.rs; mpl/src/aws_kms/hierarchical_keyring.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/02-capability-driven.md (YAML id VR-2026-C04); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T09
+    title: commitment policy + DefaultCmm gates
+    parts:
+    - part: Allow-tables match spec
+      level: model_partly
+      where: mpl/src/structures/commitment_policy.rs; mpl/src/cmm/default_cmm.rs; mpl/src/structures/materials_checks.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T09); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: C05
+    title: suite table
+    parts:
+    - part: Refines spec; ids injective
+      level: model_proved
+      where: mpl/src/structures/algorithm_suite.rs; prim/src/lib.rs; prim/src/ecdsa.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/02-capability-driven.md (YAML id VR-2026-C05); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T16
+    title: malformed-input panic sites
+    parts:
+    - part: No panic on malformed EDK/EC/ARN
+      level: model_proved
+      where: mpl/src/aws_kms/branch_key_wrap.rs; mpl/src/aws_kms/hierarchical_keyring.rs; mpl/src/keyring/raw_aes_keyring.rs; mpl/src/structures/encryption_context.rs; mpl/src/aws_kms/mrk_match.rs; mpl/src/aws_kms/cache_entry_identifier.rs; mpl/src/cmm/default_cmm.rs; mpl/src/key_store/branch_key_store.rs; mpl/src/aws_kms/user_agent.rs
+    agent: mpl-verus-zero-panic
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T16); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T21
+    title: cmc/storm_tracking.rs (build :606)
+    parts:
+    - part: Builder enforces spec ordering (expected FAIL); `|inflight| ≤ fan_out`; failed leader's mark cleared (expected FAIL); every waiter has a deadline (expected FAIL); no panic under the state lock
+      level: not_started
+      where: mpl/src/cmc/storm_tracking.rs; mpl/src/aws_kms/hierarchical_keyring.rs (call sites that can leave a mark behind)
+    agent: mpl-verus-zero-panic (+ concurrency)
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T21); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T15
+    title: EncryptionContext::{to_bytes, from_bytes} (:91, :145)
+    parts:
+    - part: Canonical codec (expected VERIFY)
+      level: model_proved
+      where: mpl/src/structures/encryption_context.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T15); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T17
+    title: Discovery / MRDiscovery ARN (kms_ops.rs:96-102, :118, :144)
+    parts:
+    - part: Region rewrite only for MRKs (expected FAIL, BUG-04)
+      level: model_partly
+      where: mpl/src/key_store/kms_ops.rs; mpl/src/key_store/kms_config.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T17); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T18
+    title: version_key EC derivation (branch_key_store.rs:641, :706-722)
+    parts:
+    - part: Preserves id/arn/hv/tablename/custom EC
+      level: model_proved
+      where: mpl/src/key_store/branch_key_store.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T18); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T19
+    title: hierarchical bkid binding
+    parts:
+    - part: Only matching EDKs attempted
+      level: model_proved
+      where: mpl/src/aws_kms/hierarchical_keyring.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T19); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T20
+    title: raw-AES provider-info codec (:129, :191)
+    parts:
+    - part: Round trip, total
+      level: model_proved
+      where: mpl/src/keyring/raw_aes_keyring.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T20); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T22
+    title: Debug + error DataKeyInfo
+    parts:
+    - part: Independent of secret bytes
+      level: model_proved
+      where: mpl/src/structures/algorithm_suite.rs; mpl/src/structures/branch_key_materials.rs; mpl/src/structures/beacon_key_materials.rs; mpl/src/structures/encrypted_data_key.rs; mpl/src/keyring/raw_aes_keyring.rs; mpl/src/error/generated.rs; prim/src/ecdsa.rs; prim/src/error.rs
+    agent: mpl-verus-unsafe-ffi-safety
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T22); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T25
+    title: C++ shim handles (esdk/shims/aws-esdk-cpp/src/lib.rs:761, :774, :1640-1641, :1732; into_keyring_handle :2130)
+    parts:
+    - part: Every deref null-dominated; the Rust half of `Keyring::adopt` (non-null unique `Box`) is provable, the C++ half is a caller obligation
+      level: model_proved
+      where: esdk/shims/aws-esdk-cpp/src/lib.rs
+    agent: mpl-verus-unsafe-ffi-safety
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T25); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T23
+    title: LocalCmc (cmc/local.rs)
+    parts:
+    - part: Capacity + TTL invariants
+      level: not_started
+      where: mpl/src/cmc/local.rs
+    agent: mpl-verus-zero-panic
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T23); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: T24
+    title: RawAesKeyringBuilder::build (:350, check :360)
+    parts:
+    - part: No `aws-kms` namespace
+      level: model_proved
+      where: mpl/src/keyring/raw_aes_keyring.rs
+    agent: mpl-verus-header-parsing-proofs
+    details: docs/mpl-verification-targets/01-threat-driven.md (YAML id VR-2026-T24); docs/mpl-verification-targets.md section 1 row and Proofs written row
+  - id: C08
+    title: CacheEntry::record_use (entry.rs:206) + update_usage_metadata
+    parts:
+    - part: Counters never wrap; overflow evicts
+      level: model_proved
+      where: mpl/src/cmc/entry.rs; mpl/src/cmc/local.rs; mpl/src/cmc/mod.rs
+    agent: mpl-verus-zero-panic
+    details: docs/mpl-verification-targets/02-capability-driven.md (YAML id VR-2026-C08); docs/mpl-verification-targets.md section 1 row and Proofs written row
+# Proven cores per agent area, not to be redone; read by: proof agents, R1
+# Targets that already have a model proof (docs/mpl-verification-targets.md "Proofs written").
+# An asterisk after an id is not used: the level of each target is in targets above.
+do_not_redo:
+  # Done header-parsing work; read by: header-parsing
+  header_parsing: ["T01", "T02", "C01", "T03", "C07", "T13", "T05", "T14", "T10", "T11", "T12", "C04", "T09", "C05", "T15", "T17", "T18", "T19", "T20", "T24"]
+  # Done zero-panic work; read by: zero-panic
+  zero_panic: ["C02", "T06", "T27", "C08"]
+  # Done or settled ffi work; read by: ffi
+  ffi: ["T04", "T07", "T22", "T25"]
+# Docs that carry status and counts; read by: update, recommender, pipeline, R1, proof-reviewer
+artifacts:
+  # Docs the update agent may edit after approval; read by: update, recommender, pipeline, R1, proof-reviewer
+  maintained:
+    - # Doc path; read by: update, recommender, pipeline
+      path: "docs/mpl-threat-model.md"
+      # What the doc holds; read by: update, recommender, pipeline
+      role: "threat model (STRIDE, assets, actors, trust boundaries, risk matrix)"
+      # Path of the generated .docx twin, or empty; read by: update, R1, proof-reviewer
+      docx_twin: ""
+    - path: "docs/mpl-verification-targets/01-threat-driven.md"
+      role: "recommendations (targets T01 to T27, YAML and the section 6 accounting)"
+      docx_twin: ""
+    - path: "docs/mpl-verification-targets/02-capability-driven.md"
+      role: "recommendations (capability-driven targets C01 to C08)"
+      docx_twin: ""
+    - path: "docs/mpl-verification-targets.md"
+      role: "targets status (section 1 ranked table, Proofs written table, canonical status strings)"
+      docx_twin: ""
+    - path: "docs/mpl-bug-reports/README.md"
+      role: "bug index (BUG-01 to BUG-10)"
+      docx_twin: ""
+  # Docs that carry status but are only reported, not edited; read by: update, R1, proof-reviewer
+  report_only: ["verus-proofs/README.md", "dashboard/plain-english.json", "docs/mpl-completeness-audit.md"]
+  # Where the live status of each target is; read by: update, recommender, capabilities, R1
+  status_oracle: "docs/mpl-verification-targets.md section 1 (ranked table, column Proof status) and the Proofs written table (result line and status); the fresh Verus run is a third check"
+  # Where counts come from; read by: update, proof agents, capabilities, R1, proof-reviewer
+  counts_source: "the generator runs ~/verus/verus on each file of models.files and reads the verification results line; the docs result lines are compared with it"
+  # Lines that record each doc's baseline commit; read by: update, R1, proof-reviewer
+  baseline_markers:
+    - # Doc path; read by: update
+      file: "docs/mpl-threat-model.md"
+      # Text pattern of the baseline line; read by: update
+      pattern: "> Pipeline artifact ... at HEAD `<sha>` (line 3)"
+  # Command that regenerates a .docx twin; read by: update, R1, proof-reviewer
+  docx_cmd: ""
+  # Paths of the verification dashboard generator, its outputs and its structured sources; read by: dashboard, update
+  dashboard:
+    # Generator script; read by: dashboard, update
+    generator: ".kiro/mpl-verification-toolkit/dashboard/gen_dashboard.py"
+    # Generated status JSON; read by: dashboard, update
+    output_json: "docs/mpl-verification-status.json"
+    # Generated self-contained HTML page; read by: dashboard, update
+    output_html: "docs/mpl-verification-dashboard.html"
+    # Structured threat register (mirrors the threat model doc); read by: dashboard, update
+    threat_register: ".kiro/mpl-verification-profile/threat-register.yaml"
+    # Structured component specs; read by: dashboard, update
+    components: ".kiro/mpl-verification-profile/components.yaml"
+    # Plain-language target descriptions for the Targets tab; read by: dashboard, update
+    target_descriptions: ".kiro/mpl-verification-profile/target-descriptions.yaml"
+    # Directory of the Mermaid diagram sources; read by: dashboard, update
+    diagrams_dir: ".kiro/mpl-verification-profile/diagrams/"
+    # Files whose `mod` lines define the component tree; read by: dashboard, update
+    module_files: ["mpl/src/lib.rs", "mpl/src/aws_kms/mod.rs", "mpl/src/cmc/mod.rs", "mpl/src/cmm/mod.rs", "mpl/src/key_store/mod.rs", "mpl/src/keyring/mod.rs", "mpl/src/structures/mod.rs", "prim/src/lib.rs"]
+    # Plain-language cards of the existing MPL dashboard (read in place, never copied); read by: dashboard
+    plain_cards: "dashboard/plain-english.json"
+    # Targets doc whose section 1 and Proofs written tables are read; read by: dashboard
+    targets_doc: "docs/mpl-verification-targets.md"
+    # Bug index; read by: dashboard
+    bug_index: "docs/mpl-bug-reports/README.md"
+    # The README of the proof files (Mutation checks lines); read by: dashboard
+    verus_readme: "verus-proofs/README.md"
+    # Existing dashboard status file; only its scope_statement key is read; read by: dashboard
+    scope_source: "dashboard/verification-status.json"
+  # Directory for task notes and logs; read by: update, proof agents
+  task_notes_dir: ".agents/tasks/"
+# CI gates beyond Verus; read by: R1, proof-reviewer
+# No CI workflow runs Verus on this branch.
+ci:
+  # Each CI check with what it enforces and its local command; read by: R1, proof-reviewer
+  checks:
+    - # Check name; read by: R1
+      name: "Library Rust Tests"
+      # What the check enforces and where it is defined; read by: R1
+      what: "cargo fmt, cargo clippy -D warnings, cargo doc, cargo build and cargo test per project (.github/workflows/library_rust_tests.yml)"
+      # Command to run it locally: the CI arguments, a local form when CI needs something not installed here, and the directory it runs in; read by: R1, proof-reviewer
+      local_cmd: "cargo fmt --all -- --check; cargo clippy --all-targets -- -D warnings; cargo test --workspace (in mpl/ and in prim/)"
+    - name: "Supply Chain"
+      what: "cargo deny advisories, bans, licenses and sources (.github/workflows/supply_chain.yml, deny.toml)"
+      local_cmd: "cargo deny --config deny.toml check advisories; cargo deny --config deny.toml check bans licenses sources (needs cargo-deny; run in each project)"
+    - name: "Duvet"
+      what: "Spec coverage report for the ESDK and the C++ shim; there is no MPL config (.github/workflows/duvet.yml)"
+      local_cmd: "make duvet (needs duvet)"
+  # Lockfiles that must change together when a dependency changes; read by: R1, proof-reviewer
+  dependent_lockfiles: ["mpl/Cargo.lock", "prim/Cargo.lock", "esdk/Cargo.lock"]
+# What cannot run locally and what that means; read by: R1, proof-reviewer
+local_env_limits:
+  - # The limit; read by: R1, proof-reviewer
+    limit: "AWS credentials, AWS KMS and Amazon DynamoDB are not available to the proofs or the dashboard run"
+    # What follows from it; read by: R1, proof-reviewer
+    consequence: "The proofs model KMS and DynamoDB with assumptions (A_KMS, A_DDB). The integration tests in mpl/tests need live AWS access and are not run by the dashboard."
+  - limit: "No cargo-verus crate on this branch"
+    consequence: "Each proof file is one Verus run on a hand-written model. No count is read from the crates."
+  - limit: "The dashboard run needs the Verus binary (~/verus/verus or VERUS_BIN)"
+    consequence: "Without it (or with --no-verify) the page has no proof runs and the run-based checks are skipped."
+# Build and packaging choices that must stay explicit; read by: all agents before proposing build or packaging changes, SKILL
+packaging_decisions:
+  - # Decision id; read by: all agents, SKILL
+    id: "mermaid-vendor"
+    # The question; read by: all agents, SKILL
+    question: "Is the Mermaid library kept in git so the page works offline?"
+    # What the code does today; read by: all agents, SKILL
+    current_choice: "Kept. .kiro/mpl-verification-toolkit/dashboard/vendor/mermaid/ holds mermaid.min.js (5.5 MB, sha256 pinned in VENDOR.md) and the page inlines it."
+    # Who decides; read by: all agents, SKILL
+    owner: "repository owner"
+    # open, on hold or decided; read by: all agents, SKILL
+    status: "decided"
+    # Where the discussion is; read by: all agents, SKILL
+    ref: ".kiro/mpl-verification-toolkit/dashboard/README.md"
+# Paths of the prose appendices; read by: proof agents, spec-analyzer, threat-model, capabilities, R1
+appendices:
+  # Domain tables and context (scope, threat model basics, evidence labels); read by: proof agents, spec-analyzer, threat-model
+  domain: ".kiro/mpl-verification-profile/domain.md"
+  # Library-specific Verus idioms; read by: SKILL, proof agents, steering
+  # Empty on purpose: no generator code reads an idioms file and the MPL proofs follow verus-proofs/README.md.
+  idioms: ""
+  # Per-target detail, done lists and drift examples; read by: capabilities, proof agents, recommender, update, R1
+  targets: ".kiro/mpl-verification-profile/targets.md"
