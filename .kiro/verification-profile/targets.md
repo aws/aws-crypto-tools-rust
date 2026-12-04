@@ -14,7 +14,7 @@ Header auth tag ordering. `header_auth_gate` in `esdk/src/decrypt_gate.rs` retur
 
 ## VR-003
 
-Header parsing safety. In-crate: big-endian decoding, bounded readers, header-field decisions, the 0x41 Base64 hint, reserved bytes, IV length. Model-only: the fixed-field header loop and the EDK list loop (`verification/io_stream_aligned.rs`). Status and residual: `docs/verus-proofs-report.md` §3.
+Header parsing safety. In-crate: big-endian decoding, bounded readers, header-field decisions, the 0x41 Base64 hint, reserved bytes, IV length. Model-only: the EDK list loop (`verification/io_stream_aligned.rs`). The fixed header fields are read by a straight-line sequence of async reads (no loop) that call the in-crate decision cores; that composition is checked by tests (level 5) and code reading (level 6), not proven. Status and residual: `docs/verus-proofs-report.md` §3.
 
 ## VR-004
 

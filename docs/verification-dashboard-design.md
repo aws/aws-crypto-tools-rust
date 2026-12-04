@@ -194,7 +194,7 @@ labels are used in the library profile (`targets[].parts[].level`):
 | 1 | **verus_in_crate** | Verus-proven in shipped `esdk`/`prim` code (0 errors) | VR-003 decoders, VR-006, VR-012, VR-020 core |
 | 2 | **verus_gate_compiler_order** | Verus proves the gate that mints a token; the compiler enforces the order | VR-001 (b), VR-002, VR-015, VR-016, VR-019 |
 | 3 | **compiler_lint** | Enforced by Rust privacy or clippy, not Verus | VR-011 confinement |
-| 4 | **model_only** | Proven on a standalone model in `verification/`, not the shipped path | VR-003 loops, VR-005 `ct ‖ tag` append |
+| 4 | **model_only** | Proven on a standalone model in `verification/`, not the shipped path | VR-003 EDK list loop, VR-005 `ct ‖ tag` append |
 | 5 | **tested** | Tests exercise it; they sample, they do not prove | — (no target part is at this level today) |
 | 6 | **code_reading** | Someone read the code; no tool checks it | VR-020 adapter |
 | 7 | **trusted** | A TCB assumption with a written-down row | VR-001 (c) constant time, T-cmp |
@@ -636,7 +636,7 @@ Decrypt (order from `esdk/src/decrypt.rs` `decrypt_steps` and
 `docs/threat-model.md` §7.2; the agent that writes the source checks it):
 
 1. Read header from the caller's `Source` (TB-stream): header parsing cores,
-   VR-003 (in-crate parts; loops model-only).
+   VR-003 (in-crate parts; EDK list loop model-only).
 2. EDK count check, VR-007: decision in-crate; "before any KMS call" ordering
    `not_started`.
 3. Decryption materials from the MPL (TB-mpl → TB-kms): code reading / trusted.

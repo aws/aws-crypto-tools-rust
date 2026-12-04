@@ -263,7 +263,7 @@ verification results:: 40 verified, 0 errors     # --no-default-features --featu
 
 | Target | In-crate (shipped `esdk` code) | Model only (`verification/`), and why |
 |--------|-------------------------------|----------------------------------------|
-| VR-003 header parsing | Big-endian decoding, bounded readers, chunked-read bounds, header-field decisions, 0x41 Base64 hint, reserved bytes, IV length | Fixed-field header loop and EDK list loop: async loops over `dyn Source`, no sync logic left to extract. The EC sub-parser model is obsolete (parsing moved to MPL) |
+| VR-003 header parsing | Big-endian decoding, bounded readers, chunked-read bounds, header-field decisions, 0x41 Base64 hint, reserved bytes, IV length | EDK list loop: an async loop over `dyn Source`, no sync logic left to extract. The fixed header fields are a straight-line sequence of async reads (no loop) calling the in-crate cores, checked by tests (level 5) and code reading (level 6). The EC sub-parser model is obsolete (parsing moved to MPL) |
 | VR-004 frame sequence | Regular- and final-frame checks; start-at-1 and sequential-run lemmas | — (the async loop that threads `expected_frame` is unverified glue, not a model) |
 | VR-005 frame layout | Body AAD, IV, frame prefix | `ct ‖ tag`: appended by `aes_encrypt` (aws-lc-rs FFI) and released through `dyn Sink` / `DigestWriter` |
 | VR-007 EDK count | Count check | — (the "before any KMS call" ordering is in async orchestration) |

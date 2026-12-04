@@ -433,10 +433,10 @@ targets:
   - id: "VR-003"
     title: "Header parsing safety"
     parts:
-      - part: "big-endian decoding, bounded readers, header-field decisions, 0x41 hint, reserved bytes, IV length"
+      - part: "big-endian decoding, bounded readers, header-field decisions, 0x41 hint, reserved bytes, IV length. The fixed fields are read by a straight-line sequence of async reads (not a loop) that call these cores and propagate errors with ?; that composition is checked by tests (level 5) and code reading (level 6), not proven"
         level: "verus_in_crate"
         where: "esdk/src/message/header_types.rs, esdk/src/message/v1_header_body.rs, esdk/src/message/serialize_functions.rs, esdk/src/message/header.rs"
-      - part: "fixed-field header loop and EDK list loop"
+      - part: "EDK list loop"
         level: "model_only"
         where: "verification/io_stream_aligned.rs"
     agent: "verus-header-parsing-proofs"

@@ -15,7 +15,7 @@ descriptions:
     proven: "A Verus gate proves the HeaderVerified token exists only after the header tag check succeeded, and the compiler stops frame decryption without it."
   VR-003:
     protects: "Keeps a malformed or hostile header from crashing the parser or slipping bad field values through."
-    proven: "Big-endian decoding, bounded readers and the header-field decisions are proven in shipped code; the fixed-field header loop and the EDK list loop are checked only in a standalone model."
+    proven: "Big-endian decoding, bounded readers and the header-field decisions are proven in shipped code; the EDK list loop is checked only in a standalone model. The fixed header fields are read by a straight-line sequence of async reads; that composition is checked by tests and code reading, not proven."
   VR-004:
     protects: "Stops frames from being reordered, dropped or replayed within a message."
     proven: "The regular-frame step, the final-frame check and the start-at-1 and sequential-run lemmas are proven in shipped code; the async loop around them is not."

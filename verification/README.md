@@ -216,6 +216,12 @@ step 7). Full record: VR-2026-011 in `docs/verification-recommendations.md`.
   in-crate (`edk_count_check`); what is left is a `for` loop of `.await?` reads
   over `dyn Source` and the MPL `EncryptedDataKey` builder. No sync decision
   logic is left to extract.
+- **Fixed header fields (not a loop).** The model `read_v1_header_tail` has no
+  loop counterpart in shipped code. `read_v1_header_body`, `read_v2_header_body`
+  and `read_header_body` read content type, reserved bytes, IV length and frame
+  length as a straight-line sequence of `.await?` calls over the in-crate
+  decision cores. That composition is checked by tests (level 5) and code
+  reading (level 6), not proven.
 - **Encryption-context (AAD) parser,** `io_stream_aligned.rs`. Obsolete: the
   parsing moved to MPL (`EncryptionContext::from_bytes`), outside this ESDK
   scope; esdk only reads a `u16` length and the bytes.

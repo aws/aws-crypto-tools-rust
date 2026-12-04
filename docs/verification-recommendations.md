@@ -302,7 +302,7 @@ set during the model work and were not rescored for the in-crate work.
 |------|-------|--------|----------------------|----------|-------|------|--------|-----------|
 | 1 | **16.0** | Key commitment verification | **In-crate for (a) and (b)** — (a) decision in-crate (`suite_data_check`); (b) ordering in-crate (`CommitmentAccepted` token, `decrypt_gate.rs`: Verus proves the token is created only on success, the compiler enforces the order); (c) constant-time trusted (aws-lc-rs) | Derived commit key == header suite data (constant-time) before ANY frame decryption | `verus-header-parsing-proofs` | `esdk/src/message/header.rs` (`validate_suite_data`), `esdk/src/key_derivation.rs` (`derive_key_v2`) | 2 weeks | No |
 | 2 | **12.0** | Header auth tag ordering | **In-crate** (`HeaderVerified` token, `decrypt_gate.rs`: Verus proves the token is created only when the tag verified; the compiler enforces that `step_decrypt_body` needs it). Model `header_auth_ordering_proofs.rs` superseded | Header tag verified before frame processing in ALL paths. Trusted: the real `open` result is passed in, aws-lc-rs accepts only a valid tag, frames are decrypted only through `step_decrypt_body` | `verus-header-parsing-proofs` | `esdk/src/decrypt.rs`, `esdk/src/message/header_auth.rs` | 2 weeks | No |
-| 3 | **10.8** | Header body parsing safety | **Partly in-crate.** In-crate: big-endian decoding, bounded readers, chunked-read bounds, header-field decisions, 0x41 hint, reserved bytes, IV length. Model only: the fixed-field header loop and EDK list loop. Unverified glue: the async readers over `dyn Source`. Obsolete model: encryption-context parser (now in MPL) | Malformed input returns `Err`, never panics; fields stay in-bounds | `verus-header-parsing-proofs` | `esdk/src/message/header_types.rs`, `serialize_functions.rs`, `encrypted_data_keys.rs`, `encryption_context.rs`, `{v1,v2}_header_body.rs` | 2 weeks | No |
+| 3 | **10.8** | Header body parsing safety | **Partly in-crate.** In-crate: big-endian decoding, bounded readers, chunked-read bounds, header-field decisions, 0x41 hint, reserved bytes, IV length. Model only: the EDK list loop. The fixed header fields are a straight-line sequence of async reads (no loop) calling the in-crate cores, checked by tests (level 5) and code reading (level 6), not proven. Unverified glue: the async readers over `dyn Source`. Obsolete model: encryption-context parser (now in MPL) | Malformed input returns `Err`, never panics; fields stay in-bounds | `verus-header-parsing-proofs` | `esdk/src/message/header_types.rs`, `serialize_functions.rs`, `encrypted_data_keys.rs`, `encryption_context.rs`, `{v1,v2}_header_body.rs` | 2 weeks | No |
 | 4 | **9.6** | Frame sequence validation | **In-crate** for the checks: `next_expected_frame`, `final_frame_seq_ok`, start-at-1 and sequential-run lemmas. Unverified glue: the async loop that threads `expected_frame` | Sequential numbers enforced, no gaps/reordering; final frame correct | `verus-header-parsing-proofs` | `esdk/src/message/body/body_decrypt.rs` | 2 weeks | No |
 | 5 | **9.0** | Frame construction / body serialization | **Partly in-crate.** In-crate: body AAD (`body_aad_core`), IV (`iv_seq_core`), frame prefix (`write_frame_prefix`). Model only: the `ct ‖ tag` append. Out of scope: ciphertext values (FFI), the `dyn Sink` / `DigestWriter` release | Frame iteration and slicing stay in-bounds; no panic | `verus-zero-panic` | `esdk/src/message/body/body_encrypt.rs`, `body/body_aad.rs`, `body/body_decrypt.rs` | 1 week | **Yes** |
 | 6 | **9.0** | AES-GCM panic freedom | **In-crate** in `prim/src/lib.rs` (`aes_encrypt_extend_core` slice bounds, `aes_decrypt_len_ok` length guard). Trusted: AES key length and IV validity inside aws-lc-rs. Model `aes_gcm_bounds_proofs.rs` superseded | `aes_encrypt`/`aes_decrypt` never panic; buffer slicing in-bounds. The AES-GCM crypto itself (aws-lc-rs FFI) is out of Verus scope | `verus-zero-panic` | `prim/src/lib.rs` | 1 week | **Yes** |
@@ -541,13 +541,13 @@ recommendation:
   id: VR-2026-003
   rank: 3
   priority_score: 10.8
-  status: partly_in_crate   # at 5ea2a804; decision cores in-crate, loops model-only, async readers unverified
+  status: partly_in_crate   # at 5ea2a804; decision cores in-crate, EDK list loop model-only, async readers unverified
   in_crate:   # make -C esdk verus: 40 verified, 0 errors (whole crate) at 5ea2a804; 45 after VR-009
     - "be_u16/be_u32/be_u64, bounded_len_u32/u64, next_chunk_end (serialize_functions.rs)"
     - "msg_format_version_from_u8, msg_type_from_u8, content_type_from_u8, classify_version_byte (header_types.rs)"
     - "reserved_bytes_ok, iv_len_matches (v1_header_body.rs)"
   model_only:
-    - "the fixed-field header loop (read_v1_header_tail) and the EDK list loop (read_edks), io_stream_aligned.rs; the shipped versions are async loops over dyn Source"
+    - "the EDK list loop (read_edks), io_stream_aligned.rs; the shipped version is an async loop over dyn Source. The model read_v1_header_tail has no loop in shipped code: read_v1_header_body, read_v2_header_body and read_header_body are straight-line .await? sequences over the in-crate cores, checked by tests (level 5) and code reading (level 6)"
   obsolete_model:
     - "the encryption-context sub-parser (read_canonical_ec etc.): parsing moved to MPL EncryptionContext::from_bytes, outside this ESDK scope"
   unverified_glue:
@@ -577,13 +577,13 @@ recommendation:
     - "AAD SUB-PARSER: read_canonical_ec/read_str_u16/read_ec_pairs — total, empty-EC short-circuit, non-UTF-8 rejected, pair loop terminates"
     - "file: verification/io_stream_aligned.rs (24 verified, 0 errors); genuineness mutation-tested (content-type accept-any, non-decrementing EDK and EC loops all fail)"
   remaining:
-    - "the async readers and the header/EDK loops in shipped code (async over dyn Source; no sync decision logic left to extract)"
+    - "the async readers and the EDK list loop in shipped code (async over dyn Source; no sync decision logic left to extract)"
   trusted_boundaries:
     - "model only: utf8_check (std::str::from_utf8, external_body) in the obsolete EC sub-parser model; no in-crate core depends on from_utf8"
   rationale: |
     The decision logic of header parsing is verified in shipped code: big-endian decoding, bounded
     readers, chunked-read bounds and the header-field checks. The loops that drive them are async
-    fns over dyn Source; their models (fixed-field loop, EDK list loop) verify but are model only
+    fns over dyn Source; the EDK list loop model verifies but is model only; the fixed fields are straight-line reads, checked by tests
     and were written against the old synchronous readers. The verified list above (from the model
     work) is kept as the record of what the models prove.
   scoring: { severity: 3, coverage_gap: 0.1, feasibility: 0.9, blast_radius: 4 }
