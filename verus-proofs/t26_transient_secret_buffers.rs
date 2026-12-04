@@ -27,15 +27,17 @@
 // STATUS: PARTLY PROVED relative to the model and to the hypotheses in header part 3:
 //     `verification results:: 48 verified, 7 errors`
 // The 7 errors are the 7 intentional obligations named `*_EXPECTED_FAIL`, one per code path or code path family
-// where a secret ends in a plain buffer (header part 5). They are findings, not mistakes in the proof. Each has a
+// (header part 5). Six of them (F1, F2a, F2b, F5, F6, F7) are paths where a secret ends in a plain buffer. The
+// seventh, F4, is different: the materials of a cache entry sit in wiping owners, and the finding is that an
+// expired entry stays resident until it is removed. They are findings, not mistakes in the proof. Each has a
 // companion lemma `*_claim_is_false` that PROVES the claim false for the model, and a witness in section 5.1 of
 // the code that names the buffer. Nothing else fails. No obligation was weakened, assumed or commented out.
 //
 // THE QUESTION AND THE ANSWER (model level, relative to header part 3)
-//   Where does a secret end up in a plain buffer? On 7 paths the code shows (F1, F2a, F2b, F4, F5, F6, F7, header
+//   Where does a secret end up in a plain buffer? On 6 paths the code shows (F1, F2a, F2b, F5, F6, F7, header
 //   part 5). Five are exits (an Err return, or a `continue`) of a function that put a key into a plain Vec or
-//   array first (F1, F2a, F2b, F5, F6); F7 is a setter that replaces a key already set; F4 is a cache entry that
-//   is not removed until later.
+//   array first (F1, F2a, F2b, F5, F6); F7 is a setter that replaces a key already set. The seventh finding, F4,
+//   is not a plain buffer: an expired cache entry keeps its materials (in wiping owners) until it is removed.
 //   Where does a secret leave a function as a bare `Vec<u8>`? In 3 places (F3 hand-offs: `unwrap`,
 //   `decrypt_branch_key`, `ecdsa_generate_keypair`). For each, every in-repo caller moves the Vec into a wiping
 //   type before any exit (H_CALLER_MOVES, R6 to R8 in the code). The model shows this by running the callee's
@@ -135,55 +137,6 @@
 //   C3  the EXPECTED_FAIL pattern of T13 and T14 (failing claim plus a lemma that proves the claim false).
 //   The model of T04's H_WIPE (a `Zeroizing` derived key) is re-derived here as R1, not copied.
 //
-// INDEX OF HYPOTHESES AND ASSUMPTIONS
-//   ASSUMED (premises, not proved here; the model's `wiping` and `open_fail_holds` encode them):
-//     A_ZEROIZE_ON_DROP  dropping a value of `Zeroizing<_>`, of a `#[derive(Zeroize, ZeroizeOnDrop)]` type, or of
-//                        a type whose `Drop` calls `zeroize()` clears the secret bytes of its `Vec<u8>` or
-//                        `[u8; N]` fields. (zeroize 1.9.1 lib.rs :697-703 `Drop for Zeroizing`; `Vec` :512-533.)
-//                        Mutations m24 and m30 test the model's use of it, not the crate.
-//     A_ZEROIZE_CALL     an explicit `.zeroize()` on `Vec<u8>`, `[u8; N]` or `Option<Vec<u8>>` clears what it holds
-//                        at that moment (same crate, same limits).
-//     A_AEAD_OPEN_CLEARS after a failed AES-GCM open, the output buffer holds no plaintext. Code reading:
-//                        aws-lc-sys 0.45.0 aws-lc/crypto/fipsmodule/cipher/aead.c :296-311 (`EVP_AEAD_CTX_open_
-//                        gather` runs `OPENSSL_memset(out, 0, in_len)` at :310 on the error path), and aws-lc-rs
-//                        1.18.1 src/aead/unbound_key.rs :137-140 (returns Err before the C call when the
-//                        lengths differ, so nothing is written). Lock files: aws-lc-rs 1.18.1, aws-lc-sys 0.45.0,
-//                        zeroize 1.9.1. Not proved; a different version could differ. Mutation m23 removes it.
-//     A_AWS_LC_BUFFER    the aws-lc-rs `Buffer` (the type behind `EcPrivateKeyRfc5915Der`) zeroizes owned data on
-//                        drop. Code reading: aws-lc-rs 1.18.1 src/buffer.rs :19-26.
-//     A_RAND_FAIL_CONTENT NOT READ: what a Vec holds after `generate_random_bytes` returns Err. Used only to say
-//                        why D7 is an observation.
-//   CODE READING (claims about shipped code that Verus does not see; checked by a human at the lines named):
-//     H_MODEL_MATCH      each path list in section 3 of the code follows the lines named next to it
-//     H_AES_VEC_SHAPE    `aes_encrypt` appends the message at prim/src/lib.rs :185 before its three Err exits
-//                        (:187, :188-189, :192-194) and appends the tag only on Ok (:195)
-//     H_CALLER_MOVES     every in-repo caller of a function that returns a bare secret Vec moves it into a wiping
-//                        owner before any exit: default_cmm.rs :139-148; hierarchical_keyring.rs :764-768 (value
-//                        from `try_decrypt_edk`, :958); branch_key_store.rs :801-814 and :839-852 (into
-//                        record.rs :100) and :897 (into the beacon builder). The two generators move their own
-//                        Vec (raw_aes_keyring.rs :544, hierarchical_keyring.rs :984). Mutations m14 to m17 each
-//                        break one move.
-//     H_NO_GAP           between the return of such a Vec and the move there is no `.await`, no `?` that can
-//                        fail and no early return (the exceptions are D8 and the Err of `add_data_key`, which is
-//                        modeled)
-//     H_NO_REALLOC       no reallocation copies a secret before it is sealed: `wrap`'s `output` is allocated with
-//                        capacity 60 + n (branch_key_wrap.rs :192-193), `wrap_data_key`'s `ciphertext` starts as
-//                        `Vec::new()` and gets its first allocation, large enough for the message, from
-//                        `extend_from_slice(message)` at lib.rs :185, so no earlier copy exists. The tag push at :195 may
-//                        reallocate a buffer that then holds ciphertext, not the secret
-//     H_TAKE_OPTION      `Option::take` leaves `None` in the field, so a `Drop` that zeroizes the field wipes
-//                        nothing for a value already taken (zeroize `Option<Z>` on `None`)
-//     H_STRUCT_ORDER     the fields of a struct expression are evaluated in the order written (Rust reference).
-//                        F6 depends on `branch_key` (:183) being evaluated before `encryption_context` (:186)
-//     H_CALLEE_INFALLIBLE the callee at record.rs :79-91 has no Err site (D8)
-//     H_ARC_LAST         `RawAesKeyringInner` (the wrapping key's owner) is dropped when the last `Arc` clone is
-//                        dropped (raw_aes_keyring.rs :60, :382); the key stays resident while a clone lives
-//     H_LRU_ORDER        `LruCache::iter()` yields the most recently used entry first, `peek` does not promote,
-//                        `get` promotes, `pop` removes (as local.rs :144, :163-165, :148, :152 say)
-//     H_NO_BACKGROUND    `LocalCmc` has no timer and no background task (code reading of local.rs; the spec
-//                        cryptographic-materials-cache.md :179-186 says an implementation SHOULD provide one)
-//     H_NOT_SECRET       the buffers listed "not secret" in header part 6 hold no secret (by name and use)
-//
 // NAMING. `lemma_r*` are results about paths that end in a wiping owner (and the shape lemmas of the findings).
 // `lemma_f*_EXPECTED_FAIL` are the 7 intentional failing obligations. `lemma_f*_claim_is_false` prove the claim
 // of the matching obligation false for the model. `lemma_witnesses_*` name the plain buffer. `lemma_model_sanity`
@@ -221,8 +174,61 @@
 //   F7  builder setters that replace a set key (header part 5)             lemma_f7_*_EXPECTED_FAIL (new)
 //
 // =============================================================================
-// 3. (see "INDEX OF HYPOTHESES AND ASSUMPTIONS" above; its entries are "header part 3")
+// 3. INDEX OF HYPOTHESES AND ASSUMPTIONS
 // =============================================================================
+//   ASSUMED (premises, not proved here; the model's `wiping` and `open_fail_holds` encode them):
+//     A_ZEROIZE_ON_DROP  dropping a value of `Zeroizing<_>`, of a `#[derive(Zeroize, ZeroizeOnDrop)]` type, or of
+//                        a type whose `Drop` calls `zeroize()` clears the secret bytes of its `Vec<u8>` or
+//                        `[u8; N]` fields. (zeroize 1.9.1 lib.rs :697-703 `Drop for Zeroizing`; `Vec` :512-533.)
+//                        Mutations m24 and m30 test the model's use of it, not the crate.
+//     A_ZEROIZE_CALL     an explicit `.zeroize()` on `Vec<u8>`, `[u8; N]` or `Option<Vec<u8>>` clears what it holds
+//                        at that moment (same crate, same limits).
+//     A_AEAD_OPEN_CLEARS after a failed AES-GCM open, the output buffer holds no plaintext. Code reading:
+//                        aws-lc-sys 0.45.0 aws-lc/crypto/fipsmodule/cipher/aead.c :296-311 (`EVP_AEAD_CTX_open_
+//                        gather` runs `OPENSSL_memset(out, 0, in_len)` at :310 on the error path), and aws-lc-rs
+//                        1.18.1 src/aead/unbound_key.rs :139-141 (returns Err before the C call when the
+//                        lengths differ, so nothing is written). Lock files read: `mpl/Cargo.lock` and
+//                        `prim/Cargo.lock` (aws-lc-rs 1.18.1, aws-lc-sys 0.45.0, zeroize 1.9.1; `esdk/Cargo.lock`
+//                        pins the same). The lock files of `mpl/test-server` and `prim/test-server` pin aws-lc-rs
+//                        1.18.2, aws-lc-sys 0.46.0 and zeroize 1.9.0; they are test code (D14), and the
+//                        assumption was not checked against those versions. Not proved; a different version could differ. Mutation m23 removes it.
+//     A_AWS_LC_BUFFER    the aws-lc-rs `Buffer` (the type behind `EcPrivateKeyRfc5915Der`) zeroizes owned data on
+//                        drop. Code reading: aws-lc-rs 1.18.1 src/buffer.rs :19-26. Mutations m41 and m42 make
+//                        the DER buffer a plain owner, and the model rejects both.
+//     A_RAND_FAIL_CONTENT NOT READ: what a Vec holds after `generate_random_bytes` returns Err. Used only to say
+//                        why D7 is an observation.
+//   CODE READING (claims about shipped code that Verus does not see; checked by a human at the lines named):
+//     H_MODEL_MATCH      each path list in section 3 of the code follows the lines named next to it
+//     H_AES_VEC_SHAPE    `aes_encrypt` appends the message at prim/src/lib.rs :185 before its three Err exits
+//                        (:187, :188-189, :192-194) and appends the tag only on Ok (:195)
+//     H_CALLER_MOVES     every in-repo caller of a function that returns a bare secret Vec moves it into a wiping
+//                        owner before any exit: default_cmm.rs :139-148; hierarchical_keyring.rs :764-768 (value
+//                        from `try_decrypt_edk`, :958); branch_key_store.rs :801-814 and :839-852 (into
+//                        record.rs :100) and :897 (into the beacon builder). The two generators move their own
+//                        Vec (raw_aes_keyring.rs :544, hierarchical_keyring.rs :984). Mutations m14 to m17 each
+//                        break one move.
+//     H_NO_GAP           between the return of such a Vec and the move there is no `.await`, no `?` that can
+//                        fail and no early return (the exceptions are D8 and the Err of `add_data_key`, which is
+//                        modeled)
+//     H_NO_REALLOC       no reallocation copies a secret before it is sealed: `wrap`'s `output` is allocated with
+//                        capacity 60 + n (branch_key_wrap.rs :192-193), `wrap_data_key`'s `ciphertext` starts as
+//                        `Vec::new()` and gets its first allocation, large enough for the message, from
+//                        `extend_from_slice(message)` at lib.rs :185, so no earlier copy exists. The tag push at :195 may
+//                        reallocate a buffer that then holds ciphertext, not the secret
+//     H_TAKE_OPTION      `Option::take` leaves `None` in the field, so a `Drop` that zeroizes the field wipes
+//                        nothing for a value already taken (zeroize `Option<Z>` on `None`)
+//     H_STRUCT_ORDER     the fields of a struct expression are evaluated in the order written (Rust reference).
+//                        F6 depends on `branch_key` (:183) being evaluated before `encryption_context` (:186)
+//     H_CALLEE_INFALLIBLE the callee at record.rs :79-91 has no Err site (D8)
+//     H_ARC_LAST         `RawAesKeyringInner` (the wrapping key's owner) is dropped when the last `Arc` clone is
+//                        dropped (raw_aes_keyring.rs :60, :382); the key stays resident while a clone lives
+//     H_LRU_ORDER        `LruCache::iter()` yields the most recently used entry first, `peek` does not promote,
+//                        `get` promotes, `pop` removes (as local.rs :144, :163-165, :148, :152 say)
+//     H_NO_BACKGROUND    `LocalCmc` has no timer and no background task (code reading of local.rs; the spec
+//                        cryptographic-materials-cache.md :179-186 says an implementation SHOULD provide one)
+//     H_NOT_SECRET       the buffers listed "not secret" in header part 6 hold no secret (by name and use)
+//
+//
 //
 // =============================================================================
 // 4. WHAT IS PROVED
@@ -362,10 +368,14 @@
 //  B13  `plaintext` in get_beacon_key (:874)                   P      :885 `?` (D8, no Err site); :897 moved    MOVED (R7); :885 OBS (H_CALLEE_INFALLIBLE)
 //  B14  `plaintext_dk` in hierarchical on_encrypt              W      all                                      WIPED (a `PlaintextDataKey`, the clone
 //       (hierarchical_keyring.rs :660-663)                                                                      of the materials' key or a generated one)
-//  B15  value from `try_decrypt_edk`/`unwrap` (:764-768, :958) P      Err arm :770; Ok arm :765-768            MOVED (R6)
+//  B15  value from `try_decrypt_edk`/`unwrap` (:764-768, :958) P      Err arm :770; Ok arm :765-768            MOVED (R6); the Err arm gets no Vec (the callee's Err exits, B5)
 //  B16  `bytes` in the hierarchical generate_random_data_key   P      Err :977-983; Ok :984                    as M7
 //       (:976)
 //  B17  `bkm.clone()` stored in cache puts (:700, :943)        W      drop                                     WIPED (clone of a Drop type)
+//  B18  `bytes: [u8; 16]` in generate_partition_id             P      Err :628-634; Ok :635-638                NOT SECRET (a v4 UUID, the public cache
+//       (hierarchical_keyring.rs :626-639)                                                                     partition id)
+//  B19  `CiphertextBlob` in generate_wrapped_key               --/P   Err :243, :247-253; Ok :254              NOT SECRET (GenerateDataKeyWithoutPlaintext
+//       (kms_ops.rs :222), reencrypt_wrapped_key (:260)               reencrypt: Err :290, :294-300; Ok :301   and ReEncrypt return only a ciphertext)
 //  C1   `CacheEntry` materials (`Encryption`, `Decryption`,    W      removal from the LruCache (local.rs :27) WIPED when removed; resident until
 //       `BranchKey`, `BeaconKey`; cmc/entry.rs :24-33)                                                          removed (F4)
 //  C2   `inflight` map of StormTrackingCmc (storm_tracking.rs  --     --                                       NOT SECRET (ids and times, D2)
