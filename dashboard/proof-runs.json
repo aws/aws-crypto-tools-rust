@@ -2,8 +2,8 @@
   "verus_version": "0.2026.07.12.0b42f4c",
   "verus_platform": "release, macos_aarch64, 1.96.0-aarch64-apple-darwin",
   "command": "verus <file> (run from the repo root)",
-  "recorded_at": "2026-12-03T22:05:29Z",
-  "recorded_on_commit": "a8981d8",
+  "recorded_at": "2026-12-04T05:55:55Z",
+  "recorded_on_commit": "c031b4c",
   "runs": {
     "verus-proofs/c01_ec_roundtrip.rs": {
       "verified": 40,
@@ -12,7 +12,7 @@
       "result_line": "verification results:: 40 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
-      "run_at": "2026-12-03T22:05:30Z"
+      "run_at": "2026-12-04T05:55:56Z"
     },
     "verus-proofs/c02_sign_fixed_len.rs": {
       "verified": 21,
@@ -21,7 +21,7 @@
       "result_line": "verification results:: 21 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
-      "run_at": "2026-12-03T22:05:30Z"
+      "run_at": "2026-12-04T05:55:57Z"
     },
     "verus-proofs/c04_pdk_length_invariant.rs": {
       "verified": 24,
@@ -30,7 +30,7 @@
       "result_line": "verification results:: 24 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
-      "run_at": "2026-12-03T22:05:31Z"
+      "run_at": "2026-12-04T05:55:57Z"
     },
     "verus-proofs/c05_algorithm_suite_table.rs": {
       "verified": 22,
@@ -39,7 +39,7 @@
       "result_line": "verification results:: 22 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "c3c1b9927d3eda9a6a888b1d5c03408661d39ee7cee27f7e5e07c2d16ebb3dbc",
-      "run_at": "2026-12-03T22:05:31Z"
+      "run_at": "2026-12-04T05:55:58Z"
     },
     "verus-proofs/c07_materials_checks.rs": {
       "verified": 65,
@@ -48,7 +48,7 @@
       "result_line": "verification results:: 65 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
-      "run_at": "2026-12-03T22:05:32Z"
+      "run_at": "2026-12-04T05:55:58Z"
     },
     "verus-proofs/c08_cache_usage_counters.rs": {
       "verified": 20,
@@ -57,7 +57,7 @@
       "result_line": "verification results:: 20 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "dcb462295d8e4e802073cc73ac1ad538dfc1f640159b23e8318b75540066b80f",
-      "run_at": "2026-12-03T22:05:32Z"
+      "run_at": "2026-12-04T05:55:59Z"
     },
     "verus-proofs/t01_keystore_auth_ec.rs": {
       "verified": 52,
@@ -66,7 +66,7 @@
       "result_line": "verification results:: 52 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
-      "run_at": "2026-12-03T22:05:34Z"
+      "run_at": "2026-12-04T05:56:00Z"
     },
     "verus-proofs/t02_record_reconstruction.rs": {
       "verified": 21,
@@ -80,7 +80,7 @@
         }
       ],
       "sha256": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
-      "run_at": "2026-12-03T22:05:35Z"
+      "run_at": "2026-12-04T05:56:01Z"
     },
     "verus-proofs/t03_resolve_pinned_arn.rs": {
       "verified": 39,
@@ -89,7 +89,7 @@
       "result_line": "verification results:: 39 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
-      "run_at": "2026-12-03T22:05:35Z"
+      "run_at": "2026-12-04T05:56:02Z"
     },
     "verus-proofs/t04_branch_key_wrap.rs": {
       "verified": 45,
@@ -98,7 +98,7 @@
       "result_line": "verification results:: 45 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
-      "run_at": "2026-12-03T22:05:37Z"
+      "run_at": "2026-12-04T05:56:03Z"
     },
     "verus-proofs/t05_kbkdf_fixed_info.rs": {
       "verified": 33,
@@ -107,7 +107,7 @@
       "result_line": "verification results:: 33 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
-      "run_at": "2026-12-03T22:05:37Z"
+      "run_at": "2026-12-04T05:56:04Z"
     },
     "verus-proofs/t06_systemtime_add_overflow.rs": {
       "verified": 28,
@@ -133,7 +133,7 @@
         }
       ],
       "sha256": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
-      "run_at": "2026-12-03T22:05:38Z"
+      "run_at": "2026-12-04T05:56:04Z"
     },
     "verus-proofs/t07_raw_aes_wrap.rs": {
       "verified": 53,
@@ -142,7 +142,7 @@
       "result_line": "verification results:: 53 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
-      "run_at": "2026-12-03T22:05:39Z"
+      "run_at": "2026-12-04T05:56:05Z"
     },
     "verus-proofs/t09_commitment_policy_gates.rs": {
       "verified": 29,
@@ -156,7 +156,7 @@
         }
       ],
       "sha256": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
-      "run_at": "2026-12-03T22:05:39Z"
+      "run_at": "2026-12-04T05:56:06Z"
     },
     "verus-proofs/t10_compute_aad_uuid.rs": {
       "verified": 55,
@@ -170,7 +170,7 @@
         }
       ],
       "sha256": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
-      "run_at": "2026-12-03T22:05:41Z"
+      "run_at": "2026-12-04T05:56:07Z"
     },
     "verus-proofs/t11_mrk_match_for_decrypt.rs": {
       "verified": 56,
@@ -188,7 +188,7 @@
         }
       ],
       "sha256": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
-      "run_at": "2026-12-03T22:05:42Z"
+      "run_at": "2026-12-04T05:56:08Z"
     },
     "verus-proofs/t12_merge_reproduced_ec.rs": {
       "verified": 20,
@@ -197,7 +197,7 @@
       "result_line": "verification results:: 20 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
-      "run_at": "2026-12-03T22:05:42Z"
+      "run_at": "2026-12-04T05:56:09Z"
     },
     "verus-proofs/t13_cache_identifier.rs": {
       "verified": 42,
@@ -211,7 +211,7 @@
         }
       ],
       "sha256": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
-      "run_at": "2026-12-03T22:05:44Z"
+      "run_at": "2026-12-04T05:56:11Z"
     },
     "verus-proofs/t14_hierarchical_cache_gates.rs": {
       "verified": 48,
@@ -225,7 +225,7 @@
         }
       ],
       "sha256": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
-      "run_at": "2026-12-03T22:05:45Z"
+      "run_at": "2026-12-04T05:56:11Z"
     },
     "verus-proofs/t15_encryption_context_codec.rs": {
       "verified": 84,
@@ -234,7 +234,7 @@
       "result_line": "verification results:: 84 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
-      "run_at": "2026-12-03T22:05:48Z"
+      "run_at": "2026-12-04T05:56:14Z"
     },
     "verus-proofs/t16_malformed_input_panic_sites.rs": {
       "verified": 25,
@@ -243,7 +243,7 @@
       "result_line": "verification results:: 25 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "53b4024862113482fc2c7cf5711e7d4596c0ba24b98759b2f359251eac50e7bd",
-      "run_at": "2026-12-03T22:05:48Z"
+      "run_at": "2026-12-04T05:56:15Z"
     },
     "verus-proofs/t17_discovery_arn_region.rs": {
       "verified": 47,
@@ -257,7 +257,7 @@
         }
       ],
       "sha256": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
-      "run_at": "2026-12-03T22:05:51Z"
+      "run_at": "2026-12-04T05:56:17Z"
     },
     "verus-proofs/t18_version_key_ec.rs": {
       "verified": 40,
@@ -266,7 +266,7 @@
       "result_line": "verification results:: 40 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
-      "run_at": "2026-12-03T22:05:52Z"
+      "run_at": "2026-12-04T05:56:18Z"
     },
     "verus-proofs/t19_hierarchical_branch_key_binding.rs": {
       "verified": 34,
@@ -275,7 +275,7 @@
       "result_line": "verification results:: 34 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
-      "run_at": "2026-12-03T22:05:53Z"
+      "run_at": "2026-12-04T05:56:19Z"
     },
     "verus-proofs/t20_raw_aes_provider_info.rs": {
       "verified": 45,
@@ -284,7 +284,7 @@
       "result_line": "verification results:: 45 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
-      "run_at": "2026-12-03T22:05:54Z"
+      "run_at": "2026-12-04T05:56:20Z"
     },
     "verus-proofs/t22_debug_error_no_secret.rs": {
       "verified": 47,
@@ -293,7 +293,7 @@
       "result_line": "verification results:: 47 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
-      "run_at": "2026-12-03T22:05:57Z"
+      "run_at": "2026-12-04T05:56:23Z"
     },
     "verus-proofs/t24_raw_aes_namespace.rs": {
       "verified": 19,
@@ -302,7 +302,7 @@
       "result_line": "verification results:: 19 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "797b84005ca5723cc182bfbeea31867bfec42c25d3ecbf1f7e938b6129894b0a",
-      "run_at": "2026-12-03T22:05:57Z"
+      "run_at": "2026-12-04T05:56:23Z"
     },
     "verus-proofs/t25_cpp_shim_handles.rs": {
       "verified": 31,
@@ -311,7 +311,7 @@
       "result_line": "verification results:: 31 verified, 0 errors",
       "failing_obligations": [],
       "sha256": "9f7723973f4c18b02f9cab1edebbc454ffb1e3be44551daa6064d7824b203f77",
-      "run_at": "2026-12-03T22:05:58Z"
+      "run_at": "2026-12-04T05:56:24Z"
     },
     "verus-proofs/t26_transient_secret_buffers.rs": {
       "verified": 48,
@@ -349,7 +349,7 @@
         }
       ],
       "sha256": "8f8a7bac19b0a9a7e0e0afc972f8317bdb246abdd717baf8660e8152fcac5c0f",
-      "run_at": "2026-12-03T22:06:04Z"
+      "run_at": "2026-12-04T05:56:30Z"
     },
     "verus-proofs/t27_hierarchical_decrypt_call_bound.rs": {
       "verified": 51,
@@ -363,7 +363,7 @@
         }
       ],
       "sha256": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
-      "run_at": "2026-12-03T22:06:05Z"
+      "run_at": "2026-12-04T05:56:31Z"
     }
   }
 }
