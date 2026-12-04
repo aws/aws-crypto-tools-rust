@@ -1,11 +1,11 @@
 {
   "generated": {
-    "commit": "c031b4c2a932ee5fd527b496e091015aba705a9f",
-    "commit_short": "c031b4c",
+    "commit": "53b54e6d0891bb6ef024eee0539c2d8a300cdb9c",
+    "commit_short": "53b54e6",
     "branch": "MPL-Verus",
     "sources_clean": true,
     "dirty_paths": [],
-    "timestamp_utc": "2026-12-04T05:56:31Z",
+    "timestamp_utc": "2026-12-04T07:21:55Z",
     "generator": "dashboard/generate_dashboard.py",
     "schema_version": 1,
     "commit_meaning": "the commit whose docs/ and verus-proofs/ were read; the dashboard files are committed after it"
@@ -16,8 +16,8 @@
   "verus": {
     "version": "0.2026.07.12.0b42f4c",
     "platform": "release, macos_aarch64, 1.96.0-aarch64-apple-darwin",
-    "runs_recorded_at": "2026-12-04T05:55:55Z",
-    "runs_recorded_on_commit": "c031b4c",
+    "runs_recorded_at": "2026-12-04T07:21:21Z",
+    "runs_recorded_on_commit": "53b54e6",
     "command": "~/verus/verus verus-proofs/<file>.rs, run from the repo root"
   },
   "scope_statement": "Every proof on this branch checks a hand-written model of the code. None checks the shipped code.",
@@ -1066,8 +1066,8 @@
         "area": "A secret buffer is memory that holds secret bytes, such as a data key or a private key. To zeroize is to overwrite bytes with zeros. A wiping type is a Rust type that zeroizes on drop. Wipe on drop means the overwrite runs when the value goes out of scope. Zeroizing and ZeroizeOnDrop are the two Rust ways to ask for it. A plain Vec is a growable byte list with no such step, so its bytes stay in freed memory until something reuses them. An exit path is one way a function can end, such as success, an error return or an early skip. An error path is an exit that returns an error. Resident means still held in memory. The code covered is the raw AES keyring, which wraps data keys with one AES key. It also covers the AES helper, the branch key wrap, the key-store code and the local cache (LocalCmc). The last part is ECDSA (the signature scheme) key generation, which makes a signing key pair.",
         "risk": "A secret could stay in freed memory after an error, or after a cache entry expires. Reading it needs access to the process memory, such as a memory dump. This is threat TM-MPL-015, rated Low. BUG-07(a) is the AES encrypt helper leaving the message in its output buffer on an error. BUG-10 is the raw AES keyring dropping a decrypted data key without wiping it.",
         "checks_label": "What the proof checks",
-        "checks": "For each exit path, the model records which type owns each secret buffer when the path ends: a wiping type or a plain Vec. It proves a path clean when no secret is left in a plain buffer. This is a structural check of the model. Seven checks fail on purpose: F1, F2a, F2b, F5, F6, F7 and F4 (each is described in the notes). A failing check means the code, as a person read it, leaves a secret in a plain buffer on that path, or, for F4, keeps an expired cache entry until it is read. The model shows which exit paths end in a wiping type. It does NOT show that memory is zero.",
-        "not_shown": "It does not show that any byte is zero in memory, because the model has no memory contents. That zeroize clears bytes is assumed (A_ZEROIZE_ON_DROP). It does not show that the shipped code matches the model. A person compared them by reading, and a later edit would not be noticed. It does not cover copies by the compiler or allocator, such as a Vec that grew, nor panics, async cancellation (a task stopped part-way), swap or memory dumps. It does not cover buffers inside aws-lc-rs (the crypto library) or the AWS SDK. It does not show that TM-MPL-015 is handled, or that each path can be triggered. Capacity and lifetime rules of the cache are target T23, not proved.",
+        "checks": "For each exit path, the model records which type owns each secret buffer when the path ends: a wiping type or a plain Vec. It proves a path clean when no secret is left in a plain buffer. This is a structural check of the model. Seven checks fail on purpose: F1, F2a, F2b, F5, F6, F7 and F4 (each is described in the notes). A failing check means the code, as a person read it, leaves a secret in a plain buffer on that path. For F4 it means the code keeps an expired cache entry until it is read. The model shows which exit paths end in a wiping type. It does NOT show that memory is zero.",
+        "not_shown": "It does not show that any byte is zero in memory, because the model has no memory contents. That zeroize clears bytes is assumed (A_ZEROIZE_ON_DROP). It does not show that the shipped code matches the model. A person compared them by reading, and a later edit would not be noticed. It does not cover copies by the compiler or allocator, such as a Vec that grew. It does not cover panics, async cancellation (a task stopped part-way), swap or memory dumps. It does not cover buffers inside aws-lc-rs (the crypto library) or the AWS SDK. It does not show that TM-MPL-015 is handled, or that each path can be triggered. Capacity and lifetime rules of the cache are target T23, not proved.",
         "result": "Verus reports 48 passing checks and 7 failing checks on a model of this code, not on the shipped code; the seven failing checks are intentional (F1, F2a, F2b, F4, F5, F6, F7); structural, it does not show that memory is zero.",
         "notes": [
           "F1 (BUG-10): in raw_aes_keyring.rs on_decrypt, a decrypted data key sits in a plain Vec. A wrong length makes the code skip the key and drop it unwiped. An EDK (encrypted data key) made by a holder of the wrapping key is needed.",
@@ -1079,7 +1079,7 @@
           "Observations: a fixed-size array that Rust copies freely leaves its source bytes where they were. A failed random draw leaves unread content in a plain Vec. The aes_decrypt error exits are clean only under A_AEAD_OPEN_CLEARS (a premise that a failed AES-GCM open leaves no plaintext).",
           "Relation to ESDK proofs on branch Mahnush_Verus (the ESDK Rust verification branch): none proves a T26 obligation. VR-014, an ESDK proof, proves the AES helper keeps the message on an error, which is the first half of BUG-07(a).",
           "Related earlier proofs: T04 observation O1, T07 observations O1 and O2, T05 and C08 overlap in code reading. T22 shows that no secret reaches a formatter. T26 does not repeat them.",
-          "Mutation checks: 40 model variants and 8 claim variants were each rejected. 6 equivalent edits survive, each explained in the run record."
+          "Mutation checks: 46 model variants and 8 claim variants were each rejected. 6 equivalent edits survive, each explained in the run record."
         ],
         "expected_failure_explanation": "Seven checks fail on purpose, one per path or group of paths: F1, F2a, F2b, F4, F5, F6 and F7. Each states a rule: no secret is left in a plain buffer on any exit. Verus rejects each one. A failing check means that on that path the code, as a person read it, leaves a secret in a plain Vec or array. For F4 it keeps an expired cache entry. It does not mean anyone saw a secret in memory. Each check has a companion that proves the rule false for the model, and a named example. No check was weakened, assumed or commented out. Whether to change the code is an owner decision. It is not a broken proof.",
         "sources": [
@@ -2238,7 +2238,7 @@
       "state": "current",
       "file_sha256_now": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
       "file_sha256_at_run": "824216521e4359431dbd44088b1a940ec84978796717c7edc6e2f34e235184f1",
-      "run_at": "2026-12-04T05:56:00Z",
+      "run_at": "2026-12-04T07:21:26Z",
       "verified": 52,
       "errors": 0,
       "exit_code": 0,
@@ -2315,7 +2315,7 @@
       "state": "current",
       "file_sha256_now": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
       "file_sha256_at_run": "241f1cd133aa408d80214282fd7738447e2ded553bbea53cef9e8108224ba191",
-      "run_at": "2026-12-04T05:56:01Z",
+      "run_at": "2026-12-04T07:21:27Z",
       "verified": 21,
       "errors": 1,
       "exit_code": 1,
@@ -2349,7 +2349,7 @@
       "state": "current",
       "file_sha256_now": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
       "file_sha256_at_run": "d266597083141d47ebcdb19bd9a0798cdadac455ce99969391039ef0e7665c94",
-      "run_at": "2026-12-04T05:55:56Z",
+      "run_at": "2026-12-04T07:21:22Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -2396,7 +2396,7 @@
       "state": "current",
       "file_sha256_now": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
       "file_sha256_at_run": "1cee411299d29a1ec729745da81c83ca002fbc01052ec0def1707ce12464e820",
-      "run_at": "2026-12-04T05:55:57Z",
+      "run_at": "2026-12-04T07:21:22Z",
       "verified": 21,
       "errors": 0,
       "exit_code": 0,
@@ -2438,7 +2438,7 @@
       "state": "current",
       "file_sha256_now": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
       "file_sha256_at_run": "7508a1090fe6902a9eca7bcf19c754a3a0228acf1a7190c753090899c6f15795",
-      "run_at": "2026-12-04T05:56:02Z",
+      "run_at": "2026-12-04T07:21:27Z",
       "verified": 39,
       "errors": 0,
       "exit_code": 0,
@@ -2485,7 +2485,7 @@
       "state": "current",
       "file_sha256_now": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
       "file_sha256_at_run": "2e7b175f337b7f1239301fc6f1021c63d9b000bf2d3e51d1f0f47949dbb7c0a8",
-      "run_at": "2026-12-04T05:55:58Z",
+      "run_at": "2026-12-04T07:21:24Z",
       "verified": 65,
       "errors": 0,
       "exit_code": 0,
@@ -2592,7 +2592,7 @@
       "state": "current",
       "file_sha256_now": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
       "file_sha256_at_run": "9bef3d8ae2d91bd358557c170d1c11dd8a2725468235469e860ebe864fa2c0ab",
-      "run_at": "2026-12-04T05:56:03Z",
+      "run_at": "2026-12-04T07:21:28Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -2679,7 +2679,7 @@
       "state": "current",
       "file_sha256_now": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
       "file_sha256_at_run": "ee93828c47731a2c2bef1c020a53cb9e089f2c8cdde86d97cd541ab534d36261",
-      "run_at": "2026-12-04T05:56:11Z",
+      "run_at": "2026-12-04T07:21:36Z",
       "verified": 42,
       "errors": 1,
       "exit_code": 1,
@@ -2743,7 +2743,7 @@
       "state": "current",
       "file_sha256_now": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
       "file_sha256_at_run": "986744de667b3fc939bc39285818fb82411a9b9cc04a876a1f5b7d1493b55cc0",
-      "run_at": "2026-12-04T05:56:04Z",
+      "run_at": "2026-12-04T07:21:29Z",
       "verified": 33,
       "errors": 0,
       "exit_code": 0,
@@ -2790,7 +2790,7 @@
       "state": "current",
       "file_sha256_now": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
       "file_sha256_at_run": "a21ec7e219eed1be289851a0ec71b9ce5367b7fa2a3c01e2f7401e3255ff16b6",
-      "run_at": "2026-12-04T05:56:04Z",
+      "run_at": "2026-12-04T07:21:30Z",
       "verified": 28,
       "errors": 4,
       "exit_code": 1,
@@ -2904,7 +2904,7 @@
       "state": "current",
       "file_sha256_now": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
       "file_sha256_at_run": "749b2bfe792531018c7efc81d6b5f99bcef919aa89ca0b0b8c7fd9e71a8c75d4",
-      "run_at": "2026-12-04T05:56:05Z",
+      "run_at": "2026-12-04T07:21:31Z",
       "verified": 53,
       "errors": 0,
       "exit_code": 0,
@@ -3011,7 +3011,7 @@
       "state": "current",
       "file_sha256_now": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
       "file_sha256_at_run": "a4edaf38c74db649f462697015dd1f7d118787b7c419018866eaae7c72943b80",
-      "run_at": "2026-12-04T05:56:11Z",
+      "run_at": "2026-12-04T07:21:37Z",
       "verified": 48,
       "errors": 1,
       "exit_code": 1,
@@ -3125,7 +3125,7 @@
       "state": "current",
       "file_sha256_now": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
       "file_sha256_at_run": "3b1fe674abafbde735ad15bc52d558736db0ade1d52541975bd8af11dc77905f",
-      "run_at": "2026-12-04T05:56:31Z",
+      "run_at": "2026-12-04T07:21:55Z",
       "verified": 51,
       "errors": 1,
       "exit_code": 1,
@@ -3297,9 +3297,9 @@
       "target": "T26",
       "file": "verus-proofs/t26_transient_secret_buffers.rs",
       "state": "current",
-      "file_sha256_now": "8f8a7bac19b0a9a7e0e0afc972f8317bdb246abdd717baf8660e8152fcac5c0f",
-      "file_sha256_at_run": "8f8a7bac19b0a9a7e0e0afc972f8317bdb246abdd717baf8660e8152fcac5c0f",
-      "run_at": "2026-12-04T05:56:30Z",
+      "file_sha256_now": "9b4c4364d26ebb21b3f71c9af72556aad20d7be27d22f974c1b43cacf957e460",
+      "file_sha256_at_run": "9b4c4364d26ebb21b3f71c9af72556aad20d7be27d22f974c1b43cacf957e460",
+      "run_at": "2026-12-04T07:21:54Z",
       "verified": 48,
       "errors": 7,
       "exit_code": 1,
@@ -3307,31 +3307,31 @@
       "failing_obligations": [
         {
           "function": "lemma_f1_on_decrypt_all_exits_wiped_EXPECTED_FAIL",
-          "line": 1352
+          "line": 1362
         },
         {
           "function": "lemma_f2a_wrap_data_key_all_exits_wiped_EXPECTED_FAIL",
-          "line": 1373
+          "line": 1383
         },
         {
           "function": "lemma_f2b_wrap_all_exits_wiped_EXPECTED_FAIL",
-          "line": 1393
+          "line": 1403
         },
         {
           "function": "lemma_f5_keypair_all_exits_wiped_EXPECTED_FAIL",
-          "line": 1414
+          "line": 1424
         },
         {
           "function": "lemma_f6_branch_builder_all_exits_wiped_EXPECTED_FAIL",
-          "line": 1435
+          "line": 1445
         },
         {
           "function": "lemma_f7_setters_replace_set_secret_EXPECTED_FAIL",
-          "line": 1456
+          "line": 1466
         },
         {
           "function": "lemma_f4_no_expired_entry_resident_after_call_EXPECTED_FAIL",
-          "line": 1787
+          "line": 1797
         }
       ],
       "expected_failures": [
@@ -3438,7 +3438,7 @@
       "state": "current",
       "file_sha256_now": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
       "file_sha256_at_run": "17e34528cb23794cab1e3e94e226f5b842cc5199d67d6e8b95d8816deb469e18",
-      "run_at": "2026-12-04T05:56:07Z",
+      "run_at": "2026-12-04T07:21:33Z",
       "verified": 55,
       "errors": 1,
       "exit_code": 1,
@@ -3517,7 +3517,7 @@
       "state": "current",
       "file_sha256_now": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
       "file_sha256_at_run": "2780d85e99610d3509da2e0f2af14e8b9ee8a05fc884b0e62edb60e90634fa24",
-      "run_at": "2026-12-04T05:56:08Z",
+      "run_at": "2026-12-04T07:21:34Z",
       "verified": 56,
       "errors": 2,
       "exit_code": 1,
@@ -3611,7 +3611,7 @@
       "state": "current",
       "file_sha256_now": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
       "file_sha256_at_run": "7b1e3492fce0293484e87a509b12b8a1d10fa18b399a6b4d0168937b974bf68e",
-      "run_at": "2026-12-04T05:56:09Z",
+      "run_at": "2026-12-04T07:21:34Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -3678,7 +3678,7 @@
       "state": "current",
       "file_sha256_now": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
       "file_sha256_at_run": "f21902c0dac5cf7b4eff00a30b9059e0ea093853a767343183624b16101d546f",
-      "run_at": "2026-12-04T05:55:57Z",
+      "run_at": "2026-12-04T07:21:23Z",
       "verified": 24,
       "errors": 0,
       "exit_code": 0,
@@ -3810,7 +3810,7 @@
       "state": "current",
       "file_sha256_now": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
       "file_sha256_at_run": "92d36b7c67028bae0ad8f7f0b46b19b11a6fae30867a9ebf01d89b78067d3016",
-      "run_at": "2026-12-04T05:56:06Z",
+      "run_at": "2026-12-04T07:21:31Z",
       "verified": 29,
       "errors": 1,
       "exit_code": 1,
@@ -3909,7 +3909,7 @@
       "state": "current",
       "file_sha256_now": "c3c1b9927d3eda9a6a888b1d5c03408661d39ee7cee27f7e5e07c2d16ebb3dbc",
       "file_sha256_at_run": "c3c1b9927d3eda9a6a888b1d5c03408661d39ee7cee27f7e5e07c2d16ebb3dbc",
-      "run_at": "2026-12-04T05:55:58Z",
+      "run_at": "2026-12-04T07:21:23Z",
       "verified": 22,
       "errors": 0,
       "exit_code": 0,
@@ -4011,7 +4011,7 @@
       "state": "current",
       "file_sha256_now": "53b4024862113482fc2c7cf5711e7d4596c0ba24b98759b2f359251eac50e7bd",
       "file_sha256_at_run": "53b4024862113482fc2c7cf5711e7d4596c0ba24b98759b2f359251eac50e7bd",
-      "run_at": "2026-12-04T05:56:15Z",
+      "run_at": "2026-12-04T07:21:40Z",
       "verified": 25,
       "errors": 0,
       "exit_code": 0,
@@ -4088,7 +4088,7 @@
       "state": "current",
       "file_sha256_now": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
       "file_sha256_at_run": "a0cb34563ebfe0f204c2d680e17275cf843d573dcc6d42863bd1dcbeaf5ad42e",
-      "run_at": "2026-12-04T05:56:14Z",
+      "run_at": "2026-12-04T07:21:39Z",
       "verified": 84,
       "errors": 0,
       "exit_code": 0,
@@ -4175,7 +4175,7 @@
       "state": "current",
       "file_sha256_now": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
       "file_sha256_at_run": "7edf03a65e12c7a56026d80388f1bb25c49d4242f060dc093730bfe9c8191fcc",
-      "run_at": "2026-12-04T05:56:17Z",
+      "run_at": "2026-12-04T07:21:42Z",
       "verified": 47,
       "errors": 1,
       "exit_code": 1,
@@ -4249,7 +4249,7 @@
       "state": "current",
       "file_sha256_now": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
       "file_sha256_at_run": "00779f944e2bf5ba57b8ea7edec7564020f42b36b3932f0d4b85f0d727a9f78f",
-      "run_at": "2026-12-04T05:56:18Z",
+      "run_at": "2026-12-04T07:21:43Z",
       "verified": 40,
       "errors": 0,
       "exit_code": 0,
@@ -4326,7 +4326,7 @@
       "state": "current",
       "file_sha256_now": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
       "file_sha256_at_run": "3231cf13456f8dfaa13eb62992b712ae6cc6f5d7d6082c04582acbed7a3aa88e",
-      "run_at": "2026-12-04T05:56:19Z",
+      "run_at": "2026-12-04T07:21:44Z",
       "verified": 34,
       "errors": 0,
       "exit_code": 0,
@@ -4433,7 +4433,7 @@
       "state": "current",
       "file_sha256_now": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
       "file_sha256_at_run": "4d012ab053c69574da151c31eb8e3304074eaaf4c76663f2f340276a063b6913",
-      "run_at": "2026-12-04T05:56:20Z",
+      "run_at": "2026-12-04T07:21:45Z",
       "verified": 45,
       "errors": 0,
       "exit_code": 0,
@@ -4505,7 +4505,7 @@
       "state": "current",
       "file_sha256_now": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
       "file_sha256_at_run": "dedcbee559acab04d557daaebd461bd200a25f3beb3d3e4b86a1646c90102df6",
-      "run_at": "2026-12-04T05:56:23Z",
+      "run_at": "2026-12-04T07:21:47Z",
       "verified": 47,
       "errors": 0,
       "exit_code": 0,
@@ -4662,7 +4662,7 @@
       "state": "current",
       "file_sha256_now": "9f7723973f4c18b02f9cab1edebbc454ffb1e3be44551daa6064d7824b203f77",
       "file_sha256_at_run": "9f7723973f4c18b02f9cab1edebbc454ffb1e3be44551daa6064d7824b203f77",
-      "run_at": "2026-12-04T05:56:24Z",
+      "run_at": "2026-12-04T07:21:49Z",
       "verified": 31,
       "errors": 0,
       "exit_code": 0,
@@ -4769,7 +4769,7 @@
       "state": "current",
       "file_sha256_now": "797b84005ca5723cc182bfbeea31867bfec42c25d3ecbf1f7e938b6129894b0a",
       "file_sha256_at_run": "797b84005ca5723cc182bfbeea31867bfec42c25d3ecbf1f7e938b6129894b0a",
-      "run_at": "2026-12-04T05:56:23Z",
+      "run_at": "2026-12-04T07:21:47Z",
       "verified": 19,
       "errors": 0,
       "exit_code": 0,
@@ -4851,7 +4851,7 @@
       "state": "current",
       "file_sha256_now": "dcb462295d8e4e802073cc73ac1ad538dfc1f640159b23e8318b75540066b80f",
       "file_sha256_at_run": "dcb462295d8e4e802073cc73ac1ad538dfc1f640159b23e8318b75540066b80f",
-      "run_at": "2026-12-04T05:55:59Z",
+      "run_at": "2026-12-04T07:21:24Z",
       "verified": 20,
       "errors": 0,
       "exit_code": 0,
@@ -6021,11 +6021,11 @@
   "sources": [
     {
       "path": "docs/mpl-verification-targets.md",
-      "sha256": "09f76f4da6294e3d879a9cd52c60f572117f2eda695a2e55030fe8acb5c71c03"
+      "sha256": "33ca0f54be6b31ea4c443f913fc27576c94b4e3fa4a8fc0843d8d16f770bd2ae"
     },
     {
       "path": "docs/mpl-verification-targets/01-threat-driven.md",
-      "sha256": "cdf60a0e2d451cb37d62ed2c5b153b4a59a65da02e8946c8a922e537ab2abb12"
+      "sha256": "f6307d9c0db4e65c1c1919bc1a213b08d14f2100ef9007d5112a57a05b5c5bd2"
     },
     {
       "path": "docs/mpl-verification-targets/02-capability-driven.md",
@@ -6041,7 +6041,7 @@
     },
     {
       "path": "verus-proofs/README.md",
-      "sha256": "5264ba75db646c975329853a9c582cfc274c21de534d6ea7235da317b65fefab"
+      "sha256": "971b8073b333387370ba873cfb19dd81e9f023820859be970907e99bd2b6270b"
     },
     {
       "path": "verus-proofs/README-t03-t05.md",
@@ -6101,7 +6101,7 @@
     },
     {
       "path": "verus-proofs/t26_transient_secret_buffers.rs",
-      "sha256": "8f8a7bac19b0a9a7e0e0afc972f8317bdb246abdd717baf8660e8152fcac5c0f"
+      "sha256": "9b4c4364d26ebb21b3f71c9af72556aad20d7be27d22f974c1b43cacf957e460"
     },
     {
       "path": "verus-proofs/t10_compute_aad_uuid.rs",
@@ -6169,7 +6169,7 @@
     },
     {
       "path": "dashboard/plain-english.json",
-      "sha256": "6ab59ed2f6e38b383141e38dc761266c6d64ed162dee56575cf904caa2744637"
+      "sha256": "fc1b57a30e708b74f9b87727112461e0073032f6874ff1829cc27e4b6b014fd7"
     }
   ]
 }
