@@ -56,7 +56,13 @@ The library's own wording of this context: profile appendix `domain.md` §Threat
    - Identify existing mitigations from the specification/code
    - Document residual risks
 
-6. **Generate Recommendations:** Provide actionable recommendations categorized by:
+6. **Build Attack Trees:** For each main STRIDE threat, decompose it into concrete exploitation paths:
+   - Take the attacker goal (the STRIDE threat) as the root
+   - Decompose into sub-goals using known attack patterns from the literature, down to leaf paths
+   - Annotate each leaf with feasibility, detectability and existing mitigation (cite the spec section and, where present, the annotated code or test, profile `traceability`)
+   - Name the threat ids each path reaches, so every path ties back to the threat table; a tree that names no STRIDE id gets an empty list and a note saying why
+   - An attack tree describes how an attacker could reach a goal. It is not a proof and carries no honesty-ladder level
+7. **Generate Recommendations:** Provide actionable recommendations categorized by:
    - Configuration hardening
    - Implementation improvements
    - Operational practices
