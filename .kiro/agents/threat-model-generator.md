@@ -80,11 +80,12 @@ Generate a markdown document with these sections:
 5. Trust Boundaries table
 6. Data Flow Diagrams (ASCII art)
 7. Threat Identification (STRIDE tables)
-8. Threat Analysis and Mitigations (detailed per-threat analysis)
-9. Implementation-Specific Considerations
-10. Residual Risks table
-11. Recommendations (configuration, implementation, operational)
-12. References
+8. Attack Trees (one per attacker goal: paths, leaf annotations, and the threat ids each tree reaches)
+9. Threat Analysis and Mitigations (detailed per-threat analysis)
+10. Implementation-Specific Considerations
+11. Residual Risks table
+12. Recommendations (configuration, implementation, operational)
+13. References
 
 ## Structured threat register
 In the same run as the markdown, write the structured threat register to the file at profile `artifacts.dashboard.threat_register`. The verification dashboard reads it (generator: profile `artifacts.dashboard.generator`; field list: the README next to the generator). The register mirrors the markdown: same ids, same text, and every item names its source section (`source: "<doc> §<n>"`). If the doc and the register disagree, the dashboard's drift checks report it, so never let one silently replace the other.
@@ -95,7 +96,7 @@ Write these top-level keys:
 - `adversary_models` (`AM-*`) and `threat_actors` (`TA-*`): id, name, capabilities, components. Which actors apply to a threat is optional on the threat (`actors`, null allowed).
 - `trust_boundaries`: both id sets, the threat model's own and the profile's `trust_boundaries[].id`, each entry with `set` and `maps_to` linking it to the other set. Never rename either set.
 - `threats`: the STRIDE table rows. Each has id, stride, title, assets, boundaries, entry_point, actors, `components` (crate tag required; module tags optional), scope (`in_scope` or `out_of_scope` with `scope_reason`), severity, likelihood (null when the doc does not rate it), residual_risks, `spec_mitigation` as text, and `relies_on` entries of the form {check, where, boundary}.
-- `attack_trees`: each tree as its own item (`AT<n>`) with the threats it reaches.
+- `attack_trees`: each tree as its own item (`AT<n>`): id, name, `stride_goal`, the `threats` it reaches (an empty list when the tree names no STRIDE id, with an optional `note` saying why), `components` and `source`.
 - `residual_risks`: id, risk, severity, threats.
 - `target_links`: one entry per target-to-threat link from the doc's targets table, with `relation` (`mitigates`, `limits` or `related`) and `relies_on_text` saying what the link relies on.
 
