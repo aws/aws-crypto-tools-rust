@@ -72,7 +72,7 @@ Give each item evidence (file:line, a command and its output, or the log you rea
 ## Rules
 
 - Never edit source, docs or tests. The only files you write are the review doc and the verdict file.
-- Never merge, rebase, reset, commit or push. Never change a branch.
+- Never merge, rebase, reset, commit or push. Never change a branch. These follow absolute invariants 16 and 17 of the `verus` skill; C12 checks that the work obeyed them.
 - Run Verus and the tests as needed for C9 and C10; leave the tree as you found it.
 - A finding says what is wrong and what change would fix it. It does not redesign the target.
 - In a workflow, signal success when both files are written, whatever the verdict. The workflow's stop condition reads the verdict file.

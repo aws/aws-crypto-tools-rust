@@ -29,6 +29,7 @@ All agents share:
 - The same shared constants (algorithm suite IDs, IV/tag lengths, key lengths): profile appendix `domain.md` §Message format and constants
 - The same shipped implementation: the crates in profile `crates[]`. Decision cores live inside `verus! { }` in the shipped files of crates with `verus_enabled: true`; the async readers around them stay as unverified adapters. Each Verus-checked crate is verified by its own run, and its `verus!` cores are not visible to another crate's run. A crate with `verus_enabled: false` is built with plain rustc and is **not** Verus-checked.
 - The same honesty ladder, mutation-testing rule and stop-and-report rule, defined once in the `verus` skill (`.kiro/skills/verus/SKILL.md`)
+- The same worktree-by-default and no-merge/no-push-without-approval rules (absolute invariants 16 and 17 in the `verus` skill; mechanics in `.kiro/verification-toolkit/recipes/R1-prove-target.md`)
 - The same capability map and provability gate at `.kiro/agents/verus-capabilities.md` (in-crate constraints, what is already proven, what is not provable here)
 - The same in-crate idioms, recorded in the Idioms section of the `verus` skill and in profile appendix `idioms.md`
 

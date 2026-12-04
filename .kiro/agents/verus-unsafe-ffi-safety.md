@@ -30,6 +30,7 @@ All agents share:
 - The same shared constants (algorithm suite IDs, IV/tag/key lengths): profile appendix `domain.md` §Message format and constants
 - The same implementation grounding: the crates in profile `crates[]` (`role`, `verus_enabled`). The boundary crate calls the third-party crypto library and holds the trusted specs for it (profile `tcb.modules`). A crate with `verus_enabled: false` is built with plain rustc
 - The same honesty ladder, trusted-boundary rules and stop-and-report rule, defined once in the `verus` skill (`.kiro/skills/verus/SKILL.md`)
+- The same worktree-by-default and no-merge/no-push-without-approval rules (absolute invariants 16 and 17 in the `verus` skill; mechanics in `.kiro/verification-toolkit/recipes/R1-prove-target.md`)
 - The same capability map and provability gate at `.kiro/agents/verus-capabilities.md`
 
 ## The trusted third-party boundary
