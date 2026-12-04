@@ -1,0 +1,1050 @@
+# Structured threat register for the ESDK dashboard.
+# Mirrors docs/threat-model.md (the threat-model-generator output); every item names
+# its source section. Ids are the doc's ids. No ladder levels are stored here: the
+# dashboard generator copies them from the status data (profile targets[].parts,
+# cross-checked against docs/verus-proofs-report.md section 3).
+# target_links are the register's side only (docs/threat-model.md §14); links that
+# only the recommendations YAML has are left out on purpose so the
+# threat-links-agree check shows the difference.
+# Component ids: crate name, or crate + '::' + Rust module path; external nodes are
+# the ids in components.yaml externals. MPL modules are never tagged.
+
+schema_version: 1
+# The register has not been reviewed by a person yet.
+review: pending
+# Last `against `<sha>`` on the **Revised:** line of docs/threat-model.md (line 6).
+baseline: "9964b20b"
+
+assets:
+  - id: A1
+    name: "Plaintext data"
+    confidentiality: "Critical"
+    integrity: "Critical"
+    availability: "High"
+    components: [aws-esdk]
+    source: "docs/threat-model.md §4"
+  - id: A2
+    name: "Plaintext data key"
+    confidentiality: "Critical"
+    integrity: "Critical"
+    availability: "High"
+    components: ["aws-esdk::secret", "aws-esdk::key_derivation"]
+    source: "docs/threat-model.md §4"
+  - id: A3
+    name: "Derived encryption key"
+    confidentiality: "Critical"
+    integrity: "Critical"
+    availability: "High"
+    components: ["aws-esdk::key_derivation", "aws-esdk::secret"]
+    source: "docs/threat-model.md §4"
+  - id: A4
+    name: "Signing key (ECDSA private key)"
+    confidentiality: "Critical"
+    integrity: "Critical"
+    availability: "Medium"
+    components: ["aws-esdk::encrypt", "aws-mpl-primitives::ecdsa"]
+    source: "docs/threat-model.md §4"
+  - id: A5
+    name: "Encryption context"
+    confidentiality: "Low (public)"
+    integrity: "Critical"
+    availability: "Medium"
+    components: ["aws-esdk::message::encryption_context"]
+    source: "docs/threat-model.md §4"
+  - id: A6
+    name: "Encrypted message (ciphertext)"
+    confidentiality: "Low"
+    integrity: "Critical"
+    availability: "High"
+    components: ["aws-esdk::message"]
+    source: "docs/threat-model.md §4"
+  - id: A7
+    name: "KMS CMK / wrapping keys"
+    confidentiality: "Critical"
+    integrity: "Critical"
+    availability: "High"
+    components: [aws-crypto-mpl, "ext::aws-kms"]
+    scope: out_of_scope
+    scope_reason: "profile scope.out_of_scope: 'Underlying KMS security'; 'Internals of the MPL keyrings, CMMs, key stores and caches (trusted dependency)'"
+    source: "docs/threat-model.md §4"
+  - id: A8
+    name: "Branch keys (hierarchical keyring)"
+    confidentiality: "Critical"
+    integrity: "Critical"
+    availability: "High"
+    components: [aws-crypto-mpl, "ext::dynamodb"]
+    scope: out_of_scope
+    scope_reason: "profile scope.out_of_scope: 'Internals of the MPL keyrings, CMMs, key stores and caches (trusted dependency)'"
+    source: "docs/threat-model.md §4"
+  - id: A9
+    name: "AWS credentials (IAM)"
+    confidentiality: "Critical"
+    integrity: "Critical"
+    availability: "High"
+    components: [aws-crypto-mpl, "ext::aws-kms"]
+    scope: out_of_scope
+    scope_reason: "profile scope.out_of_scope: 'Underlying KMS security'; docs/threat-model.md §2 also puts AWS IAM policy correctness out of scope"
+    source: "docs/threat-model.md §4"
+  - id: A10
+    name: "Commit key"
+    confidentiality: "Medium"
+    integrity: "Critical"
+    availability: "Medium"
+    components: ["aws-esdk::key_derivation", "aws-esdk::message::header"]
+    source: "docs/threat-model.md §4"
+
+adversary_models:
+  - id: AM-network
+    name: "Network (Dolev-Yao)"
+    capabilities: "Intercept, inject, replay messages on untrusted channel"
+    relevant_attacks: "Frame reordering, EDK substitution, message replay"
+    components: ["aws-esdk::message"]
+    source: "docs/threat-model.md §5"
+  - id: AM-local
+    name: "Local"
+    capabilities: "Read process memory, timing measurements, core dumps"
+    relevant_attacks: "Side-channel attacks, key extraction from RAM"
+    components: ["aws-esdk::secret"]
+    source: "docs/threat-model.md §5"
+  - id: AM-insider
+    name: "Insider"
+    capabilities: "Access to some key material, SDK configuration"
+    relevant_attacks: "Operational misuse, discovery keyring abuse"
+    components: ["aws-esdk::client", aws-crypto-mpl]
+    source: "docs/threat-model.md §5"
+  - id: AM-supply-chain
+    name: "Supply Chain"
+    capabilities: "Modify dependencies, build artifacts"
+    relevant_attacks: "Backdoor injection via compromised crates"
+    components: [aws-mpl-primitives, aws-lc-rs]
+    source: "docs/threat-model.md §5"
+
+threat_actors:
+  - id: TA-network
+    name: "Network Attacker"
+    kind: threat
+    adversary_model: AM-network
+    capabilities: "Can observe, modify, replay messages in transit"
+    components: ["aws-esdk::message"]
+    source: "docs/threat-model.md §5 Threat Actors (Adversary Model column: Dolev-Yao)"
+  - id: TA-insider
+    name: "Malicious Insider"
+    kind: threat
+    adversary_model: AM-insider
+    capabilities: "May have access to some keys but not all"
+    components: ["aws-esdk::client"]
+    source: "docs/threat-model.md §5 Threat Actors (Adversary Model column: Insider)"
+  - id: TA-keyring
+    name: "Compromised Keyring"
+    kind: threat
+    adversary_model: AM-local
+    capabilities: "Can provide malicious key material"
+    components: [aws-crypto-mpl, "aws-esdk::secret"]
+    note: "The doc's Adversary Model column says 'Local/Insider'; the register keeps AM-local as the primary model."
+    source: "docs/threat-model.md §5 Threat Actors (Adversary Model column: Local/Insider)"
+  - id: TA-ciphertext
+    name: "Ciphertext Attacker"
+    kind: threat
+    adversary_model: AM-network
+    capabilities: "Can modify, reorder, splice ciphertexts"
+    components: ["aws-esdk::message"]
+    source: "docs/threat-model.md §5 Threat Actors (Adversary Model column: Dolev-Yao)"
+  - id: TA-supply-chain
+    name: "Supply Chain Attacker"
+    kind: threat
+    adversary_model: AM-supply-chain
+    capabilities: "Can inject malicious code into crypto operations"
+    components: [aws-mpl-primitives, aws-lc-rs]
+    source: "docs/threat-model.md §5 Threat Actors (Adversary Model column: Supply Chain)"
+  - id: TA-encryptor
+    name: "Encryptor"
+    kind: legitimate
+    adversary_model: null
+    description: "Application performing encryption"
+    capabilities: "Has access to CMM/keyring, plaintext"
+    components: ["aws-esdk::encrypt"]
+    source: "docs/threat-model.md §5 Legitimate Actors"
+  - id: TA-decryptor
+    name: "Decryptor"
+    kind: legitimate
+    adversary_model: null
+    description: "Application performing decryption"
+    capabilities: "Has access to CMM/keyring, ciphertext"
+    components: ["aws-esdk::decrypt"]
+    source: "docs/threat-model.md §5 Legitimate Actors"
+  - id: TA-kms-admin
+    name: "KMS Administrator"
+    kind: legitimate
+    adversary_model: null
+    description: "Manages KMS key policies"
+    capabilities: "Controls who can use wrapping keys"
+    components: ["ext::aws-kms"]
+    source: "docs/threat-model.md §5 Legitimate Actors"
+  - id: TA-sdk-operator
+    name: "SDK Operator"
+    kind: legitimate
+    adversary_model: null
+    description: "Configures ESDK client"
+    capabilities: "Sets commitment policy, max EDK count"
+    components: ["aws-esdk::client"]
+    source: "docs/threat-model.md §5 Legitimate Actors"
+
+# Two id sets: the threat model's TB1-TB6 (docs/threat-model.md §6) and the
+# profile's TB-* ids, listed by reference only (the generator reads their text
+# from profile trust_boundaries). maps_to is written on both sides.
+trust_boundaries:
+  - id: TB1
+    set: threat_model
+    what: "Application ↔ ESDK"
+    from: "Caller code"
+    to: "ESDK library"
+    data_crossing: "Plaintext, encryption context"
+    maps_to: [TB-stream, TB-shim]
+    components: ["ext::caller-io", "ext::cpp-callers", "aws-esdk::client"]
+    source: "docs/threat-model.md §6"
+  - id: TB2
+    set: threat_model
+    what: "ESDK ↔ AWS KMS"
+    from: "ESDK process"
+    to: "AWS KMS service (network)"
+    data_crossing: "Data key encrypt/decrypt requests"
+    maps_to: [TB-kms, TB-mpl]
+    components: [aws-crypto-mpl, "ext::aws-kms"]
+    source: "docs/threat-model.md §6"
+  - id: TB3
+    set: threat_model
+    what: "ESDK ↔ Local Keys"
+    from: "ESDK process"
+    to: "Filesystem / HSM"
+    data_crossing: "Raw wrapping key material"
+    maps_to: [TB-mpl]
+    components: [aws-crypto-mpl]
+    source: "docs/threat-model.md §6"
+  - id: TB4
+    set: threat_model
+    what: "Encrypt Host ↔ Decrypt Host"
+    from: "Encryptor"
+    to: "Network / storage"
+    data_crossing: "Encrypted message bytes"
+    maps_to: [TB-stream]
+    components: ["ext::caller-io", "aws-esdk::message"]
+    source: "docs/threat-model.md §6"
+  - id: TB5
+    set: threat_model
+    what: "ESDK ↔ DynamoDB (Keystore)"
+    from: "ESDK process"
+    to: "DynamoDB service"
+    data_crossing: "Branch key material"
+    maps_to: [TB-mpl]
+    components: [aws-crypto-mpl, "ext::dynamodb"]
+    note: "TB-mpl here means the DynamoDB key store inside the MPL."
+    source: "docs/threat-model.md §6"
+  - id: TB6
+    set: threat_model
+    what: "Process Memory ↔ OS"
+    from: "ESDK runtime"
+    to: "Operating system"
+    data_crossing: "Key material in RAM"
+    maps_to: [TB-zeroize, TB-A]
+    components: ["aws-esdk::secret", zeroize]
+    source: "docs/threat-model.md §6"
+  - id: TB-aws-lc-rs
+    set: profile
+    maps_to: []
+    note: "no threat-model boundary; crypto dependency"
+  - id: TB-mpl
+    set: profile
+    maps_to: [TB2, TB3, TB5]
+  - id: TB-kms
+    set: profile
+    maps_to: [TB2]
+  - id: TB-shim
+    set: profile
+    maps_to: [TB1]
+  - id: TB-A
+    set: profile
+    maps_to: [TB6]
+  - id: TB-stream
+    set: profile
+    maps_to: [TB1, TB4]
+  - id: TB-zeroize
+    set: profile
+    maps_to: [TB6]
+
+# docs/threat-model.md §8 tables. severity/likelihood: the §10 attribute table when
+# the threat has one, else the Appendix A matrix (impact column as severity), else null.
+# A threat with no `mitigates` link and not outside the library (some tag is an
+# esdk/prim/shim component) carries no_target_category, a plain-language
+# no_target_reason and its no_target_source. Categories: gap (shown as "No
+# verification target"; a real gap), by_design (the format or spec accepts it),
+# trusted_dependency ("Trusted to crypto and dependencies": the defense rests on
+# aws-lc-rs or a trusted MPL keyring/CMM; the value is not `trusted`, which is a
+# ladder level), not_provable ("Cannot be proven by Verus": a property Verus does
+# not check, such as a code-review question), not_applicable. The generator check no-target-category fails when
+# one is missing and warns when a mitigated threat carries one.
+threats:
+  # ---- Spoofing (§8.1)
+  - id: S1
+    stride: S
+    title: "KMS endpoint spoofing"
+    assets: []
+    boundaries: [TB2]
+    entry_point: "DNS hijacking, TLS downgrade"
+    actors: null
+    components: [aws-crypto-mpl, "ext::aws-kms"]
+    scope: out_of_scope
+    scope_reason: "profile scope.out_of_scope: 'Underlying KMS security'; docs/threat-model.md §2 puts network transport security (assumed TLS) out of scope"
+    severity: "High"
+    likelihood: "Low"
+    spec_mitigation: null
+    source: "docs/threat-model.md §8.1; severity and likelihood from Appendix A"
+  - id: S2
+    stride: S
+    title: "Forged encrypted message (impersonate encryptor)"
+    assets: []
+    boundaries: [TB4]
+    entry_point: "Network/storage access"
+    actors: null
+    components: ["aws-esdk::message::header_auth", "aws-esdk::message::body::body_decrypt", "aws-esdk::message::footer"]
+    severity: "High"
+    likelihood: "Medium"
+    spec_mitigation: "AES-GCM authentication tags on header and every frame; ECDSA signature in footer (signing suites); key commitment binds the message to a data key."
+    no_target_category: trusted_dependency
+    no_target_reason: "Catching a forged message rests on the AES-GCM tags and the ECDSA signature, which are computed and checked by aws-lc-rs and trusted. VR-015 limits it for signed suites only: the footer signature is verified before the final plaintext is released."
+    no_target_source: "docs/threat-model.md §10.1 S2 (implementation mitigation: aws-lc-rs); §14 note under the table (VR-015 limits S2)"
+    source: "docs/threat-model.md §8.1; §10.1 S2"
+  - id: S3
+    stride: S
+    title: "Malicious keyring returning attacker-controlled data key"
+    assets: []
+    boundaries: [TB1]
+    entry_point: "Compromised dependency or plugin"
+    actors: null
+    components: ["aws-esdk::secret", aws-crypto-mpl]
+    severity: "High"
+    likelihood: "Low"
+    spec_mitigation: null
+    no_target_category: trusted_dependency
+    no_target_reason: "The keyring is a trusted MPL component chosen by the caller, and it supplies the data key; the ESDK cannot check that the key is honest. VR-011 only keeps the ESDK from leaking the key (limits)."
+    no_target_source: "docs/threat-model.md §8.1; §13 RR5; §14 row 8 (VR-011; keyrings/CMMs trusted)"
+    source: "docs/threat-model.md §8.1; severity and likelihood from Appendix A"
+  - id: S4
+    stride: S
+    title: "Credential theft allowing unauthorized KMS calls"
+    assets: []
+    boundaries: [TB2]
+    entry_point: "Leaked IAM credentials"
+    actors: null
+    components: [aws-crypto-mpl, "ext::aws-kms"]
+    scope: out_of_scope
+    scope_reason: "profile scope.out_of_scope: 'Underlying KMS security'; docs/threat-model.md §2 puts AWS IAM policy correctness out of scope"
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    source: "docs/threat-model.md §8.1"
+  # ---- Tampering (§8.2)
+  - id: T1
+    stride: T
+    title: "Message header modification (algorithm suite downgrade)"
+    assets: [A6]
+    boundaries: [TB4]
+    entry_point: "TB4"
+    actors: null
+    # §10.1 T1 names esdk/src/decrypt_gate.rs and, for VR-020, esdk/src/decrypt.rs.
+    components: ["aws-esdk::message::header", "aws-esdk::message::header_auth", "aws-esdk::decrypt_gate", "aws-esdk::decrypt"]
+    severity: "Critical"
+    likelihood: "Medium (requires message access)"
+    residual_risks: []
+    spec_mitigation: "Header auth tag (AES-GCM) over the whole header body; commitment policy rejects disallowed suites before processing; encryption context is in the header AAD."
+    relies_on:
+      - check: "AES-GCM accepts only a valid header tag"
+        where: "prim/src/lib.rs"
+        boundary: TB-aws-lc-rs
+    notes: "Appendix A places T1 in the High-impact column; §10.1 says Severity Critical."
+    source: "docs/threat-model.md §8.2; §10.1 T1"
+  - id: T2
+    stride: T
+    title: "Frame reordering or deletion"
+    assets: [A6]
+    boundaries: [TB4]
+    entry_point: "TB4"
+    actors: null
+    # body_encrypt: the encrypt side numbers frames (EncryptFrameSeq), writes the sequence
+    # number and the final-frame marker (write_frame_prefix) and passes them to body_aad
+    # (construct_frame); decrypt can only detect reordering or truncation against those.
+    components: ["aws-esdk::message::body::body_decrypt", "aws-esdk::message::body::body_aad", "aws-esdk::message::body::body_encrypt"]
+    severity: "High"
+    likelihood: "Medium"
+    spec_mitigation: "Each frame's AAD includes message ID, sequence number and content length; sequence numbers must be sequential; the final frame is marked."
+    source: "docs/threat-model.md §8.2; §10.1 T2/T3"
+  - id: T3
+    stride: T
+    title: "Frame splicing across messages"
+    assets: [A6]
+    boundaries: [TB4]
+    entry_point: "TB4"
+    actors: null
+    # body_encrypt: construct_frame passes the header's message ID to body_aad for every
+    # frame; that binding is what makes a frame from another message fail on decrypt.
+    components: ["aws-esdk::message::body::body_decrypt", "aws-esdk::message::body::body_aad", "aws-esdk::message::body::body_encrypt"]
+    severity: "High"
+    likelihood: "Medium"
+    spec_mitigation: "Each frame's AAD includes the random per-message message ID, so a spliced frame fails AAD verification."
+    source: "docs/threat-model.md §8.2; §10.1 T2/T3"
+  - id: T4
+    stride: T
+    title: "EDK substitution (swap encrypted data key)"
+    assets: [A6]
+    boundaries: [TB4]
+    entry_point: "TB4"
+    actors: null
+    # aws-esdk::decrypt_gate added with the VR-002 -> T4 link: VR-002's order proof lives there (as for T1, T6).
+    components: ["aws-esdk::message::encrypted_data_keys", "aws-esdk::message::header_auth", "aws-esdk::decrypt_gate"]
+    severity: "High"
+    likelihood: "Medium"
+    spec_mitigation: null
+    source: "docs/threat-model.md §8.2; severity and likelihood from Appendix A"
+  - id: T5
+    stride: T
+    title: "Encryption context modification"
+    assets: [A5]
+    boundaries: [TB4]
+    entry_point: "TB4"
+    actors: null
+    # aws-esdk::decrypt_gate added with the VR-002 -> T5 link: VR-002's order proof lives there (as for T1, T6).
+    components: ["aws-esdk::message::encryption_context", "aws-esdk::decrypt", "aws-esdk::decrypt_gate"]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    notes: "§8.2 note at 9964b20b: the encryption context is authenticated through the header AAD (T1); VR-020 bears on it."
+    source: "docs/threat-model.md §8.2 (table and the T5 status note)"
+  - id: T6
+    stride: T
+    title: "Auth tag truncation or modification"
+    assets: [A6]
+    boundaries: [TB4]
+    entry_point: "TB4"
+    actors: null
+    components: ["aws-esdk::message::header_auth", "aws-esdk::message::body::body_decrypt", "aws-esdk::decrypt_gate"]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    source: "docs/threat-model.md §8.2"
+  - id: T7
+    stride: T
+    title: "Footer signature removal"
+    assets: [A6]
+    boundaries: [TB4]
+    entry_point: "TB4"
+    actors: null
+    components: ["aws-esdk::message::footer", "aws-esdk::decrypt_gate"]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    source: "docs/threat-model.md §8.2"
+  - id: T8
+    stride: T
+    title: "Commit key manipulation"
+    assets: [A10]
+    boundaries: [TB4]
+    entry_point: "TB4"
+    actors: null
+    components: ["aws-esdk::message::header", "aws-esdk::decrypt_gate", "aws-esdk::key_derivation"]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    source: "docs/threat-model.md §8.2"
+  # ---- Repudiation (§8.3)
+  - id: R1
+    stride: R
+    title: "Encryptor denies creating message (no signature)"
+    assets: [A6]
+    boundaries: []
+    entry_point: "Algorithm suite without ECDSA"
+    actors: null
+    components: ["aws-esdk::encrypt", "aws-esdk::encrypt_gate"]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    no_target_category: by_design
+    no_target_reason: "The spec allows suites without an ECDSA signature, and a message under such a suite carries no proof of who created it. VR-019 narrows this for signing suites only (limits)."
+    no_target_source: "docs/threat-model.md §8.3; §14 note under the table (VR-019 limits R1)"
+    source: "docs/threat-model.md §8.3"
+  - id: R2
+    stride: R
+    title: "Message forgery by decryptor with key access"
+    assets: [A6]
+    boundaries: []
+    entry_point: "Shared symmetric key material"
+    actors: null
+    components: [aws-esdk]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    no_target_category: by_design
+    no_target_reason: "Anyone who can decrypt holds the same symmetric data key and can create a valid message under a suite without a signature. This is inherent to symmetric keys; only signing suites prevent it."
+    no_target_source: "docs/threat-model.md §8.3 (entry point 'Shared symmetric key material'); §10.1 S2 residual risk"
+    source: "docs/threat-model.md §8.3"
+  - id: R3
+    stride: R
+    title: "Streaming plaintext consumed before signature verified"
+    assets: [A1]
+    boundaries: []
+    entry_point: "Streaming API misuse"
+    actors: null
+    components: ["aws-esdk::decrypt_gate", "aws-esdk::message::body::body_decrypt", "aws-esdk::encrypt_gate"]
+    severity: "High"
+    likelihood: "Medium (API misuse)"
+    spec_mitigation: "Plaintext from the final frame must not be released until signature verification completes; released plaintext is not signed until the operation finishes; a configuration to fail on signed suites when streaming."
+    relies_on:
+      - check: "aws-lc-rs ECDSA signature verification"
+        where: "prim/src/ecdsa.rs"
+        boundary: TB-aws-lc-rs
+      - check: "MPL rejects a signing suite without a signing key (encrypt side, VR-019 F1)"
+        where: "mpl/src/"
+        boundary: TB-mpl
+    notes: "Appendix A places R3 in the Medium-impact column; §10.2 says Severity High. §10.2 also puts the encrypt side (VR-019, encrypt_gate) under R3."
+    source: "docs/threat-model.md §8.3; §10.2 R3"
+  # ---- Information Disclosure (§8.4)
+  - id: I1
+    stride: I
+    title: "Plaintext data key leaked from memory"
+    assets: [A2]
+    boundaries: [TB6]
+    entry_point: "TB6, memory dump, core dump"
+    actors: null
+    components: ["aws-esdk::secret", aws-crypto-mpl]
+    severity: "Critical (if exploited)"
+    likelihood: "Low"
+    spec_mitigation: "Plaintext data key should be immutable and should offer an interface to zero it after use."
+    relies_on:
+      - check: "#[derive(Zeroize, ZeroizeOnDrop)] on the secret types"
+        where: "esdk/src/secret.rs"
+        boundary: TB-zeroize
+    notes: "Appendix A places I1 in the Medium-impact column; §10.2 says Severity Critical (if exploited)."
+    source: "docs/threat-model.md §8.4; §10.2 I1"
+  - id: I2
+    stride: I
+    title: "Encryption context reveals sensitive metadata"
+    assets: [A5]
+    boundaries: []
+    entry_point: "Header stored in cleartext"
+    actors: null
+    components: ["aws-esdk::message::encryption_context"]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    no_target_category: by_design
+    no_target_reason: "The encryption context is stored in the message header in plaintext by design (asset A5 is rated public). Callers must not put sensitive data in it."
+    no_target_source: "docs/threat-model.md §4 (A5 confidentiality 'Low (public)'); §8.4; §15 ('EC is stored in cleartext')"
+    source: "docs/threat-model.md §8.4"
+  - id: I3
+    stride: I
+    title: "Frame length reveals plaintext size"
+    assets: [A1]
+    boundaries: []
+    entry_point: "Ciphertext length analysis"
+    actors: null
+    components: ["aws-esdk::message::body::body_encrypt"]
+    severity: "Low"
+    likelihood: "High (always observable)"
+    spec_mitigation: null
+    notes: "Appendix A places I3 in the Medium-likelihood row; §10.3 says Likelihood High (always observable)."
+    no_target_category: by_design
+    no_target_reason: "Frame lengths are visible in the message format, so the ciphertext length shows the plaintext size. The spec has no padding; callers who need to hide the length must pad first (accepted risk RR3)."
+    no_target_source: "docs/threat-model.md §10.3 I3; §13 RR3"
+    source: "docs/threat-model.md §8.4; §10.3 I3"
+  - id: I4
+    stride: I
+    title: "Timing side-channels in crypto operations"
+    assets: [A2]
+    boundaries: [TB6]
+    entry_point: "TB6, local process observation"
+    actors: null
+    components: ["aws-esdk::message::header", aws-lc-rs]
+    severity: "Medium"
+    likelihood: "Low"
+    spec_mitigation: null
+    relies_on:
+      - check: "aws_lc_rs::constant_time::verify_slices_are_equal (commit-key compare)"
+        where: "esdk/src/message/header.rs"
+        boundary: TB-aws-lc-rs
+    notes: "Appendix A places I4 in the Low-impact column; §10.3 says Severity Medium."
+    no_target_category: trusted_dependency
+    no_target_reason: "The defense is the constant-time tag and commit-key comparison in aws-lc-rs, which is trusted; Verus does not model timing. Microarchitectural side channels are outside the application's control."
+    no_target_source: "docs/threat-model.md §10.3 I4"
+    source: "docs/threat-model.md §8.4; §10.3 I4"
+  - id: I5
+    stride: I
+    title: "Key material persists in memory after use"
+    assets: [A2, A3]
+    boundaries: [TB6]
+    entry_point: "TB6, memory forensics"
+    actors: null
+    components: ["aws-esdk::secret", aws-crypto-mpl]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    relies_on:
+      - check: "#[derive(Zeroize, ZeroizeOnDrop)] on the secret types"
+        where: "esdk/src/secret.rs"
+        boundary: TB-zeroize
+    source: "docs/threat-model.md §8.4"
+  - id: I6
+    stride: I
+    title: "Error messages reveal internal state"
+    assets: [A2]
+    boundaries: []
+    entry_point: "Application logs"
+    actors: null
+    components: ["aws-esdk::error"]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    no_target_category: not_provable
+    no_target_reason: "Whether an error message reveals internal state is a code-review question, not something Verus checks. VR-011 shows that ESDK errors cannot carry the data key or message key (limits)."
+    no_target_source: "docs/threat-model.md §14 note under the table (VR-011 limits I6); docs/verification-recommendations.md VR-2026-011"
+    source: "docs/threat-model.md §8.4"
+  # ---- Denial of Service (§8.5)
+  - id: D1
+    stride: D
+    title: "Excessive EDKs forcing many KMS Decrypt calls"
+    assets: []
+    impact_text: "Availability"
+    boundaries: [TB4]
+    entry_point: "TB4 (crafted message)"
+    actors: null
+    # The EDK count is decoded by read_u16 -> be_u16 (serialize_functions); read_v1_header_body
+    # and read_v2_header_body pass max_edks to read_edks (v1/v2_header_body); the parsed list
+    # is held and returned by HeaderBody::encrypted_data_keys (header_types), which materials.rs
+    # hands to the CMM; decrypt_steps parses the header (step 1) before getting materials (step 2,
+    # the KMS calls) (decrypt).
+    components: ["aws-esdk::message::header", "aws-esdk::message::encrypted_data_keys", "aws-esdk::message::serialize_functions", "aws-esdk::message::v1_header_body", "aws-esdk::message::v2_header_body", "aws-esdk::message::header_types", "aws-esdk::decrypt"]
+    severity: "Medium"
+    likelihood: "High (easy to craft)"
+    spec_mitigation: "Client configuration for the maximum number of EDKs; decrypt must fail as soon as the EDK count exceeds the limit during parsing."
+    source: "docs/threat-model.md §8.5; §10.1 D1"
+  - id: D2
+    stride: D
+    title: "Extremely large frame count exhausting memory"
+    assets: []
+    impact_text: "Availability"
+    boundaries: [TB4]
+    entry_point: "TB4 (crafted message)"
+    actors: null
+    components: ["aws-esdk::message::body"]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    no_target_category: gap
+    no_target_reason: "The SDK has no maximum message size, so nothing bounds the memory a crafted message with very many frames can use (RR7). VR-004 and VR-005 are related only."
+    no_target_source: "docs/threat-model.md §13 RR7; §14 note under the table (rows 4 and 5)"
+    source: "docs/threat-model.md §8.5"
+  - id: D3
+    stride: D
+    title: "Malformed header causing parsing loops"
+    assets: []
+    impact_text: "Availability"
+    boundaries: [TB4]
+    entry_point: "TB4 (crafted message)"
+    actors: null
+    components: ["aws-esdk::message::header", "aws-esdk::message::header_types", "aws-esdk::message::v1_header_body", "aws-esdk::message::v2_header_body", "aws-esdk::message::serialize_functions", "aws-esdk::message::encrypted_data_keys", "aws-esdk::message::encryption_context"]
+    severity: "Medium"
+    likelihood: "Low"
+    spec_mitigation: null
+    source: "docs/threat-model.md §8.5; severity and likelihood from Appendix A"
+  - id: D4
+    stride: D
+    title: "KMS throttling via EDK flood"
+    assets: []
+    impact_text: "Availability, Cost"
+    boundaries: [TB4]
+    entry_point: "TB4"
+    actors: null
+    components: ["aws-esdk::message::header", aws-crypto-mpl]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    notes: "In scope: the ESDK's own control is the EDK count limit checked while parsing the header (§10.1 D1, §15.1); the KMS calls happen in the MPL keyrings."
+    no_target_category: gap
+    no_target_reason: "VR-007 caps the EDKs, and so the KMS calls, per message only when a maximum is configured. The default has no maximum, and nothing limits calls across many messages."
+    no_target_source: "docs/threat-model.md §14 note under the table (VR-007 limits D4)"
+    source: "docs/threat-model.md §8.5"
+  - id: D5
+    stride: D
+    title: "Cache poisoning in Caching CMM"
+    assets: [A2]
+    boundaries: [TB1]
+    entry_point: "TB1 (compromised cache)"
+    actors: null
+    components: [aws-crypto-mpl]
+    scope: out_of_scope
+    scope_reason: "profile scope.out_of_scope: 'Internals of the MPL keyrings, CMMs, key stores and caches (trusted dependency)'"
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    notes: "docs/threat-model.md §2 lists the Caching CMM in scope; this (ESDK) dashboard follows the profile scope, which treats MPL caches as a trusted dependency."
+    source: "docs/threat-model.md §8.5"
+  # ---- Elevation of Privilege (§8.6)
+  - id: E1
+    stride: E
+    title: "Algorithm suite downgrade (bypass commitment)"
+    assets: [A1]
+    boundaries: [TB4]
+    entry_point: "TB4, misconfiguration"
+    actors: null
+    components: ["aws-esdk::decrypt", "aws-esdk::encrypt", "aws-esdk::materials", aws-crypto-mpl]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    relies_on:
+      - check: "CommitmentPolicy::allows_for_decrypt in the default CMM"
+        where: "mpl/src/cmm/default_cmm.rs"
+        boundary: TB-mpl
+      - check: "CommitmentPolicy::allows_for_encrypt / allows_for_decrypt (policy type)"
+        where: "mpl/src/structures/commitment_policy.rs"
+        boundary: TB-mpl
+    notes: "Stopped by commitment-policy enforcement (§7.2 step 3: esdk/src/decrypt.rs, esdk/src/materials.rs, mpl/src/cmm/default_cmm.rs); §10.1 E3 says the policy checks remain unproven."
+    no_target_category: gap
+    no_target_reason: "A suite downgrade is stopped by the commitment-policy checks (CommitmentPolicy::allows_for_decrypt in the MPL default CMM), which are not proven. VR-001 and VR-002 are related only."
+    no_target_source: "docs/threat-model.md §14 note under the table (row 1); §10.1 E3"
+    source: "docs/threat-model.md §8.6"
+  - id: E2
+    stride: E
+    title: "Discovery keyring decrypts with unintended KMS key"
+    assets: [A1]
+    boundaries: []
+    entry_point: "Misconfiguration"
+    actors: null
+    components: [aws-crypto-mpl, "ext::aws-kms"]
+    scope: out_of_scope
+    scope_reason: "profile scope.out_of_scope: 'Internals of the MPL keyrings, CMMs, key stores and caches (trusted dependency)'; §10.2 calls it a configuration choice"
+    severity: "Medium"
+    likelihood: "Medium (misconfiguration)"
+    spec_mitigation: "Discovery keyrings support account ID and partition filters; MRK-aware discovery keyrings restrict further."
+    source: "docs/threat-model.md §8.6; §10.2 E2"
+  - id: E3
+    stride: E
+    title: "Non-committing suite allows multi-plaintext attack"
+    assets: [A1]
+    boundaries: []
+    entry_point: "Legacy compatibility"
+    actors: null
+    components: ["aws-esdk::message::header", "aws-esdk::decrypt_gate", "aws-esdk::key_derivation"]
+    severity: "Critical"
+    likelihood: "Low (requires specific conditions)"
+    spec_mitigation: "Default policy REQUIRE_ENCRYPT_REQUIRE_DECRYPT; committing suites derive a commit key stored in the header; on decrypt the derived commit key must equal the stored one."
+    relies_on:
+      - check: "CommitmentPolicy::allows_for_decrypt in the default CMM"
+        where: "mpl/src/cmm/default_cmm.rs"
+        boundary: TB-mpl
+      - check: "aws_lc_rs::constant_time::verify_slices_are_equal (constant-time commit-key compare)"
+        where: "esdk/src/message/header.rs"
+        boundary: TB-aws-lc-rs
+    notes: "§10.1 says Likelihood Low; the Appendix A matrix puts E3 in the Medium-likelihood row."
+    source: "docs/threat-model.md §8.6; §10.1 E3"
+  - id: E4
+    stride: E
+    title: "Caching CMM serves stale/compromised materials"
+    assets: [A2]
+    boundaries: []
+    entry_point: "Time-based attack"
+    actors: null
+    components: [aws-crypto-mpl]
+    scope: out_of_scope
+    scope_reason: "profile scope.out_of_scope: 'Internals of the MPL keyrings, CMMs, key stores and caches (trusted dependency)'"
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    notes: "docs/threat-model.md §2 lists the Caching CMM in scope; this (ESDK) dashboard follows the profile scope, which treats MPL caches as a trusted dependency."
+    source: "docs/threat-model.md §8.6"
+  - id: E5
+    stride: E
+    title: "Bypassing max EDK limit via message parsing race"
+    assets: [A9]
+    boundaries: [TB4]
+    entry_point: "TB4, implementation bug"
+    actors: null
+    components: ["aws-esdk::message::header", "aws-esdk::message::encrypted_data_keys"]
+    severity: null
+    likelihood: null
+    spec_mitigation: null
+    notes: "The Target column says A9 (AWS credentials) although the threat is about the EDK limit; kept as written. Not applicable: header parsing is not concurrent. It is one sequential async task with no shared mutable state (no spawn, locks, atomics or interior mutability in esdk/src); the maximum is passed by value and the count is checked before the entries are read (encrypted_data_keys.rs read_edks). A wrong check is D1 (VR-007)."
+    no_target_category: not_applicable
+    no_target_reason: "Header parsing is one sequential task with no shared mutable state, so there is no race to exploit. A wrong count check would be D1 (VR-007)."
+    no_target_source: "register E5 notes (code reading of esdk/src, encrypted_data_keys.rs read_edks)"
+    source: "docs/threat-model.md §8.6"
+
+attack_trees:
+  - id: AT1
+    name: "Recover Plaintext (Information Disclosure)"
+    stride_goal: "Information Disclosure"
+    threats: []
+    note: "The tree names no STRIDE id; its leaves are nonce reuse (counter overflow, IV generation) and ciphertext observation."
+    components: ["aws-esdk::message::body::body_encrypt", "aws-esdk::message::body::body_aad", aws-mpl-primitives]
+    source: "docs/threat-model.md §9 Attack Tree 1"
+  - id: AT2
+    name: "Process Data with Tampered Header (Tampering)"
+    stride_goal: "Tampering"
+    threats: [T1]
+    components: ["aws-esdk::message::header_auth", "aws-esdk::decrypt_gate", "aws-esdk::decrypt"]
+    source: "docs/threat-model.md §9 Attack Tree 2"
+  - id: AT3
+    name: "Multi-Plaintext via Non-Committing Suite (Elevation of Privilege)"
+    stride_goal: "Elevation of Privilege"
+    threats: [E3, E2]
+    components: ["aws-esdk::message::header", "aws-esdk::decrypt_gate", "aws-esdk::key_derivation", aws-crypto-mpl]
+    source: "docs/threat-model.md §9 Attack Tree 3"
+  - id: AT4
+    name: "Denial of Service via Malformed Message (DoS)"
+    stride_goal: "Denial of Service"
+    threats: [D1, D3, D2, D4]
+    components: ["aws-esdk::message::header", "aws-esdk::message::encrypted_data_keys", "aws-esdk::message::encryption_context", "aws-esdk::message::body::body_decrypt"]
+    source: "docs/threat-model.md §9 Attack Tree 4"
+
+residual_risks:
+  - id: RR1
+    risk: "Non-committing suites allow multi-plaintext attacks"
+    severity: "Critical"
+    threats: [E3, E1]
+    source: "docs/threat-model.md §13"
+  - id: RR2
+    risk: "Streaming plaintext misuse by callers"
+    severity: "High"
+    threats: [R3]
+    source: "docs/threat-model.md §13"
+  - id: RR3
+    risk: "Ciphertext length leaks plaintext size"
+    severity: "Low"
+    threats: [I3]
+    source: "docs/threat-model.md §13"
+  - id: RR4
+    risk: "Memory exposure via OS-level access"
+    severity: "Medium"
+    threats: [I1, I5, I4]
+    source: "docs/threat-model.md §13"
+  - id: RR5
+    risk: "Native MPL keyring/CMM/key store logic (mpl/) has no formal verification"
+    severity: "Medium"
+    threats: [S3, D5, E4]
+    source: "docs/threat-model.md §13"
+  - id: RR6
+    risk: "Discovery keyring decrypts unintended messages"
+    severity: "Medium"
+    threats: [E2]
+    source: "docs/threat-model.md §13"
+  - id: RR7
+    risk: "No maximum message size enforcement in SDK"
+    severity: "Low"
+    threats: [D2]
+    source: "docs/threat-model.md §13"
+
+# The register's side of target <-> threat links, from docs/threat-model.md only.
+# relation: mitigates (default), related, or limits.
+target_links:
+  # §14 table, row 1 (Key commitment check), Threat ID "E3, T8"; E1 is related (note under the table).
+  - target: VR-001
+    threat: E1
+    relation: related
+    relies_on_text: "commitment-policy enforcement, not the commit-key check"
+    note: "proposal confirmed by the user: E1 (suite downgrade) is stopped by the commitment-policy checks (CommitmentPolicy::allows_for_decrypt, not yet proven), not by VR-001; docs/threat-model.md §14 now lists E3, T8 and notes E1 as related"
+    source: "docs/threat-model.md §14"
+  - target: VR-001
+    threat: E3
+    relation: mitigates
+    relies_on_text: "constant-time compare trusted to aws-lc-rs; callers pass the real comparison result"
+    source: "docs/threat-model.md §14"
+  - target: VR-001
+    threat: T8
+    relation: mitigates
+    relies_on_text: "constant-time compare trusted to aws-lc-rs; callers pass the real comparison result"
+    source: "docs/threat-model.md §14"
+  # §14 row 2 (Header auth tag ordering), "T1, T4, T5, T6"; E1 and T7 are related (note under the table).
+  - target: VR-002
+    threat: T1
+    relation: mitigates
+    relies_on_text: "real tag-check result passed in; aws-lc-rs AES-GCM accepts only a valid tag"
+    source: "docs/threat-model.md §14"
+  - target: VR-002
+    threat: T6
+    relation: mitigates
+    relies_on_text: "aws-lc-rs AES-GCM accepts only a valid tag"
+    source: "docs/threat-model.md §14"
+  - target: VR-002
+    threat: T4
+    relation: mitigates
+    relies_on_text: "three layers: Verus plus the compiler prove the order (HeaderVerified exists only after the tag check returned Ok); aws-lc-rs AES-GCM (trusted) accepts only a valid tag; code reading, not a proof, for 'the AAD is raw_header ++ serialized required encryption context, and raw_header holds the EDKs and the stored encryption context' (each reader mirrors its bytes into raw_header)"
+    note: "approved: a swapped, reordered or dropped EDK changes the authenticated header bytes, and an EDK that yields another data key changes the tag key, so the header tag fails before any frame is decrypted; the keyring still decrypts the EDK first (step 2 before step 3)"
+    source: "docs/threat-model.md §14"
+  - target: VR-002
+    threat: T5
+    relation: mitigates
+    relies_on_text: "three layers: Verus plus the compiler prove the order (HeaderVerified exists only after the tag check returned Ok); aws-lc-rs AES-GCM (trusted) accepts only a valid tag; code reading, not a proof, for 'the AAD is raw_header ++ serialized required encryption context, and raw_header holds the EDKs and the stored encryption context'; the required, not-stored keys are the AAD's second part (VR-020, related)"
+    note: "approved: a TB4 attacker can change only the stored encryption context, which is in the authenticated header bytes, so the header tag fails before any frame is decrypted and before the context is returned"
+    source: "docs/threat-model.md §14"
+  - target: VR-002
+    threat: T7
+    relation: related
+    relies_on_text: "the suite ID is in raw_header (code reading); aws-lc-rs AES-GCM accepts only a valid tag"
+    note: "approved: the suite ID is under the header tag, so a switch to an unsigned suite fails the header tag (T1); removing the footer of a signed suite is stopped by VR-015"
+    source: "docs/threat-model.md §14"
+  - target: VR-002
+    threat: E1
+    relation: related
+    relies_on_text: "the suite ID is in raw_header (code reading); aws-lc-rs AES-GCM accepts only a valid tag"
+    note: "approved: a TB4 edit of the suite ID fails the header tag (T1), also under a permissive policy; the commitment-policy checks E1 names are unproven"
+    source: "docs/threat-model.md §14 (row 1 note on E1; row 2 note on the suite ID)"
+  # §14 row 3 (Header/EDK parsing safety), "D1, D3"; T1 is related (note under the table).
+  - target: VR-003
+    threat: D1
+    relation: mitigates
+    relies_on_text: "async readers over dyn Source are unverified glue"
+    source: "docs/threat-model.md §14"
+  - target: VR-003
+    threat: D3
+    relation: mitigates
+    relies_on_text: "async readers over dyn Source are unverified glue"
+    source: "docs/threat-model.md §14"
+  - target: VR-003
+    threat: T1
+    relation: related
+    relies_on_text: "header auth tag (VR-002) and the commitment policy, not the byte checks"
+    note: "approved: VR-003 rejects unsupported version/content-type/message-type bytes; a header changed to other valid values is stopped by the header auth tag (VR-002), so T1 is related, not mitigated"
+    source: "docs/threat-model.md §14"
+  # §14 row 4 (Frame sequence validation), "T2"; T3 and D2 are related (note under the table).
+  - target: VR-004
+    threat: T2
+    relation: mitigates
+    relies_on_text: "the async loop that threads expected_frame is unverified glue"
+    source: "docs/threat-model.md §14"
+  - target: VR-004
+    threat: T3
+    relation: related
+    relies_on_text: "the body AAD message-ID binding (VR-005) and the AES-GCM tag"
+    note: "approved, was mitigates: a frame spliced from another message at the same position has the expected sequence number, so VR-004 accepts it; the body AAD message ID (VR-005) stops it"
+    source: "docs/threat-model.md §14"
+  - target: VR-004
+    threat: D2
+    relation: related
+    relies_on_text: "no maximum message size in the SDK (RR7)"
+    note: "approved: the frame counter is bounded by the format (2^32 - 1); that is not a memory limit (RR7)"
+    source: "docs/threat-model.md §14"
+  # §14 row 5 (Frame construction / body serialization), "T2, T3"; D2 is related (note under the table).
+  - target: VR-005
+    threat: T2
+    relation: mitigates
+    relies_on_text: "aws-lc-rs AES-GCM tag check; the frame's sequence number and marker are passed to body_aad (code reading); with VR-004's sequence check"
+    source: "docs/threat-model.md §14"
+  - target: VR-005
+    threat: T3
+    relation: mitigates
+    relies_on_text: "aws-lc-rs AES-GCM tag check; the header's message ID is passed to body_aad (code reading); message IDs are random (trusted)"
+    source: "docs/threat-model.md §14"
+  - target: VR-005
+    threat: D2
+    relation: related
+    relies_on_text: "aes_encrypt output and the Sink / DigestWriter release"
+    note: "approved, was mitigates: VR-005 proves frame layout and no panic on encrypt; it does not bound frame count or memory (RR7)"
+    source: "docs/threat-model.md §14"
+  # §14 row 6 (AES-GCM panic freedom), "(none; D1 related)".
+  - target: VR-006
+    threat: D1
+    relation: related
+    note: "approved, was mitigates: D1 is excessive EDKs forcing many KMS Decrypt calls; VR-006 proves AES-GCM wrapper slice bounds and the length guard, which do not touch the EDK count"
+    relies_on_text: "AES key length and IV validity enforced inside aws-lc-rs"
+    source: "docs/threat-model.md §14"
+  # §14 row 7 (Key-material zeroization), "(none; I1, I5 related)" until the zeroization work is redone.
+  - target: VR-010
+    threat: I1
+    relation: related
+    relies_on_text: "the zeroize derive (trusted); the model covers removed code"
+    note: "approved, was mitigates: related until the zeroization work is redone; the only VR-010 model covers the removed write_volatile loop and proves nothing about the current derive"
+    source: "docs/threat-model.md §14"
+  - target: VR-010
+    threat: I5
+    relation: related
+    relies_on_text: "the zeroize derive (trusted); the model covers removed code"
+    note: "approved, was mitigates: related until the zeroization work is redone; the only VR-010 model covers the removed write_volatile loop and proves nothing about the current derive"
+    source: "docs/threat-model.md §14"
+  # §14 row 8 (Data-key non-disclosure), "I1, I5, S3, I6" (S3 and I6 are limits).
+  - target: VR-011
+    threat: I1
+    relation: mitigates
+    relies_on_text: "TB-A adapters, aws-lc-rs, keyrings/CMMs"
+    source: "docs/threat-model.md §14"
+  - target: VR-011
+    threat: I5
+    relation: mitigates
+    relies_on_text: "TB-A adapters, aws-lc-rs, keyrings/CMMs"
+    source: "docs/threat-model.md §14"
+  - target: VR-011
+    threat: S3
+    relation: limits
+    relies_on_text: "keyrings/CMMs are trusted"
+    note: "VR-011 keeps esdk from leaking the data key; it cannot protect against a malicious keyring (recommendations YAML VR-2026-011)."
+    source: "docs/threat-model.md §14"
+  - target: VR-011
+    threat: I6
+    relation: limits
+    relies_on_text: "compiler privacy and clippy (esdk/clippy.toml), not Verus; esdk/tests/test_error_secrets.rs; MPL error text is trusted"
+    note: "approved: esdk errors cannot carry the data key or message key (code outside secret.rs cannot format them, the secret types have no Debug, secret.rs and key_derivation.rs error messages carry lengths only); other internal state in errors is a review question"
+    source: "docs/verification-recommendations.md VR-2026-011 scope_limits"
+  # §14 verification-status bullets.
+  - target: VR-007
+    threat: D1
+    relation: mitigates
+    relies_on_text: "order before KMS calls not proven (caller side); only rejects zero when no maximum is configured (the default)"
+    note: "approved: the 'before any KMS call' ordering is code reading, not proven; the count decision itself is proven (check shared with VR-003, §14 row 3)"
+    source: "docs/threat-model.md §14 verification status"
+  - target: VR-007
+    threat: D4
+    relation: limits
+    relies_on_text: "only when a maximum is configured (default None, esdk/src/config.rs); order before KMS calls is code reading; KMS calls per EDK are MPL behaviour"
+    note: "approved: caps EDKs, and so KMS calls, per message only when a maximum is configured; caps nothing with the default, and nothing across messages"
+    source: "docs/threat-model.md §14 verification status"
+  - target: VR-015
+    threat: R3
+    relation: mitigates
+    relies_on_text: "aws-lc-rs signature verification; callers pass the real check result"
+    source: "docs/threat-model.md §14 verification status"
+  - target: VR-015
+    threat: T7
+    relation: mitigates
+    relies_on_text: "aws-lc-rs ECDSA verification; callers pass the real valid value, suite flag and key-present flag; read_footer fails on a missing or short footer (code reading); the suite ID is under the header tag (VR-002), so a switch to an unsigned suite fails there"
+    note: "approved: for a signed suite the presence gate (VR-015 (b)) requires a verification key and step 5 must verify the footer; a removed, truncated or replaced footer makes decrypt fail before the final plaintext is released; regular frames streamed earlier are AES-GCM authenticated"
+    source: "docs/threat-model.md §14 verification status"
+  - target: VR-015
+    threat: S2
+    relation: limits
+    relies_on_text: "aws-lc-rs ECDSA verification; callers pass the real valid value, suite flag and key-present flag; the keyring binds the encryption context (and so the aws-crypto-public-key verification key) to the EDK (MPL/KMS, trusted)"
+    note: "approved (limits, recommended): a TB4 attacker without key material is stopped by the AES-GCM tags, with the header tag ordered by VR-002; VR-015 covers only a data-key holder forging under a signed suite, whose forged footer fails before the final plaintext is released; the decryptor cannot require signed suites under the default policy, and unsigned suites can be forged by anyone with the data key"
+    source: "docs/threat-model.md §10.1 S2; §14 verification status"
+  - target: VR-017
+    threat: AT1
+    relation: mitigates
+    relies_on_text: "the async loop that passes each number to construct_frame is unverified"
+    source: "docs/threat-model.md §14 verification status"
+  - target: VR-019
+    threat: R3
+    relation: related
+    relies_on_text: "one direction only (finding VR-019 F1); the reverse direction rests on MPL checks"
+    note: "approved, was mitigates: R3 is a decrypt-side threat mitigated by VR-015; VR-019 is the encrypt counterpart and does not change what a decryptor releases or when"
+    source: "docs/threat-model.md §14 verification status"
+  - target: VR-019
+    threat: R1
+    relation: limits
+    relies_on_text: "one direction only (finding VR-019 F1); the reverse direction rests on MPL checks"
+    note: "approved, was mitigates: for a signing suite esdk signs only with the materials' key and fails without one (one direction, late, VR-019 F1); R1's 'suite without ECDSA' case is by design, so VR-019 narrows R1 but does not stop it"
+    source: "docs/threat-model.md §14 verification status"
+  - target: VR-020
+    threat: T1
+    relation: related
+    relies_on_text: "trusted row T-cmp; the adapter is code reading"
+    note: "capability-driven, no threat entry; §14 says it bears on T1 and T5"
+    source: "docs/threat-model.md §14 verification status"
+  - target: VR-020
+    threat: T5
+    relation: related
+    relies_on_text: "trusted row T-cmp; the adapter is code reading"
+    note: "capability-driven, no threat entry; §14 says it bears on T1 and T5"
+    source: "docs/threat-model.md §14 verification status"

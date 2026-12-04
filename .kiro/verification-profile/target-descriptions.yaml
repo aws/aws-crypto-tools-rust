@@ -1,0 +1,69 @@
+# Plain-language descriptions for the dashboard's Targets tab.
+# protects: what the target defends, in plain words. proven: what is checked, part
+# by part, consistent with docs/verus-proofs-report.md section 3 and profile
+# targets[].parts. No ladder levels are stored: the page shows the level chips from
+# the status data. "Proven" is used only for parts Verus checks.
+
+schema_version: 1
+
+descriptions:
+  VR-001:
+    protects: "Stops a message from decrypting under a data key it was not committed to, so one ciphertext cannot open to two different plaintexts."
+    proven: "The accept/reject decision on the commit key is proven in shipped code, and the order (commitment accepted before any frame is decrypted) is proven by a Verus gate plus the compiler; the constant-time comparison is trusted to aws-lc-rs."
+  VR-002:
+    protects: "Stops tampered header fields from being used, because the header tag must verify before any frame is decrypted."
+    proven: "A Verus gate proves the HeaderVerified token exists only after the header tag check succeeded, and the compiler stops frame decryption without it."
+  VR-003:
+    protects: "Keeps a malformed or hostile header from crashing the parser or slipping bad field values through."
+    proven: "Big-endian decoding, bounded readers and the header-field decisions are proven in shipped code; the EDK list loop is checked only in a standalone model. The fixed header fields are read by a straight-line sequence of async reads; that composition is checked by tests and code reading, not proven."
+  VR-004:
+    protects: "Stops frames from being reordered, dropped or replayed within a message."
+    proven: "The regular-frame step, the final-frame check and the start-at-1 and sequential-run lemmas are proven in shipped code; the async loop around them is not."
+  VR-005:
+    protects: "Makes each frame carry the right AAD, IV and layout, so frames cannot be moved between positions or messages."
+    proven: "The body AAD layout, the IV and the frame prefix layout are proven in shipped code; the ciphertext-plus-tag append is checked only in a standalone model."
+  VR-006:
+    protects: "Keeps the AES-GCM wrappers from panicking on bad buffer sizes."
+    proven: "The encrypt slice bounds and the decrypt length guard are proven in shipped code; AES key length and IV validity are trusted to checks inside aws-lc-rs."
+  VR-007:
+    protects: "Limits how many encrypted data keys a message may carry, so a crafted message cannot force many KMS calls."
+    proven: "The count-check decision is proven in shipped code; that the check runs before any KMS call is not started."
+  VR-008:
+    protects: "Makes ECDSA signatures come out at the fixed length the message format expects."
+    proven: "The bounded retry loop is proven to terminate and the copy is proven in bounds; the aws-lc-rs signing call and Signature type are trusted."
+  VR-009:
+    protects: "Makes derived keys the right length for the suite, so a wrong-size key is never used."
+    proven: "The esdk key-length checks and the prim HKDF key-length and no-salt checks are proven in shipped code; the HKDF crypto is trusted to aws-lc-rs."
+  VR-010:
+    protects: "Aims to make key material be wiped from memory after use."
+    proven: "Deferred: the standalone model describes a zeroization loop that was removed; today's zeroize derive is trusted, not proven."
+  VR-011:
+    protects: "Keeps the plaintext data key and the message key from reaching the output except through encryption."
+    proven: "Confinement to secret.rs is enforced by the compiler and a clippy lint, not by Verus; the secret types' accessors and the commitment-value release are proven in shipped code."
+  VR-012:
+    protects: "Makes the big-endian encoders and decoders agree, so a written number reads back as the same number."
+    proven: "The u32 and u64 round-trip lemmas are proven in shipped code."
+  VR-013:
+    protects: "Makes the digest, HMAC, KBKDF, random and constant-time wrappers reject wrong-size buffers instead of panicking."
+    proven: "The wrapper length checks are proven in shipped code; the aws-lc-rs output lengths and no-panic behaviour are trusted rows of the TCB table."
+  VR-014:
+    protects: "Pins down what the AES wrappers leave in the output buffer on success and on error (BUG-07)."
+    proven: "The buffer effects of aes_encrypt and aes_decrypt are proven in shipped code; the decrypt case with an over-long buffer rests on the labeled assumption A-OPEN."
+  VR-015:
+    protects: "Holds back the final plaintext until the signature has verified, and stops a materials manager from skipping the signature check."
+    proven: "Both parts are proven by Verus gates plus the compiler: the release of the final plaintext needs a SignatureVerified token, and the signature-presence check must match the suite."
+  VR-016:
+    protects: "Makes every esdk AES-GCM decryption get a plaintext buffer as long as its ciphertext, so BUG-07(b) cannot happen from esdk."
+    proven: "A Verus gate plus the compiler proves secret::open only takes buffers built by the verified open_buffers; the body of secret::open is trusted adapter code."
+  VR-017:
+    protects: "Keeps encryption within the plaintext limit and stops frame sequence numbers from wrapping, so no IV repeats."
+    proven: "PlaintextBudget and EncryptFrameSeq are proven in shipped code; the async loop around them is not."
+  VR-018:
+    protects: "Makes encrypt reject suite data and data keys of the wrong length before writing the header."
+    proven: "check_v2_suite_data and data_key_len_ok are proven in shipped code."
+  VR-019:
+    protects: "Makes the encrypt signing step get the signing key only when the suite signs and the key is present."
+    proven: "A Verus gate plus the compiler proves this in one direction only (finding VR-019 F1); the reverse direction and early rejection rest on MPL checks."
+  VR-020:
+    protects: "Makes decrypt authenticate exactly the required encryption-context entries from the materials."
+    proven: "The core function is proven in shipped code, relying on the trusted String-ordering row T-cmp; the adapter that passes the materials' fields is checked only by code reading."

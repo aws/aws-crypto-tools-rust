@@ -1,0 +1,46 @@
+%% Encrypt dataflow, in the order of esdk/src/encrypt.rs encrypt_steps
+%% (docs/threat-model.md §7.1; design §5.3). Gate nodes are g_<Token>; each
+%% carries its target in a `%% gate:` line. PlaintextBudget and EncryptFrameSeq
+%% are checked cores (VR-017), shown as gate nodes. The flow stops at the MPL node.
+%% gate: PlaintextBudget VR-017
+%% gate: EncryptFrameSeq VR-017
+%% gate: SigningKeyPresent VR-019
+flowchart TD
+  ext__caller_io["Caller Source (plaintext, encryption context)"]
+  e1_policy["1. Commitment policy allows_for_encrypt on the input suite (unproven check)"]
+  aws_crypto_mpl["MPL: encryption materials (CMM, keyring)"]
+  ext__aws_kms["AWS KMS"]
+  e2_edk_message_id["EDK count check, message ID"]
+  e3_derive["Key derivation (derive_keys), VR-009"]
+  aws_esdk__secret["secret: data key and message key confined here (VR-011)"]
+  e4_header_checks["Header length checks: check_v2_suite_data, data_key_len_ok, VR-018"]
+  e5_header["Header and header auth tag (step_construct_header)"]
+  e6_body["Body frames (encrypt_and_serialize_body): body AAD, IV, frame prefix, VR-005"]
+  g_PlaintextBudget[["PlaintextBudget · VR-017"]]
+  g_EncryptFrameSeq[["EncryptFrameSeq · VR-017"]]
+  aws_mpl_primitives["AES-GCM and ECDSA in prim: VR-006, VR-014, VR-008"]
+  aws_lc_rs["aws-lc-rs"]
+  g_SigningKeyPresent[["SigningKeyPresent · VR-019 one direction (finding VR-019 F1)"]]
+  e7_sign["Signature (step_construct_signature, ecdsa_sign_digest) and footer"]
+  out_sink["Caller Sink (ciphertext, TB-stream)"]
+
+  ext__caller_io --> TB_stream{{"TB-stream"}} --> e1_policy
+  e1_policy --> TB_mpl{{"TB-mpl"}} --> aws_crypto_mpl
+  aws_crypto_mpl --> TB_kms{{"TB-kms"}} --> ext__aws_kms
+  aws_crypto_mpl -->|materials| e2_edk_message_id
+  e2_edk_message_id --> e3_derive
+  e3_derive -.-> aws_esdk__secret
+  e3_derive --> e4_header_checks
+  e4_header_checks --> e5_header
+  e5_header -->|header bytes| out_sink
+  e5_header --> e6_body
+  e6_body --> g_PlaintextBudget
+  e6_body --> g_EncryptFrameSeq
+  g_PlaintextBudget --> aws_mpl_primitives
+  g_EncryptFrameSeq --> aws_mpl_primitives
+  aws_mpl_primitives --> TB_aws_lc_rs{{"TB-aws-lc-rs"}} --> aws_lc_rs
+  e6_body -->|frames| out_sink
+  e6_body -->|signing suite| g_SigningKeyPresent
+  g_SigningKeyPresent --> e7_sign
+  e7_sign --> aws_mpl_primitives
+  e7_sign -->|footer| out_sink

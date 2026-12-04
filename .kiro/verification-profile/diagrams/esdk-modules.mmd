@@ -1,0 +1,114 @@
+%% aws-esdk module tree (Q9) from the `mod` lines of esdk/src/lib.rs,
+%% esdk/src/message/mod.rs and esdk/src/message/body/mod.rs.
+%% Edges: "uses", from the `use crate::` / `use super::` lines of each file.
+%% Edges to error and shapes are left out: nearly every module uses them.
+flowchart LR
+  subgraph aws_esdk["aws-esdk"]
+    aws_esdk__builder["builder"]
+    aws_esdk__client["client"]
+    aws_esdk__config["config"]
+    aws_esdk__decrypt["decrypt"]
+    aws_esdk__decrypt_gate["decrypt_gate"]
+    aws_esdk__encrypt["encrypt"]
+    aws_esdk__encrypt_gate["encrypt_gate"]
+    aws_esdk__error["error"]
+    aws_esdk__operation["operation"]
+    aws_esdk__shapes["shapes"]
+    aws_esdk__suites["suites"]
+    aws_esdk__types["types"]
+    aws_esdk__key_derivation["key_derivation"]
+    aws_esdk__materials["materials"]
+    aws_esdk__secret["secret"]
+    aws_esdk____test_internals["__test_internals"]
+    subgraph aws_esdk__message["message"]
+      aws_esdk__message__encrypted_data_keys["encrypted_data_keys"]
+      aws_esdk__message__encryption_context["encryption_context"]
+      aws_esdk__message__footer["footer"]
+      aws_esdk__message__header["header"]
+      aws_esdk__message__header_auth["header_auth"]
+      aws_esdk__message__header_types["header_types"]
+      aws_esdk__message__serializable_types["serializable_types"]
+      aws_esdk__message__serialize_functions["serialize_functions"]
+      aws_esdk__message__v1_header_body["v1_header_body"]
+      aws_esdk__message__v2_header_body["v2_header_body"]
+      subgraph aws_esdk__message__body["body"]
+        aws_esdk__message__body__body_aad["body_aad"]
+        aws_esdk__message__body__body_decrypt["body_decrypt"]
+        aws_esdk__message__body__body_encrypt["body_encrypt"]
+      end
+    end
+  end
+
+  aws_esdk__client --> aws_esdk__config
+  aws_esdk__client --> aws_esdk__operation
+
+  aws_esdk__encrypt --> aws_esdk__encrypt_gate
+  aws_esdk__encrypt --> aws_esdk__key_derivation
+  aws_esdk__encrypt --> aws_esdk__materials
+  aws_esdk__encrypt --> aws_esdk__secret
+  aws_esdk__encrypt --> aws_esdk__suites
+  aws_esdk__encrypt --> aws_esdk__message__header
+  aws_esdk__encrypt --> aws_esdk__message__header_types
+  aws_esdk__encrypt --> aws_esdk__message__encryption_context
+  aws_esdk__encrypt --> aws_esdk__message__serializable_types
+  aws_esdk__encrypt --> aws_esdk__message__serialize_functions
+  aws_esdk__encrypt --> aws_esdk__message__footer
+  aws_esdk__encrypt --> aws_esdk__message__body
+
+  aws_esdk__decrypt --> aws_esdk__decrypt_gate
+  aws_esdk__decrypt --> aws_esdk__key_derivation
+  aws_esdk__decrypt --> aws_esdk__materials
+  aws_esdk__decrypt --> aws_esdk__secret
+  aws_esdk__decrypt --> aws_esdk__suites
+  aws_esdk__decrypt --> aws_esdk__message__header
+  aws_esdk__decrypt --> aws_esdk__message__header_auth
+  aws_esdk__decrypt --> aws_esdk__message__header_types
+  aws_esdk__decrypt --> aws_esdk__message__encryption_context
+  aws_esdk__decrypt --> aws_esdk__message__serialize_functions
+  aws_esdk__decrypt --> aws_esdk__message__v2_header_body
+  aws_esdk__decrypt --> aws_esdk__message__footer
+  aws_esdk__decrypt --> aws_esdk__message__body
+
+  aws_esdk__key_derivation --> aws_esdk__secret
+  aws_esdk__key_derivation --> aws_esdk__suites
+  aws_esdk__key_derivation --> aws_esdk__message__header_types
+  aws_esdk__key_derivation --> aws_esdk__message__serializable_types
+
+  aws_esdk__decrypt_gate --> aws_esdk__message__header
+  aws_esdk__message__header --> aws_esdk__decrypt_gate
+
+  aws_esdk__message__header --> aws_esdk__message__header_types
+  aws_esdk__message__header --> aws_esdk__message__header_auth
+  aws_esdk__message__header --> aws_esdk__message__serialize_functions
+  aws_esdk__message__header --> aws_esdk__message__v1_header_body
+  aws_esdk__message__header --> aws_esdk__message__v2_header_body
+  aws_esdk__message__header_auth --> aws_esdk__message__header_types
+  aws_esdk__message__header_auth --> aws_esdk__message__serializable_types
+  aws_esdk__message__header_auth --> aws_esdk__message__serialize_functions
+  aws_esdk__message__header_types --> aws_esdk__suites
+  aws_esdk__message__header_types --> aws_esdk__message__serialize_functions
+  aws_esdk__message__v1_header_body --> aws_esdk__message__encrypted_data_keys
+  aws_esdk__message__v1_header_body --> aws_esdk__message__encryption_context
+  aws_esdk__message__v1_header_body --> aws_esdk__message__header_types
+  aws_esdk__message__v1_header_body --> aws_esdk__message__serializable_types
+  aws_esdk__message__v1_header_body --> aws_esdk__message__serialize_functions
+  aws_esdk__message__v2_header_body --> aws_esdk__message__encrypted_data_keys
+  aws_esdk__message__v2_header_body --> aws_esdk__message__encryption_context
+  aws_esdk__message__v2_header_body --> aws_esdk__message__header_types
+  aws_esdk__message__v2_header_body --> aws_esdk__message__serialize_functions
+  aws_esdk__message__encrypted_data_keys --> aws_esdk__message__header
+  aws_esdk__message__encrypted_data_keys --> aws_esdk__message__serialize_functions
+  aws_esdk__message__encryption_context --> aws_esdk__message__serialize_functions
+  aws_esdk__message__footer --> aws_esdk__message__serialize_functions
+
+  aws_esdk__message__body__body_aad --> aws_esdk__message__serialize_functions
+  aws_esdk__message__body__body_decrypt --> aws_esdk__message__body__body_aad
+  aws_esdk__message__body__body_decrypt --> aws_esdk__message__header
+  aws_esdk__message__body__body_decrypt --> aws_esdk__message__serializable_types
+  aws_esdk__message__body__body_decrypt --> aws_esdk__message__serialize_functions
+  aws_esdk__message__body__body_decrypt --> aws_esdk__secret
+  aws_esdk__message__body__body_encrypt --> aws_esdk__message__body__body_aad
+  aws_esdk__message__body__body_encrypt --> aws_esdk__message__header
+  aws_esdk__message__body__body_encrypt --> aws_esdk__message__serializable_types
+  aws_esdk__message__body__body_encrypt --> aws_esdk__message__serialize_functions
+  aws_esdk__message__body__body_encrypt --> aws_esdk__secret
