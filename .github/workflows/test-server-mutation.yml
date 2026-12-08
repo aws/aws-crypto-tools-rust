@@ -1,0 +1,66 @@
+# Mutation testing of the components that .github/test-server-mutation.json
+# lists, each one's files in full, against the commons test server Tests and
+# the crate's own tests, for the dashboard's Components and Mutation testing
+# pages. ci.yml's mutation job covers the lines a pull request changes.
+# It only reports, so no pull request needs it to pass.
+name: Test server mutation testing
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+  # A scheduled run uses the workflow on the default branch, so a change to it runs once on its pull request.
+  pull_request:
+    paths:
+      - ".github/workflows/test-server-mutation.yml"
+      - ".github/test-server-mutation.json"
+
+permissions:
+  contents: read
+  # The Tests that call real KMS assume this repository's CI role through GitHub OIDC.
+  id-token: write
+  # The reusable workflow reads a pull request's Test-Server-Override lines.
+  pull-requests: read
+
+jobs:
+  components:
+    name: Read the components
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.read.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github
+
+      - name: List the components
+        id: read
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          components = json.load(open(".github/test-server-mutation.json"))["components"]
+          entries = [{"component": c["component"], "tests": c["tests"], **c["rust"]} for c in components if "rust" in c]
+          print("rust=%s" % json.dumps(entries))
+          PY
+          cat "$GITHUB_OUTPUT"
+
+  rust:
+    name: ${{ matrix.component }}
+    needs: components
+    if: needs.components.outputs.rust != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.components.outputs.rust) }}
+    # TODO: point this and commons-ref at main once aws/aws-crypto-tools-commons#89 merges.
+    uses: aws/aws-crypto-tools-commons/.github/workflows/mutation-rust-reusable.yml@lucmcdon/test-server-infra
+    with:
+      runner: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
+      commons-ref: lucmcdon/test-server-infra
+      crate: ${{ matrix.crate }}
+      product: ${{ matrix.product }}
+      server: ${{ matrix.server }}
+      component: ${{ matrix.component }}
+      files: ${{ matrix.files }}
+      tests: ${{ matrix.tests }}
+      aws-role-arn: arn:aws:iam::370957321024:role/GitHub-CI-Public-ESDK-Dafny-Role-us-west-2
