@@ -1,0 +1,9 @@
+name: CodeQL config
+
+# Test servers only run in CI against the shared test suite, so their alerts are not about shipped code.
+paths-ignore:
+  - esdk/test-server
+  - esdk/shims/aws-esdk-cpp/test-server
+  - mpl/test-server
+  - prim/test-server
+  - test-server-control
