@@ -9,6 +9,16 @@
         "server": "mpl/test-server:mpl-test-server",
         "files": "mpl/src/keyring/raw_aes_keyring.rs"
       }
+    },
+    {
+      "component": "aws-kms-keyring",
+      "tests": "AwsKmsKeyringTest",
+      "rust": {
+        "crate": "mpl",
+        "product": "mpl",
+        "server": "mpl/test-server:mpl-test-server",
+        "files": "mpl/src/aws_kms/aws_kms_keyring.rs,mpl/src/aws_kms/user_agent.rs"
+      }
     }
   ]
 }
