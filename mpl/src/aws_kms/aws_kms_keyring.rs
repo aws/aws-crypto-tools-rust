@@ -305,7 +305,7 @@ impl AwsKmsKeyring {
                 //# If the input [encryption materials](../structures.md#encryption-materials) do contain a plaintext data key,
                 //# OnEncrypt MUST attempt to encrypt the plaintext data key using the configured AWS KMS key identifier.
                 let (ciphertext, key_id) = self.encrypt(&ec, pdk.as_bytes()).await?;
-                let edk = kms_edk(key_id, ciphertext)?;
+                let edk = kms_edk(&self.inner.kms_key_id, key_id, ciphertext)?;
                 //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
                 //# If verified, OnEncrypt MUST append a new [encrypted data key](../structures.md#encrypted-data-key) to the encrypted data key list in the [encryption materials](../structures.md#encryption-materials), constructed as follows:
                 materials.add_encrypted_data_key(edk)?
@@ -317,7 +317,7 @@ impl AwsKmsKeyring {
                 //# OnEncrypt MUST attempt to generate a new plaintext data key
                 //# by calling [AWS KMS GenerateDataKey](https://docs.aws.amazon.com/kms/latest/APIReference/API_GenerateDataKey.html).
                 let (pdk, ciphertext, key_id) = self.generate_data_key(&ec, len).await?;
-                let edk = kms_edk(key_id, ciphertext)?;
+                let edk = kms_edk(&self.inner.kms_key_id, key_id, ciphertext)?;
                 //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
                 //# - MUST set the plaintext data key on the [encryption materials](../structures.md#encryption-materials) as the response `Plaintext`.
                 //
@@ -551,10 +551,14 @@ fn kms_encryption_context(ec: &EncryptionContext) -> HashMap<String, String> {
         .collect()
 }
 
-fn kms_edk(key_id: String, ciphertext: Vec<u8>) -> Result<EncryptedDataKey, Error> {
+fn kms_edk(
+    keyring_key_id: &str,
+    key_id: String,
+    ciphertext: Vec<u8>,
+) -> Result<EncryptedDataKey, Error> {
     if key_id.len() >= UINT16_LIMIT {
-        return Err(Error::new(
-            Kind::Service,
+        return Err(service_err(
+            keyring_key_id,
             "Invalid response from AWS KMS GenerateDataKey: Key ID too long.",
         ));
     }
