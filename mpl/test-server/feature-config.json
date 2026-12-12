@@ -4,7 +4,8 @@
     "aws-kms",
     "hierarchical",
     "default-cmm",
-    "static-keyring"
+    "static-keyring",
+    "multi"
   ],
   "unsupportedFeatures": [],
   "errors": {
