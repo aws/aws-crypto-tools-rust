@@ -273,6 +273,7 @@ jobs:
     uses: aws/aws-crypto-tools-commons/.github/workflows/test-server-duvet-reusable.yml@main
     with:
       runner: *codebuild-linux
+      commons-ref: main
       product: esdk
       language: rust
       config-path: esdk/test-server
@@ -292,6 +293,7 @@ jobs:
     uses: aws/aws-crypto-tools-commons/.github/workflows/test-server-duvet-reusable.yml@main
     with:
       runner: *codebuild-linux
+      commons-ref: main
       product: mpl
       language: rust
       config-path: mpl/test-server
@@ -387,6 +389,7 @@ jobs:
     uses: aws/aws-crypto-tools-commons/.github/workflows/esdk-test-server-reusable.yml@main
     with:
       runner: *codebuild-linux
+      commons-ref: main
       # Only run tests that involve the focus language (ex. skip Python <--> Java tests for this Rust repo)
       focus: ${{ matrix.focus }}
       checkout-languages: ${{ matrix.focus }}
@@ -585,6 +588,7 @@ jobs:
     uses: aws/aws-crypto-tools-commons/.github/workflows/esdk-test-server-reusable.yml@main
     with:
       runner: *codebuild-linux
+      commons-ref: main
       focus: rust
       checkout-languages: rust
       fuzz: "20"
