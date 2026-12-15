@@ -298,7 +298,8 @@ pub(crate) async fn encrypt_and_serialize_body(
     };
     let iv_len = get_iv_length(&header.suite);
     let auth_len = get_tag_length(&header.suite);
-    let frame_len = frame_length + iv_len + auth_len + 4;
+    let content_len = max_plaintext_length.map_or(frame_length, |max| max.min(frame_length));
+    let frame_len = content_len + iv_len + auth_len + 4 + 4 + 4;
     let mut frame_buf = Vec::with_capacity(frame_len);
 
     //= spec/data-format/message-body.md#regular-frame-sequence-number
@@ -313,7 +314,7 @@ pub(crate) async fn encrypt_and_serialize_body(
     let alg_suite = get_alg_suite(&header.suite)?;
 
     let mut iv = vec![0; iv_len];
-    let mut plaintext_frame = vec![0; frame_length];
+    let mut plaintext_frame = vec![0; frame_length.min(content_len.saturating_add(1))];
     let mut aad = Vec::new();
     let mut in_size: usize;
     let mut next_char: Option<u8> = None;
