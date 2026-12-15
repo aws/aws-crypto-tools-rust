@@ -433,3 +433,52 @@ async fn test_large_message_yields_to_other_tasks() {
     }
     ticker.abort();
 }
+
+// On a single-threaded runtime, no other task should run when encrypting/decrypting
+// a message shorter than 64 KiB, even when its frame length is longer than that.
+#[tokio::test(flavor = "current_thread")]
+async fn test_small_message_does_not_yield_to_other_tasks() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let ticks = Arc::new(AtomicU64::new(0));
+    let ticker = tokio::spawn({
+        let ticks = ticks.clone();
+        async move {
+            loop {
+                // The ticker should advance only when encryption/decryption yields between frames.
+                ticks.fetch_add(1, Ordering::Relaxed);
+                tokio::task::yield_now().await;
+            }
+        }
+    });
+    let keyring = test_keyring().await;
+    let esdk = aws_esdk::Client::default();
+    let ciphertext = esdk
+        .encrypt()
+        .plaintext(b"hello")
+        .keyring(keyring.clone())
+        .algorithm_suite_id(aws_esdk::types::AlgorithmSuiteId::AlgAes256GcmHkdfSha512CommitKey)
+        .frame_length(1 << 20)
+        .send()
+        .await
+        .unwrap()
+        .into_ciphertext()
+        .into_inner();
+    assert_eq!(
+        ticks.load(Ordering::Relaxed),
+        0,
+        "the ticker ran during encrypt"
+    );
+    esdk.decrypt()
+        .ciphertext(&ciphertext)
+        .keyring(keyring)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        ticks.load(Ordering::Relaxed),
+        0,
+        "the ticker ran during decrypt"
+    );
+    ticker.abort();
+}
