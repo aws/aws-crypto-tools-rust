@@ -111,7 +111,7 @@ impl AwsKmsDiscoveryKeyring {
             )
             .with_encrypted_data_keys(encrypted_data_keys.iter().map(DataKeyInfo::from)));
         }
-        let ec = kms_encryption_context(materials.encryption_context());
+        let encryption_context = kms_encryption_context(materials.encryption_context());
         let mut errors = Vec::new();
         for (edk, key_arn) in to_attempt {
             if !key_arn.is_ascii() || key_arn.len() > MAX_AWS_KMS_IDENTIFIER_LENGTH {
@@ -126,7 +126,7 @@ impl AwsKmsDiscoveryKeyring {
                 key_arn,
                 &self.inner.grant_tokens,
                 &materials,
-                &ec,
+                &encryption_context,
                 edk,
             )
             .await
@@ -161,11 +161,10 @@ impl AwsKmsDiscoveryKeyring {
                 format!("Provider info is not a key ARN: {key_arn}"),
             ));
         }
-        let allowed = self
-            .inner
-            .discovery_filter
-            .as_ref()
-            .is_none_or(|filter| filter.allows(arn.partition, arn.account));
+        let allowed = self.inner.discovery_filter.as_ref().is_none_or(|filter| {
+            filter.partition() == arn.partition
+                && filter.account_ids().iter().any(|id| id == arn.account)
+        });
         Ok(allowed.then_some(key_arn))
     }
 }

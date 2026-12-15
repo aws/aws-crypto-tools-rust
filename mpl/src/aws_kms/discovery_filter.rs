@@ -43,11 +43,6 @@ impl DiscoveryFilter {
     pub fn partition(&self) -> &str {
         &self.partition
     }
-
-    /// Whether a KMS key in `partition` and `account` passes this filter.
-    pub(crate) fn allows(&self, partition: &str, account: &str) -> bool {
-        self.partition == partition && self.account_ids.iter().any(|a| a == account)
-    }
 }
 
 /// Builder for [`DiscoveryFilter`].
