@@ -108,19 +108,15 @@ impl DiscoveryFilterBuilder {
         let account_ids = required(self.account_ids, "account_ids")?;
         if account_ids.is_empty() {
             return Err(Error::validation(
-                "Discovery filter must have at least one account ID",
+                "discovery filter needs at least one account ID",
             ));
         }
         if account_ids.iter().any(String::is_empty) {
-            return Err(Error::validation(
-                "Discovery filter account IDs cannot be blank",
-            ));
+            return Err(Error::validation("discovery filter account ID is empty"));
         }
         let partition = required(self.partition, "partition")?;
         if partition.is_empty() {
-            return Err(Error::validation(
-                "Discovery filter partition cannot be blank",
-            ));
+            return Err(Error::validation("discovery filter partition is empty"));
         }
         Ok(DiscoveryFilter {
             account_ids,

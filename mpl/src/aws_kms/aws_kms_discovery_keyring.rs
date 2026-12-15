@@ -96,7 +96,7 @@ impl AwsKmsDiscoveryKeyring {
         if materials.plaintext_data_key().is_some() {
             return Err(Error::new(
                 Kind::InvalidMaterials,
-                "Keyring received decryption materials that already contain a plaintext data key.",
+                "decryption materials already contain a plaintext data key",
             ));
         }
         let mut to_attempt = Vec::new();
@@ -106,10 +106,13 @@ impl AwsKmsDiscoveryKeyring {
             }
         }
         if to_attempt.is_empty() {
-            return Err(Error::no_matching_data_key(
-                "no encrypted data key was written by an AWS KMS key that the discovery filter allows",
-            )
-            .with_encrypted_data_keys(encrypted_data_keys.iter().map(DataKeyInfo::from)));
+            let message = if self.inner.discovery_filter.is_some() {
+                "no aws-kms encrypted data key names a KMS key in the discovery filter's partition and accounts"
+            } else {
+                "no encrypted data key has key provider ID aws-kms"
+            };
+            return Err(Error::no_matching_data_key(message)
+                .with_encrypted_data_keys(encrypted_data_keys.iter().map(DataKeyInfo::from)));
         }
         let encryption_context = kms_encryption_context(materials.encryption_context());
         let mut errors = Vec::new();
@@ -117,7 +120,7 @@ impl AwsKmsDiscoveryKeyring {
             if !key_arn.is_ascii() || key_arn.len() > MAX_AWS_KMS_IDENTIFIER_LENGTH {
                 errors.push(Error::new(
                     Kind::Cryptographic,
-                    format!("Provider info is not a KMS key identifier: {key_arn}"),
+                    format!("aws-kms provider info is not a valid KMS key identifier: {key_arn}"),
                 ));
                 continue;
             }
@@ -136,7 +139,7 @@ impl AwsKmsDiscoveryKeyring {
             }
         }
         Err(Error::all_failed(
-            "No Configured KMS Key was able to decrypt the Data Key.",
+            "AWS KMS could not decrypt any aws-kms encrypted data key",
             errors,
         ))
     }
@@ -148,17 +151,13 @@ impl AwsKmsDiscoveryKeyring {
         if edk.key_provider_id() != PROVIDER_ID {
             return Ok(None);
         }
-        let key_arn = std::str::from_utf8(edk.key_provider_info()).map_err(|_| {
-            Error::new(
-                Kind::Cryptographic,
-                "Invalid AWS KMS encoding, provider info is not UTF8.",
-            )
-        })?;
+        let key_arn = std::str::from_utf8(edk.key_provider_info())
+            .map_err(|_| Error::new(Kind::Cryptographic, "aws-kms provider info is not UTF-8"))?;
         let arn = parse_kms_arn_parts(key_arn).map_err(|e| Error::new(Kind::Cryptographic, e))?;
         if arn.resource_type != "key" {
             return Err(Error::new(
                 Kind::Cryptographic,
-                format!("Provider info is not a key ARN: {key_arn}"),
+                format!("aws-kms provider info is not a KMS key ARN: {key_arn}"),
             ));
         }
         let allowed = self.inner.discovery_filter.as_ref().is_none_or(|filter| {
@@ -275,7 +274,7 @@ impl Keyring for crate::shared::Builtin<AwsKmsDiscoveryKeyring> {
     async fn on_encrypt(&self, _input: OnEncryptInput) -> Result<OnEncryptOutput, Error> {
         Err(Error::new(
             Kind::Validation,
-            "Encryption is not supported with a Discovery Keyring.",
+            "an AWS KMS discovery keyring can't encrypt; encrypt with an AWS KMS keyring",
         ))
     }
 
