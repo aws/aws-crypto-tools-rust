@@ -15,6 +15,11 @@ pub mod hierarchical_keyring;
 pub mod aws_kms_keyring;
 
 #[cfg(feature = "kms")]
+pub mod aws_kms_discovery_keyring;
+
+pub mod discovery_filter;
+
+#[cfg(feature = "kms")]
 pub(crate) mod user_agent;
 
 /// Internals that integration tests reach.

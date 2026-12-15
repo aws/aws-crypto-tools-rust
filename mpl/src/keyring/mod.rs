@@ -89,7 +89,12 @@ mod raw_aes_keyring;
 mod types;
 
 #[cfg(feature = "kms")]
+pub use crate::aws_kms::aws_kms_discovery_keyring::{
+    AwsKmsDiscoveryKeyring, AwsKmsDiscoveryKeyringBuilder,
+};
+#[cfg(feature = "kms")]
 pub use crate::aws_kms::aws_kms_keyring::{AwsKmsKeyring, AwsKmsKeyringBuilder};
+pub use crate::aws_kms::discovery_filter::{DiscoveryFilter, DiscoveryFilterBuilder};
 pub use crate::aws_kms::hierarchical_keyring::{
     BranchKeyIdSupplier, GetBranchKeyIdFluentBuilder, GetBranchKeyIdInput,
     GetBranchKeyIdInputBuilder, GetBranchKeyIdOutput, GetBranchKeyIdOutputBuilder,
