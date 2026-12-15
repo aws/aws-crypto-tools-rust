@@ -6,7 +6,9 @@
     "default-cmm",
     "static-keyring"
   ],
-  "unsupportedFeatures": [],
+  "unsupportedFeatures": [
+    "aws-kms-discovery"
+  ],
   "errors": {
     "supported": {
       "kind": { "version": 1 },
