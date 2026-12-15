@@ -92,6 +92,12 @@ async fn dispatch(
             })
             .await
         }
+        "CreateAwsKmsDiscoveryKeyring" => {
+            dispatch_op_async::<CreateAwsKmsDiscoveryKeyringRequest, _, _>(&body, |req| {
+                state.create_aws_kms_discovery_keyring(req)
+            })
+            .await
+        }
         "CreateDefaultCmm" => {
             dispatch_op::<CreateDefaultCmmRequest, _>(&body, |req| state.create_default_cmm(req))
         }
