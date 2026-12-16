@@ -5,7 +5,9 @@
     "default-cmm",
     "static-keyring"
   ],
-  "unsupportedFeatures": [],
+  "unsupportedFeatures": [
+    "required-encryption-context-cmm"
+  ],
   "errors": {
     "supported": {
       "kind": { "version": 1 },
