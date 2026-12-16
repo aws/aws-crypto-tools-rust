@@ -101,8 +101,9 @@ pub(crate) async fn read_bytes(
 }
 
 /// Replace `data` with the next `length` bytes of `r`.
-/// `data` grows as bytes arrive,
-/// so a length read from a message can't make decrypt allocate more than the message holds.
+/// `data` grows as bytes arrive, by at most `CHUNK` at first and then at most doubling,
+/// but never past `length`.
+/// So a false length in a message can't make decrypt allocate far more than what arrives.
 pub(crate) async fn read_into_vec(
     r: &mut dyn Source,
     length: usize,
@@ -115,7 +116,8 @@ pub(crate) async fn read_into_vec(
     data.clear();
     while data.len() < length {
         let start = data.len();
-        let end = start + CHUNK.min(length - start);
+        let end = start + CHUNK.max(start).min(length - start);
+        data.reserve_exact(end - start);
         data.resize(end, 0);
         read_bytes(r, &mut data[start..end], raw).await?;
     }

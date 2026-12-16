@@ -3,8 +3,9 @@
 
 //! A message gives lengths for its body: a frame length in the header, or a content length for a nonframed body.
 //! These lengths can be far bigger than the message itself.
-//! Decrypt must not make a buffer of that length before it reads the bytes.
-//! Each test below decrypts a short message that gives a much bigger length.
+//! Decrypt must not make a buffer of that length before it reads the bytes,
+//! and must not grow a buffer past the size it needs.
+//! Each test below decrypts a short message that gives a much bigger length, except the one that checks a buffer's size.
 //!
 //! Checking what decrypt returns isn't enough.
 //! A request for a huge buffer often succeeds, because the OS supplies memory only when a program writes to it.
@@ -12,6 +13,7 @@
 //!
 //! This file replaces Rust's default allocator with one that refuses anything over 4 MiB (`ALLOCATION_CAP`).
 //! If decrypt asks for a huge buffer, the tests stop with "memory allocation of N bytes failed".
+//! The allocator also records the largest allocation each thread asks for, for the test that checks a buffer's size.
 //! Each file in `tests/` builds into its own program, so this allocator affects only these tests.
 
 #[allow(clippy::duplicate_mod)]
@@ -19,10 +21,17 @@ mod fixtures;
 mod test_helpers;
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use test_helpers::*;
 
-// Decrypt grows its buffers 1 MiB at a time, so it needs less than this for these messages.
+// Decrypt grows its buffers from 1 MiB as bytes arrive, and the largest message below holds just over 3 MiB,
+// so these tests need less than this.
 const ALLOCATION_CAP: usize = 4 << 20;
+
+thread_local! {
+    // The largest allocation this thread has asked for since `largest_allocation` reset it.
+    static LARGEST: Cell<usize> = const { Cell::new(0) };
+}
 
 struct CappedAllocator;
 
@@ -30,6 +39,7 @@ unsafe impl GlobalAlloc for CappedAllocator {
     // GlobalAlloc's default alloc_zeroed and realloc both call alloc,
     // so the cap also covers `vec![0; n]` and a growing Vec.
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        LARGEST.with(|largest| largest.set(largest.get().max(layout.size())));
         if layout.size() > ALLOCATION_CAP {
             return std::ptr::null_mut();
         }
@@ -42,6 +52,14 @@ unsafe impl GlobalAlloc for CappedAllocator {
 
 #[global_allocator]
 static ALLOCATOR: CappedAllocator = CappedAllocator;
+
+// Run `operation` and return its output and the largest allocation it asked for.
+// `#[tokio::test]` runs the test on one thread, so the thread-local record sees every allocation.
+async fn largest_allocation<T>(operation: impl Future<Output = T>) -> (T, usize) {
+    LARGEST.with(|largest| largest.set(0));
+    let out = operation.await;
+    (out, LARGEST.with(Cell::get))
+}
 
 // The output of `encrypt_with_frame_length(b"hello", 128 << 20)`, saved to a file.
 // Encrypting here would fail: encrypt allocates the whole 128 MiB frame, and CappedAllocator refuses that.
@@ -65,6 +83,22 @@ async fn decrypt_does_not_allocate_the_frame_length() {
         .await;
 
     assert_eq!(out.unwrap().plaintext(), b"hello");
+}
+
+// The plaintext is one byte longer than the frame length, so the message has a 3 MiB regular frame and a 1-byte final frame.
+// A buffer that grows by doubling would go from 2 MiB to 4 MiB to hold the regular frame, more than the whole message.
+// Decrypt needs no buffer bigger than the message, so the test uses the message's length as the limit.
+#[tokio::test]
+async fn decrypt_does_not_allocate_more_than_the_message() {
+    const FRAME_LENGTH: usize = 3 << 20;
+    let plaintext = vec![0u8; FRAME_LENGTH + 1];
+    let ct = encrypt_with_frame_length(&plaintext, FRAME_LENGTH as u32).await;
+    let keyring = test_keyring().await;
+
+    let (out, largest) = largest_allocation(decrypt_with_keyring(&ct, &keyring)).await;
+
+    assert!(largest <= ct.len(), "largest allocation {largest}");
+    assert_eq!(out, plaintext);
 }
 
 // Decrypt reads a final frame at the length stored in the frame, but a regular frame at the header's frame length.
