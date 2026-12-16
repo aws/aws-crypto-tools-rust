@@ -193,8 +193,6 @@ impl AwsKmsDiscoveryKeyring {
 }
 
 /// Builder for [`AwsKmsDiscoveryKeyring`].
-//= spec/framework/aws-kms/aws-kms-discovery-keyring.md#initialization
-//# On initialization the caller MUST provide:
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct AwsKmsDiscoveryKeyringBuilder {
@@ -283,6 +281,8 @@ impl AwsKmsDiscoveryKeyringBuilder {
         //# The AWS KMS SDK client MUST NOT be null.
         let client = required(self.kms_client, "kms_client")?;
         let grant_tokens = valid_grant_tokens(self.grant_tokens)?;
+        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#initialization
+        //# On initialization the caller MUST provide:
         Ok(AwsKmsDiscoveryKeyring {
             inner: Arc::new(AwsKmsDiscoveryKeyringInner {
                 client,
