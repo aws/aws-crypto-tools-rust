@@ -485,6 +485,13 @@ async fn kms_decrypt(
     //
     //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
     //# When calling [AWS KMS Decrypt](https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html), the keyring MUST call with a request constructed as follows:
+    //
+    //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+    //# To attempt to decrypt a particular [encrypted data key](../structures.md#encrypted-data-key),
+    //# OnDecrypt MUST call [AWS KMS Decrypt](https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html) with the configured AWS KMS client.
+    //
+    //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+    //# When calling [AWS KMS Decrypt](https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html), the keyring MUST call with a request constructed as follows:
     let response = client
         .decrypt()
         //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
@@ -506,6 +513,9 @@ async fn kms_decrypt(
         .map_err(|e| Error::from_sdk(Service::Kms, "AWS KMS Decrypt", e).with_resource(resource))?;
     //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
     //# - The `KeyId` field in the response MUST equal the configured AWS KMS key identifier.
+    //
+    //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+    //# - The `KeyId` field in the response MUST equal the AWS KMS ARN from the provider info
     if response.key_id.as_deref() != Some(key_id) {
         return Err(service_err(key_id, "Invalid response from KMS Decrypt"));
     }
@@ -513,6 +523,10 @@ async fn kms_decrypt(
         .plaintext
         .map(Blob::into_inner)
         //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
+        //# - The length of the response’s `Plaintext` MUST equal the [key derivation input length](../algorithm-suites.md#key-derivation-input-length)
+        //# specified by the [algorithm suite](../algorithm-suites.md) included in the input [decryption materials](../structures.md#decryption-materials).
+        //
+        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
         //# - The length of the response’s `Plaintext` MUST equal the [key derivation input length](../algorithm-suites.md#key-derivation-input-length)
         //# specified by the [algorithm suite](../algorithm-suites.md) included in the input [decryption materials](../structures.md#decryption-materials).
         .filter(|p| p.len() == len)
@@ -533,6 +547,9 @@ pub(crate) async fn decrypt_edk(
     let pdk = kms_decrypt(client, key_id, grant_tokens, ec, edk.ciphertext(), len).await?;
     //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
     //# - MUST set the plaintext data key on the [decryption materials](../structures.md#decryption-materials) as the response `Plaintext`.
+    //
+    //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+    //# If the response does satisfy these requirements then OnDecrypt MUST do the following with the response:
     materials.clone().add_data_key(PlaintextDataKey::new(pdk))
 }
 

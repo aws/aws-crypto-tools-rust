@@ -92,13 +92,21 @@ impl AwsKmsDiscoveryKeyring {
     /// Try each `aws-kms` encrypted data key that passes the discovery filter,
     /// and return the first one that AWS KMS `Decrypt` unwraps.
     async fn unwrap_materials(&self, input: OnDecryptInput) -> Result<OnDecryptOutput, Error> {
+        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+        //# OnDecrypt MUST take [decryption materials](../structures.md#decryption-materials) and
+        //# a list of [encrypted data keys](../structures.md#encrypted-data-key) as input.
         let (materials, encrypted_data_keys) = input.into_parts();
+        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+        //# If the [decryption materials](../structures.md#decryption-materials) already contained a valid plaintext data key,
+        //# they keyring MUST fail and MUST NOT modify the [decryption materials](../structures.md#decryption-materials).
         if materials.plaintext_data_key().is_some() {
             return Err(Error::new(
                 Kind::InvalidMaterials,
                 "decryption materials already contain a plaintext data key",
             ));
         }
+        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+        //# The set of encrypted data keys MUST first be filtered to match this keyring’s configuration.
         let mut to_attempt = Vec::new();
         for edk in &encrypted_data_keys {
             if let Some(key_arn) = self.matching_key_arn(edk)? {
@@ -116,6 +124,8 @@ impl AwsKmsDiscoveryKeyring {
         }
         let encryption_context = kms_encryption_context(materials.encryption_context());
         let mut errors = Vec::new();
+        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+        //# For each encrypted data key in the filtered set, one at a time, the OnDecrypt MUST attempt to decrypt the data key.
         for (edk, key_arn) in to_attempt {
             if !key_arn.is_ascii() || key_arn.len() > MAX_AWS_KMS_IDENTIFIER_LENGTH {
                 errors.push(Error::new(
@@ -135,9 +145,15 @@ impl AwsKmsDiscoveryKeyring {
             .await
             {
                 Ok(materials) => return OnDecryptOutput::builder().materials(materials).build(),
+                //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+                //# If the response does not satisfy these requirements
+                //# then an error is collected and the next encrypted data key in the filtered set MUST be attempted.
                 Err(e) => errors.push(e),
             }
         }
+        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+        //# If OnDecrypt fails to successfully decrypt any [encrypted data key](../structures.md#encrypted-data-key),
+        //# then it MUST yield an error that includes all collected errors.
         Err(Error::all_failed(
             "AWS KMS could not decrypt any aws-kms encrypted data key",
             errors,
@@ -148,9 +164,13 @@ impl AwsKmsDiscoveryKeyring {
     ///
     /// Fails if `edk` is an `aws-kms` encrypted data key whose provider info is not a key ARN.
     fn matching_key_arn<'a>(&self, edk: &'a EncryptedDataKey) -> Result<Option<&'a str>, Error> {
+        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+        //# - Its provider ID MUST exactly match the value “aws-kms”.
         if edk.key_provider_id() != PROVIDER_ID {
             return Ok(None);
         }
+        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+        //# - The provider info MUST be a [valid AWS KMS ARN](aws-kms-key-arn.md#a-valid-aws-kms-arn) with a resource type of `key` or OnDecrypt MUST fail.
         let key_arn = std::str::from_utf8(edk.key_provider_info())
             .map_err(|_| Error::new(Kind::Cryptographic, "aws-kms provider info is not UTF-8"))?;
         let arn = parse_kms_arn_parts(key_arn).map_err(|e| Error::new(Kind::Cryptographic, e))?;
@@ -161,14 +181,21 @@ impl AwsKmsDiscoveryKeyring {
             ));
         }
         let allowed = self.inner.discovery_filter.as_ref().is_none_or(|filter| {
-            filter.partition() == arn.partition
-                && filter.account_ids().iter().any(|id| id == arn.account)
+            //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+            //# - If a discovery filter is configured, its partition and the provider info partition MUST match.
+            let same_partition = filter.partition() == arn.partition;
+            //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+            //# - If a discovery filter is configured, its set of accounts MUST contain the provider info account.
+            let allowed_account = filter.account_ids().iter().any(|id| id == arn.account);
+            same_partition && allowed_account
         });
         Ok(allowed.then_some(key_arn))
     }
 }
 
 /// Builder for [`AwsKmsDiscoveryKeyring`].
+//= spec/framework/aws-kms/aws-kms-discovery-keyring.md#initialization
+//# On initialization the caller MUST provide:
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct AwsKmsDiscoveryKeyringBuilder {
@@ -253,6 +280,8 @@ impl AwsKmsDiscoveryKeyringBuilder {
     ///   more than 10 grant tokens,
     ///   or a grant token of the wrong length.
     pub async fn build(self) -> Result<AwsKmsDiscoveryKeyring, Error> {
+        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#initialization
+        //# The AWS KMS SDK client MUST NOT be null.
         let client = required(self.kms_client, "kms_client")?;
         let grant_tokens = valid_grant_tokens(self.grant_tokens)?;
         Ok(AwsKmsDiscoveryKeyring {
@@ -265,6 +294,8 @@ impl AwsKmsDiscoveryKeyringBuilder {
     }
 }
 
+//= spec/framework/aws-kms/aws-kms-discovery-keyring.md#interface
+//# MUST implement that [AWS Encryption SDK Keyring interface](../keyring-interface.md#interface)
 #[async_trait]
 impl Keyring for crate::shared::Builtin<AwsKmsDiscoveryKeyring> {
     fn name(&self) -> Cow<'_, str> {
@@ -272,6 +303,8 @@ impl Keyring for crate::shared::Builtin<AwsKmsDiscoveryKeyring> {
     }
 
     async fn on_encrypt(&self, _input: OnEncryptInput) -> Result<OnEncryptOutput, Error> {
+        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#onencrypt
+        //# This function MUST fail.
         Err(Error::new(
             Kind::Validation,
             "an AWS KMS discovery keyring can't encrypt; encrypt with an AWS KMS keyring",
