@@ -9,7 +9,9 @@ Runs `cargo +nightly rustdoc --output-format json` on the crate, then walks the
 module tree from the crate root, following `pub use` re-exports and skipping
 anything rustdoc hides (`#[doc(hidden)]`). Only items a caller can name are
 listed. Each type records its public path, kind, attributes, trait impls, its
-variants (enums) and its inherent methods with rendered signatures.
+variants (enums) and its inherent methods with rendered signatures. Each type,
+trait, method, variant and field also records `span`: the repo file and lines
+where its source declares it.
 """
 
 import argparse
@@ -78,6 +80,20 @@ def bound(b):
     return "?"
 
 
+# Maps a rustdoc span filename to a path from the repo root, or None for a file
+# outside the repo (a dependency). Set by walk().
+REPO_PATH = None
+
+
+def span(item):
+    """Where the source declares `item`: {"file", "line", "end_line"}, or None."""
+    sp = item.get("span")
+    path = sp and (REPO_PATH(sp["filename"]) if REPO_PATH else sp["filename"])
+    if not path:
+        return None
+    return {"file": path, "line": sp["begin"][0], "end_line": sp["end"][0]}
+
+
 def attrs_of(item):
     return [a if isinstance(a, str) else json.dumps(a) for a in item.get("attrs", [])]
 
@@ -130,6 +146,7 @@ def function(item, idx):
         "is_async": asyncish,
         "has_body": f.get("has_body", True),
         "docs": item.get("docs") or "",
+        "span": span(item),
     }
 
 
@@ -138,7 +155,10 @@ def function(item, idx):
 SUPPORTED_FORMATS = {61}
 
 
-def walk(doc):
+def walk(doc, repo_path=None):
+    """The crate's public API. `repo_path` maps a span filename to a repo path."""
+    global REPO_PATH
+    REPO_PATH = repo_path
     if doc.get("format_version") not in SUPPORTED_FORMATS:
         sys.exit(f"rustdoc JSON format {doc.get('format_version')} is not in {sorted(SUPPORTED_FORMATS)}; "
                  "check rust_surface.py against the new format, then add it")
@@ -220,6 +240,7 @@ def walk(doc):
             "attrs": attrs_of(item),
             "non_exhaustive": any("non_exhaustive" in a for a in attrs_of(item)),
             "docs": item.get("docs") or "",
+            "span": span(item),
             "traits": sorted(set(traits)),
             "methods": methods,
         }
@@ -236,18 +257,23 @@ def walk(doc):
                 else:
                     payload = {idx[str(f)]["name"]: render(idx[str(f)]["inner"]["struct_field"])
                                for f in vk["struct"]["fields"]}
-                rec["variants"].append({"name": v["name"], "payload": payload, "docs": v.get("docs") or ""})
+                rec["variants"].append({"name": v["name"], "payload": payload, "docs": v.get("docs") or "",
+                                        "span": span(v)})
         if kind == "struct":
             k = inner["kind"]
-            pub_fields = []
+            pub_fields, field_spans = [], {}
             if "plain" in k:
                 for f in k["plain"]["fields"]:
                     fi = idx[str(f)]
                     pub_fields.append([fi["name"], render(fi["inner"]["struct_field"])])
+                    field_spans[fi["name"]] = span(fi)
             elif "tuple" in k:
-                pub_fields = [["{}".format(i), render(idx[str(f)]["inner"]["struct_field"])]
-                              for i, f in enumerate(k["tuple"]) if f is not None]
+                for i, f in enumerate(k["tuple"]):
+                    if f is not None:
+                        pub_fields.append([str(i), render(idx[str(f)]["inner"]["struct_field"])])
+                        field_spans[str(i)] = span(idx[str(f)])
             rec["pub_fields"] = pub_fields
+            rec["field_spans"] = field_spans
         done_types[str(iid)] = rec
         out["types"][full] = rec
 
@@ -262,6 +288,7 @@ def walk(doc):
             "paths": [full],
             "supertraits": [bound(b) for b in inner["bounds"]],
             "docs": item.get("docs") or "",
+            "span": span(item),
             "methods": methods,
         }
 
@@ -276,6 +303,24 @@ def walk(doc):
     for f in out["functions"].values():
         f["output_path"] = id_to_path.get(str(f.pop("output_id", None)))
     return out
+
+
+def repo_path_in(repo, bases):
+    """A span filename -> its path from `repo`, or None outside it.
+
+    rustdoc writes a filename relative to the directory cargo ran it from (the
+    workspace root), or absolute; each of `bases` is tried in turn.
+    """
+    repo = os.path.realpath(repo)
+
+    def to_repo(name):
+        for base in bases:
+            p = os.path.realpath(os.path.join(base, name))
+            if os.path.isfile(p):
+                rel = os.path.relpath(p, repo)
+                return None if rel.startswith("..") else rel
+        return None
+    return to_repo
 
 
 def main():
@@ -302,7 +347,9 @@ def main():
     # A crate that also builds a C library lists "rlib" (or "staticlib", "cdylib") instead of "lib".
     lib = next(t for t in pkg["targets"] if {"lib", "rlib", "staticlib", "cdylib"} & set(t["kind"]))
     doc = json.load(open(os.path.join(target, "doc", lib["name"].replace("-", "_") + ".json")))
-    surface = walk(doc)
+    repo = subprocess.run(["git", "-C", a.crate_dir, "rev-parse", "--show-toplevel"], capture_output=True,
+                          text=True, check=True).stdout.strip()
+    surface = walk(doc, repo_path_in(repo, [meta["workspace_root"], a.crate_dir]))
     json.dump(surface, open(a.out, "w"), indent=1, sort_keys=True)
     print(f"{surface['crate']}: {len(surface['types'])} types, {len(surface['traits'])} traits, "
           f"{len(surface['functions'])} free functions -> {a.out}", file=sys.stderr)

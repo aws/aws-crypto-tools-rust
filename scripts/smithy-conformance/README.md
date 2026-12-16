@@ -17,6 +17,11 @@ reason. It writes `report.md`, `findings.json`, and `review.html`, a page to rev
 difference, to `~/.cache/smithy-conformance/run` (`--out` to change). `--reuse` skips
 rebuilding what is already there.
 
+Each finding in `findings.json` may also carry `source` (the Rust file and lines that
+declare the item it is about), `model` (the model shape's Smithy text and the model file
+that declares it) and `documented` (the explaining fields of the `[[deviation]]` that
+accepted it). `test_locate.py` tests these: `python3 scripts/smithy-conformance/test_locate.py`.
+
 `--crate esdk` reports and fails only on one crate (every crate is still built, to match
 model services to crates). CI runs one such job per crate; `--list` prints the crates.
 Each job's summary shows its result, and its artifact holds the report and review page.

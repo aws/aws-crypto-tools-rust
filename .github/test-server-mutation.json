@@ -1,0 +1,14 @@
+{
+  "components": [
+    {
+      "component": "raw-aes-keyring",
+      "tests": "RawAesKeyringTest",
+      "rust": {
+        "crate": "mpl",
+        "product": "mpl",
+        "server": "mpl/test-server:mpl-test-server",
+        "files": "mpl/src/keyring/raw_aes_keyring.rs"
+      }
+    }
+  ]
+}

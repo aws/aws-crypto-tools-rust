@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check import Checker  # noqa: E402
 from lint import lint  # noqa: E402
 from check import Index  # noqa: E402
+from locate import ModelFiles, annotate  # noqa: E402
 from model import Model, norm  # noqa: E402
 
 CACHE = os.path.expanduser(os.environ.get("SMITHY_CONFORMANCE_CACHE", "~/.cache/smithy-conformance"))
@@ -288,6 +289,9 @@ def main():
                        and "::error::" not in p and (not a.crate or crate == a.crate))
 
     stale = apply_deviations(findings, cfg.get("deviation", []))
+    files = ModelFiles([(src["repo"], src["ref"], checkout(src["repo"], src["ref"]), src["paths"])
+                        for src in cfg["model"]])
+    annotate(findings, surfaces, model, files, cfg.get("deviation", []))
     proposed_scope = [dict(o, kind=k) for k in ("rename", "out_of_scope") for o in cfg.get(k, [])
                       if o.get("status") == "proposed"]
     for k in ("rename", "out_of_scope"):
