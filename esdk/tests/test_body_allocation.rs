@@ -4,14 +4,16 @@
 //! A message gives lengths for its body: a frame length in the header, or a content length for a nonframed body.
 //! These lengths can be far bigger than the message itself.
 //! Decrypt must not make a buffer of that length before it reads the bytes.
-//! Each test below decrypts a short message that gives a much bigger length.
+//! Each decrypt test below decrypts a short message that gives a much bigger length.
+//! Encrypt must not make a buffer of the frame length for a plaintext shorter than a frame.
+//! Encrypt must not grow a buffer past the size it needs.
 //!
 //! Checking what decrypt returns isn't enough.
 //! A request for a huge buffer often succeeds, because the OS supplies memory only when a program writes to it.
 //! So decrypt could make the huge buffer and still return the right result.
 //!
 //! This file replaces Rust's default allocator with one that refuses anything over 4 MiB (`ALLOCATION_CAP`).
-//! If decrypt asks for a huge buffer, the tests stop with "memory allocation of N bytes failed".
+//! If encrypt or decrypt asks for a huge buffer, the tests stop with "memory allocation of N bytes failed".
 //! Each file in `tests/` builds into its own program, so this allocator affects only these tests.
 
 #[allow(clippy::duplicate_mod)]
@@ -44,7 +46,6 @@ unsafe impl GlobalAlloc for CappedAllocator {
 static ALLOCATOR: CappedAllocator = CappedAllocator;
 
 // The output of `encrypt_with_frame_length(b"hello", 128 << 20)`, saved to a file.
-// Encrypting here would fail: encrypt allocates the whole 128 MiB frame, and CappedAllocator refuses that.
 const HELLO_128_MIB_FRAMES: &[u8] =
     include_bytes!("fixtures_binary/v2_framed_hello_128mib_frames.bin");
 
@@ -65,6 +66,43 @@ async fn decrypt_does_not_allocate_the_frame_length() {
         .await;
 
     assert_eq!(out.unwrap().plaintext(), b"hello");
+}
+
+#[tokio::test]
+async fn encrypt_does_not_allocate_the_frame_length() {
+    let keyring = test_keyring().await;
+    let client = aws_esdk::Client::default();
+
+    let out = client
+        .encrypt()
+        .plaintext(b"hello")
+        .keyring(keyring.clone())
+        .frame_length(128 << 20)
+        .send()
+        .await;
+
+    let ct = out.unwrap().into_ciphertext().into_inner();
+    assert_eq!(decrypt_with_keyring(&ct, &keyring).await, b"hello");
+}
+
+// A plaintext of exactly one frame makes one final frame, which has 8 more bytes than a regular frame, for its Sequence Number End and Encrypted Content Length.
+// A buffer sized for a regular frame would double to 6 MiB, more than `ALLOCATION_CAP`.
+#[tokio::test]
+async fn full_final_frame_does_not_allocate_two_frames() {
+    let plaintext = vec![0u8; 3 << 20];
+    let keyring = test_keyring().await;
+    let client = aws_esdk::Client::default();
+
+    let out = client
+        .encrypt()
+        .plaintext(&plaintext)
+        .keyring(keyring.clone())
+        .frame_length(3 << 20)
+        .send()
+        .await;
+
+    let ct = out.unwrap().into_ciphertext().into_inner();
+    assert_eq!(decrypt_with_keyring(&ct, &keyring).await, plaintext);
 }
 
 // Decrypt reads a final frame at the length stored in the frame, but a regular frame at the header's frame length.
