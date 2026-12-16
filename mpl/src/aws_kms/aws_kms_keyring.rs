@@ -547,9 +547,6 @@ pub(crate) async fn decrypt_edk(
     let pdk = kms_decrypt(client, key_id, grant_tokens, ec, edk.ciphertext(), len).await?;
     //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
     //# - MUST set the plaintext data key on the [decryption materials](../structures.md#decryption-materials) as the response `Plaintext`.
-    //
-    //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
-    //# If the response does satisfy these requirements then OnDecrypt MUST do the following with the response:
     materials.clone().add_data_key(PlaintextDataKey::new(pdk))
 }
 

@@ -92,9 +92,6 @@ impl AwsKmsDiscoveryKeyring {
     /// Try each `aws-kms` encrypted data key that passes the discovery filter,
     /// and return the first one that AWS KMS `Decrypt` unwraps.
     async fn unwrap_materials(&self, input: OnDecryptInput) -> Result<OnDecryptOutput, Error> {
-        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
-        //# OnDecrypt MUST take [decryption materials](../structures.md#decryption-materials) and
-        //# a list of [encrypted data keys](../structures.md#encrypted-data-key) as input.
         let (materials, encrypted_data_keys) = input.into_parts();
         //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
         //# If the [decryption materials](../structures.md#decryption-materials) already contained a valid plaintext data key,
@@ -144,6 +141,8 @@ impl AwsKmsDiscoveryKeyring {
             )
             .await
             {
+                //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+                //# If the response does satisfy these requirements then OnDecrypt MUST do the following with the response:
                 Ok(materials) => return OnDecryptOutput::builder().materials(materials).build(),
                 //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
                 //# If the response does not satisfy these requirements
@@ -311,6 +310,9 @@ impl Keyring for crate::shared::Builtin<AwsKmsDiscoveryKeyring> {
         ))
     }
 
+    //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+    //# OnDecrypt MUST take [decryption materials](../structures.md#decryption-materials) and
+    //# a list of [encrypted data keys](../structures.md#encrypted-data-key) as input.
     async fn on_decrypt(&self, input: OnDecryptInput) -> Result<OnDecryptOutput, Error> {
         self.0.unwrap_materials(input).await
     }
