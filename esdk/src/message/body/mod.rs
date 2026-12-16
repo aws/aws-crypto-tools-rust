@@ -32,8 +32,10 @@ pub(crate) fn get_alg_suite(info: &AlgorithmSuite) -> Result<AesGcm, Error> {
 /// 64 KiB of AES-GCM takes well under 100 microseconds.
 pub(crate) const BYTES_PER_YIELD: usize = 64 * 1024;
 
-/// Yields to the async runtime once every [`BYTES_PER_YIELD`] bytes of frames.
-/// A frame is never split, so a frame longer than that yields once per frame.
+/// Yields to the async runtime once at least [`BYTES_PER_YIELD`] bytes of regular frames
+/// have been processed since the last yield.
+/// A frame is never split, so if `frame_length` is at least [`BYTES_PER_YIELD`],
+/// it yields after every regular frame.
 pub(crate) struct FrameYielder {
     frame_length: usize,
     since_yield: usize,
@@ -47,7 +49,8 @@ impl FrameYielder {
         }
     }
 
-    /// Call once per frame, before processing it.
+    /// Call after processing each regular frame, which holds exactly `frame_length` bytes.
+    /// Don't call it for the final frame, which can hold fewer than `frame_length` bytes.
     pub(crate) async fn next_frame(&mut self) {
         self.since_yield = self.since_yield.saturating_add(self.frame_length);
         if self.since_yield >= BYTES_PER_YIELD {
