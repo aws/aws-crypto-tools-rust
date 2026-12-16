@@ -27,7 +27,7 @@ jobs:
     name: Detect what to run
     # Forks lack this repo's AWS role and secrets, so skip their scheduled runs.
     if: github.event_name != 'schedule' || github.repository_owner == 'aws'
-    runs-on: &codebuild-linux codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
+    runs-on: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: read
       # dorny/paths-filter lists the PR's files through the GitHub API.
@@ -272,7 +272,7 @@ jobs:
       pull-requests: read
     uses: aws/aws-crypto-tools-commons/.github/workflows/test-server-duvet-reusable.yml@main
     with:
-      runner: *codebuild-linux
+      runner: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
       commons-ref: main
       product: esdk
       language: rust
@@ -292,7 +292,7 @@ jobs:
       pull-requests: read
     uses: aws/aws-crypto-tools-commons/.github/workflows/test-server-duvet-reusable.yml@main
     with:
-      runner: *codebuild-linux
+      runner: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
       commons-ref: main
       product: mpl
       language: rust
@@ -388,7 +388,7 @@ jobs:
       id-token: write
     uses: aws/aws-crypto-tools-commons/.github/workflows/esdk-test-server-reusable.yml@lucmcdon/test-server-infra
     with:
-      runner: *codebuild-linux
+      runner: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
       commons-ref: main
       # Only run tests that involve the focus language (ex. skip Python <--> Java tests for this Rust repo)
       focus: ${{ matrix.focus }}
@@ -408,7 +408,7 @@ jobs:
       id-token: write
     uses: aws/aws-crypto-tools-commons/.github/workflows/mpl-test-server-reusable.yml@lucmcdon/test-server-infra
     with:
-      runner: *codebuild-linux
+      runner: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
       focus: rust
       checkout-languages: rust
       # This repository's CI role; it already reads the key store fixtures
@@ -424,7 +424,7 @@ jobs:
       actions: read
     uses: aws/aws-crypto-tools-commons/.github/workflows/primitives-test-server-reusable.yml@lucmcdon/test-server-infra
     with:
-      runner: *codebuild-linux
+      runner: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
       focus: rust
       checkout-languages: rust
 
@@ -476,7 +476,7 @@ jobs:
       pull-requests: read
     uses: aws/aws-crypto-tools-commons/.github/workflows/duvet-test-reach-reusable.yml@lucmcdon/test-server-infra
     with:
-      runner: *codebuild-linux
+      runner: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
       library: ${{ matrix.library }}
       language: rust
       source: ${{ matrix.source }}
@@ -502,7 +502,7 @@ jobs:
       pull-requests: read
     uses: aws/aws-crypto-tools-commons/.github/workflows/mutation-rust-reusable.yml@lucmcdon/test-server-infra
     with:
-      runner: *codebuild-linux
+      runner: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
       crate: ${{ matrix.crate }}
       product: ${{ matrix.product }}
       server: ${{ matrix.server }}
@@ -534,7 +534,7 @@ jobs:
   gen-errors:
     name: Error codegen is current
     needs: detect
-    runs-on: *codebuild-linux
+    runs-on: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: read
     steps:
@@ -561,7 +561,7 @@ jobs:
   license-headers:
     name: License headers
     needs: detect
-    runs-on: *codebuild-linux
+    runs-on: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: read
     steps:
@@ -588,7 +588,7 @@ jobs:
       id-token: write
     uses: aws/aws-crypto-tools-commons/.github/workflows/esdk-test-server-reusable.yml@lucmcdon/test-server-infra
     with:
-      runner: *codebuild-linux
+      runner: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
       commons-ref: main
       focus: rust
       checkout-languages: rust
@@ -610,7 +610,7 @@ jobs:
       id-token: write
     uses: aws/aws-crypto-tools-commons/.github/workflows/mpl-test-server-reusable.yml@lucmcdon/test-server-infra
     with:
-      runner: *codebuild-linux
+      runner: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
       focus: rust
       checkout-languages: rust
       aws-role-arn: arn:aws:iam::370957321024:role/GitHub-CI-Public-ESDK-Dafny-Role-us-west-2
@@ -627,7 +627,7 @@ jobs:
       actions: read
     uses: aws/aws-crypto-tools-commons/.github/workflows/primitives-test-server-reusable.yml@lucmcdon/test-server-infra
     with:
-      runner: *codebuild-linux
+      runner: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
       focus: rust
       checkout-languages: rust
       fuzz: "20"
@@ -641,7 +641,7 @@ jobs:
     name: API types
     needs: detect
     if: github.event_name == 'pull_request' && fromJSON(needs.detect.outputs.jobs)['api-types'] != null
-    runs-on: *codebuild-linux
+    runs-on: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: read
     steps:
@@ -725,7 +725,7 @@ jobs:
       - prim-test-server-fuzz
       - api-types
     if: always() && github.event_name == 'pull_request' && needs.detect.result == 'success'
-    runs-on: *codebuild-linux
+    runs-on: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: read
       actions: read
@@ -794,7 +794,7 @@ jobs:
       - esdk-test-server-fuzz
       - mpl-test-server-fuzz
       - prim-test-server-fuzz
-    runs-on: *codebuild-linux
+    runs-on: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Check job results
         env:
