@@ -3,11 +3,10 @@
     "raw-aes",
     "hierarchical",
     "default-cmm",
-    "static-keyring"
-  ],
-  "unsupportedFeatures": [
+    "static-keyring",
     "required-encryption-context-cmm"
   ],
+  "unsupportedFeatures": [],
   "errors": {
     "supported": {
       "kind": { "version": 1 },

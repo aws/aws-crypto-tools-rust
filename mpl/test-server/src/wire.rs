@@ -89,6 +89,11 @@ async fn dispatch(
         "CreateDefaultCmm" => {
             dispatch_op::<CreateDefaultCmmRequest, _>(&body, |req| state.create_default_cmm(req))
         }
+        "CreateRequiredEncryptionContextCmm" => {
+            dispatch_op::<CreateRequiredEncryptionContextCmmRequest, _>(&body, |req| {
+                state.create_required_encryption_context_cmm(req)
+            })
+        }
         "CreateKeyStoreClient" => {
             dispatch_op_async::<CreateKeyStoreClientRequest, _, _>(&body, |req| {
                 state.create_key_store_client(req)

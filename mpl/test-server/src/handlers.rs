@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use aws_crypto_mpl::aws_config::{self, BehaviorVersion, Region};
 use aws_crypto_mpl::cmc::{DefaultCmc, SharedCmc};
-use aws_crypto_mpl::cmm::{DefaultCmm, SharedCmm};
+use aws_crypto_mpl::cmm::{DefaultCmm, RequiredEncryptionContextCmm, SharedCmm};
 use aws_crypto_mpl::key_store::types::{
     Discovery as MplDiscovery, KmsConfiguration as MplKmsConfiguration,
     MrDiscovery as MplMrDiscovery,
@@ -110,6 +110,33 @@ impl AppState {
             .expect("cmms mutex")
             .insert(id.clone(), SharedCmm::new(cmm));
         Ok(CreateDefaultCmmResponse { cmm_id: id })
+    }
+
+    pub fn create_required_encryption_context_cmm(
+        &self,
+        req: CreateRequiredEncryptionContextCmmRequest,
+    ) -> Result<CreateRequiredEncryptionContextCmmResponse, ServerError> {
+        let underlying_cmm = req
+            .underlying_cmm_id
+            .map(|id| self.get_cmm(&id))
+            .transpose()?;
+        let keyring = req.keyring_id.map(|id| self.get_keyring(&id)).transpose()?;
+
+        let cmm = RequiredEncryptionContextCmm::builder()
+            .set_underlying_cmm(underlying_cmm)
+            .set_keyring(keyring)
+            .set_required_encryption_context_keys(
+                req.required_encryption_context_keys
+                    .map(RequiredEncryptionContextKeys::from),
+            )
+            .build()
+            .map_err(ServerError::from_mpl)?;
+        let id = uuid::Uuid::new_v4().to_string();
+        self.cmms
+            .lock()
+            .expect("cmms mutex")
+            .insert(id.clone(), SharedCmm::new(cmm));
+        Ok(CreateRequiredEncryptionContextCmmResponse { cmm_id: id })
     }
 
     pub async fn create_key_store_client(
@@ -325,6 +352,9 @@ impl AppState {
             plaintext_data_key: pdk,
             signing_key,
             symmetric_signing_keys,
+            required_encryption_context_keys: required_keys_to_wire(
+                materials.required_encryption_context_keys(),
+            ),
         })
     }
 
