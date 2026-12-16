@@ -3,6 +3,10 @@
 [[source]]
 pattern = "./src/**/*.rs"
 
+[[source]]
+pattern = "./tests/**/*.rs"
+type = "test"
+
 # The shared test-server Tests that run for Rust.
 # CI downloads this file; locally, `make -C test-server test-server-duvet` writes it.
 [[source]]
@@ -11,6 +15,9 @@ type = "test"
 
 [[specification]]
 source = "spec/framework/aws-kms/aws-kms-keyring.md"
+
+[[specification]]
+source = "spec/framework/aws-kms/aws-kms-discovery-keyring.md"
 
 [report.html]
 enabled = true

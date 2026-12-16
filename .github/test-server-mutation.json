@@ -19,6 +19,16 @@
         "server": "mpl/test-server:mpl-test-server",
         "files": "mpl/src/aws_kms/aws_kms_keyring.rs,mpl/src/aws_kms/user_agent.rs"
       }
+    },
+    {
+      "component": "aws-kms-discovery-keyring",
+      "tests": "AwsKmsDiscoveryKeyringTest",
+      "rust": {
+        "crate": "mpl",
+        "product": "mpl",
+        "server": "mpl/test-server:mpl-test-server",
+        "files": "mpl/src/aws_kms/aws_kms_discovery_keyring.rs,mpl/src/aws_kms/discovery_filter.rs"
+      }
     }
   ]
 }

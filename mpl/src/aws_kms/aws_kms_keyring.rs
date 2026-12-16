@@ -21,9 +21,9 @@ use crate::structures::{
 };
 
 /// The key provider ID of every encrypted data key that this keyring writes.
-const PROVIDER_ID: &str = "aws-kms";
+pub(crate) const PROVIDER_ID: &str = "aws-kms";
 /// The maximum length of an AWS KMS key identifier.
-const MAX_AWS_KMS_IDENTIFIER_LENGTH: usize = 2048;
+pub(crate) const MAX_AWS_KMS_IDENTIFIER_LENGTH: usize = 2048;
 /// AWS KMS ciphertexts are 1 to 6144 bytes.
 const MAX_CIPHERTEXT_LENGTH: usize = 6144;
 /// AWS KMS accepts at most this many grant tokens.
@@ -35,6 +35,13 @@ const UINT16_LIMIT: usize = 65_536;
 struct KmsIdentifier {
     is_arn: bool,
     resource_type: String,
+}
+
+/// The parts of an AWS KMS ARN that a discovery filter checks.
+pub(crate) struct KmsArn<'a> {
+    pub(crate) partition: &'a str,
+    pub(crate) account: &'a str,
+    pub(crate) resource_type: String,
 }
 
 /// Parse `resource` as `key/<id>` or `alias/<name>`.
@@ -50,6 +57,15 @@ fn parse_kms_resource(resource: &str) -> Result<String, String> {
 
 /// Parse an AWS KMS key ARN: `arn:<partition>:kms:<region>:<account>:<key|alias>/<id>`.
 fn parse_kms_arn(identifier: &str) -> Result<KmsIdentifier, String> {
+    let arn = parse_kms_arn_parts(identifier)?;
+    Ok(KmsIdentifier {
+        is_arn: true,
+        resource_type: arn.resource_type,
+    })
+}
+
+/// Parse an AWS KMS key ARN into its partition, account and resource type.
+pub(crate) fn parse_kms_arn_parts(identifier: &str) -> Result<KmsArn<'_>, String> {
     let components: Vec<&str> = identifier.split(':').collect();
     let [literal, partition, service, region, account, resource] = components.as_slice() else {
         return Err(format!("Malformed arn: {identifier}"));
@@ -63,8 +79,9 @@ fn parse_kms_arn(identifier: &str) -> Result<KmsIdentifier, String> {
     {
         return Err(format!("Malformed Arn:{identifier}"));
     }
-    Ok(KmsIdentifier {
-        is_arn: true,
+    Ok(KmsArn {
+        partition,
+        account,
         resource_type,
     })
 }
@@ -468,6 +485,13 @@ async fn kms_decrypt(
     //
     //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
     //# When calling [AWS KMS Decrypt](https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html), the keyring MUST call with a request constructed as follows:
+    //
+    //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+    //# To attempt to decrypt a particular [encrypted data key](../structures.md#encrypted-data-key),
+    //# OnDecrypt MUST call [AWS KMS Decrypt](https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html) with the configured AWS KMS client.
+    //
+    //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+    //# When calling [AWS KMS Decrypt](https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html), the keyring MUST call with a request constructed as follows:
     let response = client
         .decrypt()
         //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
@@ -489,6 +513,9 @@ async fn kms_decrypt(
         .map_err(|e| Error::from_sdk(Service::Kms, "AWS KMS Decrypt", e).with_resource(resource))?;
     //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
     //# - The `KeyId` field in the response MUST equal the configured AWS KMS key identifier.
+    //
+    //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+    //# - The `KeyId` field in the response MUST equal the AWS KMS ARN from the provider info
     if response.key_id.as_deref() != Some(key_id) {
         return Err(service_err(key_id, "Invalid response from KMS Decrypt"));
     }
@@ -498,13 +525,17 @@ async fn kms_decrypt(
         //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
         //# - The length of the response’s `Plaintext` MUST equal the [key derivation input length](../algorithm-suites.md#key-derivation-input-length)
         //# specified by the [algorithm suite](../algorithm-suites.md) included in the input [decryption materials](../structures.md#decryption-materials).
+        //
+        //= spec/framework/aws-kms/aws-kms-discovery-keyring.md#ondecrypt
+        //# - The length of the response’s `Plaintext` MUST equal the [key derivation input length](../algorithm-suites.md#key-derivation-input-length)
+        //# specified by the [algorithm suite](../algorithm-suites.md) included in the input [decryption materials](../structures.md#decryption-materials).
         .filter(|p| p.len() == len)
         .ok_or_else(|| service_err(key_id, "Invalid response from KMS Decrypt"))
 }
 
 /// Unwrap `edk` with the AWS KMS key `key_id`.
 /// Returns a copy of `materials` with the plaintext data key added.
-async fn decrypt_edk(
+pub(crate) async fn decrypt_edk(
     client: &KmsClient,
     key_id: &str,
     grant_tokens: &[String],
@@ -521,7 +552,7 @@ async fn decrypt_edk(
 
 /// Check `grant_tokens`: at most 10, each 1 to 8192 characters.
 /// Returns an empty list for `None`.
-fn valid_grant_tokens(grant_tokens: Option<Vec<String>>) -> Result<Vec<String>, Error> {
+pub(crate) fn valid_grant_tokens(grant_tokens: Option<Vec<String>>) -> Result<Vec<String>, Error> {
     let grant_tokens = grant_tokens.unwrap_or_default();
     if grant_tokens.len() > MAX_GRANT_TOKENS {
         return Err(Error::new(
@@ -545,7 +576,7 @@ fn valid_ciphertext(c: &[u8]) -> bool {
     (1..=MAX_CIPHERTEXT_LENGTH).contains(&c.len())
 }
 
-fn kms_encryption_context(ec: &EncryptionContext) -> HashMap<String, String> {
+pub(crate) fn kms_encryption_context(ec: &EncryptionContext) -> HashMap<String, String> {
     ec.iter()
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
         .collect()

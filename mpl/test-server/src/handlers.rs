@@ -16,7 +16,8 @@ use aws_crypto_mpl::key_store::types::{
 };
 use aws_crypto_mpl::key_store::{DynamoDbKeyStore, SharedKeyStore};
 use aws_crypto_mpl::keyring::{
-    AwsKmsKeyring, BranchKeyIdSupplier, GetBranchKeyIdInput, GetBranchKeyIdOutput,
+    AwsKmsDiscoveryKeyring, AwsKmsKeyring, BranchKeyIdSupplier,
+    DiscoveryFilter as MplDiscoveryFilter, GetBranchKeyIdInput, GetBranchKeyIdOutput,
     HierarchicalKeyring, Keyring, OnDecryptInput, OnDecryptOutput, OnEncryptInput, OnEncryptOutput,
     SharedBranchKeyIdSupplier, SharedKeyring,
 };
@@ -119,6 +120,40 @@ impl AppState {
             .expect("keyrings mutex")
             .insert(id.clone(), SharedKeyring::new(keyring));
         Ok(CreateAwsKmsKeyringResponse { keyring_id: id })
+    }
+
+    pub async fn create_aws_kms_discovery_keyring(
+        &self,
+        req: CreateAwsKmsDiscoveryKeyringRequest,
+    ) -> Result<CreateAwsKmsDiscoveryKeyringResponse, ServerError> {
+        let kms = match req.kms_client {
+            Some(config) => Some(kms_client(config).await),
+            None => None,
+        };
+        let filter = match req.discovery_filter {
+            Some(filter) => Some(
+                MplDiscoveryFilter::builder()
+                    .set_account_ids(filter.account_ids)
+                    .set_partition(filter.partition)
+                    .build()
+                    .map_err(ServerError::from_mpl)?,
+            ),
+            None => None,
+        };
+        let keyring = AwsKmsDiscoveryKeyring::builder()
+            .set_kms_client(kms)
+            .set_discovery_filter(filter)
+            .set_grant_tokens(req.grant_tokens)
+            .build()
+            .await
+            .map_err(ServerError::from_mpl)?;
+
+        let id = uuid::Uuid::new_v4().to_string();
+        self.keyrings
+            .lock()
+            .expect("keyrings mutex")
+            .insert(id.clone(), SharedKeyring::new(keyring));
+        Ok(CreateAwsKmsDiscoveryKeyringResponse { keyring_id: id })
     }
 
     pub fn create_default_cmm(

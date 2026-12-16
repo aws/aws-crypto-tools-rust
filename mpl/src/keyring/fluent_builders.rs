@@ -195,4 +195,7 @@ fluent_keyring!(
 );
 
 #[cfg(feature = "kms")]
-fluent_keyring!(crate::aws_kms::aws_kms_keyring::AwsKmsKeyring);
+fluent_keyring!(
+    crate::aws_kms::aws_kms_keyring::AwsKmsKeyring,
+    crate::aws_kms::aws_kms_discovery_keyring::AwsKmsDiscoveryKeyring
+);
