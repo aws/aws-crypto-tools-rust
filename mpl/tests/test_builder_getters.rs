@@ -8,6 +8,7 @@ use std::time::{Duration, SystemTime};
 
 use aws_crypto_mpl::aws_sdk_dynamodb::Client as DynamoDbClient;
 use aws_crypto_mpl::aws_sdk_kms::Client as KmsClient;
+use aws_crypto_mpl::clock::SystemClock;
 use aws_crypto_mpl::cmc::*;
 use aws_crypto_mpl::cmm::*;
 use aws_crypto_mpl::key_store::DynamoDbKeyStore;
@@ -233,6 +234,34 @@ async fn every_builder_getter_tracks_its_setter() {
         set_entry_capacity,
         get_entry_capacity,
         1
+    );
+    check!(
+        HierarchicalKeyring::builder(),
+        clock,
+        set_clock,
+        get_clock,
+        SystemClock::default()
+    );
+    check!(
+        DefaultCmc::builder(),
+        clock,
+        set_clock,
+        get_clock,
+        SystemClock::default()
+    );
+    check!(
+        LocalCmc::builder(),
+        clock,
+        set_clock,
+        get_clock,
+        SystemClock::default()
+    );
+    check!(
+        StormTrackingCmc::builder(),
+        clock,
+        set_clock,
+        get_clock,
+        SystemClock::default()
     );
     check!(
         UsageMetadata::builder(),
