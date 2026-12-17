@@ -1,0 +1,40 @@
+%% derived: docs/mpl-threat-model.md section 6 (text), decrypt with the hierarchical keyring; not generated from code
+%% Decrypt dataflow. Steps are free nodes (ids that start with dec_). Component nodes
+%% use the component ids. Boundary nodes are the TB ids of the profile. Bug ids are the
+%% ones the threat model names on each step.
+flowchart TD
+  dec_input["EDKs and reproduced EC from the ciphertext sender"]
+  TB1{{"TB1 caller to MPL API"}}
+  aws_crypto_mpl__cmm__default_cmm["DefaultCmm decrypt_materials: allows_for_decrypt(suite), merge reproduced EC, verification key"]
+  aws_crypto_mpl__aws_kms__hierarchical_keyring["HierarchicalKeyring on_decrypt: filter provider id, UTF-8 provider info, branch key id equality"]
+  dec_loop["For each matching EDK, one after another: length at least 44, version = ciphertext bytes 28 to 44 (the 60-byte check comes later: BUG-05b)"]
+  aws_crypto_mpl__aws_kms__cache_entry_identifier["cache id: SHA-384 over scope, partition, logical name, branch key id, version (BUG-06)"]
+  TB4{{"TB4 keyring to cache"}}
+  aws_crypto_mpl__cmc["Cache lookup (hit when elapsed is at most TTL)"]
+  aws_crypto_mpl__key_store__branch_key_store["KeyStore get_branch_key_version (on a miss; a failed read is not cached, the in-flight mark stays: TM-MPL-025)"]
+  TB3{{"TB3 MPL to DynamoDB"}}
+  ext__dynamodb["Amazon DynamoDB"]
+  TB2{{"TB2 MPL to KMS"}}
+  ext__aws_kms["AWS KMS Decrypt (authenticated EC as AAD)"]
+  aws_crypto_mpl__aws_kms__branch_key_wrap["branch_key_wrap unwrap: length at least 60, KBKDF(salt), AES-256-GCM open(iv, aad)"]
+  aws_mpl_primitives["prim: KBKDF and AES-GCM"]
+  TB5{{"TB5 prim to aws-lc-rs FFI"}}
+  aws_lc_rs["aws-lc-rs"]
+  dec_add["add_data_key (length checked)"]
+  aws_crypto_mpl__structures__materials_checks["check_decryption_transition and check_decryption_materials_complete"]
+  dec_out["Decryption materials returned to the caller"]
+  dec_input --> TB1 --> aws_crypto_mpl__cmm__default_cmm
+  aws_crypto_mpl__cmm__default_cmm --> aws_crypto_mpl__aws_kms__hierarchical_keyring
+  aws_crypto_mpl__aws_kms__hierarchical_keyring --> dec_loop
+  dec_loop --> aws_crypto_mpl__aws_kms__cache_entry_identifier
+  aws_crypto_mpl__aws_kms__cache_entry_identifier --> TB4 --> aws_crypto_mpl__cmc
+  aws_crypto_mpl__cmc -->|"hit"| aws_crypto_mpl__aws_kms__branch_key_wrap
+  aws_crypto_mpl__cmc -->|"miss"| aws_crypto_mpl__key_store__branch_key_store
+  aws_crypto_mpl__key_store__branch_key_store --> TB3 --> ext__dynamodb
+  aws_crypto_mpl__key_store__branch_key_store --> TB2 --> ext__aws_kms
+  aws_crypto_mpl__key_store__branch_key_store --> aws_crypto_mpl__aws_kms__branch_key_wrap
+  aws_crypto_mpl__aws_kms__branch_key_wrap --> aws_mpl_primitives
+  aws_mpl_primitives --> TB5 --> aws_lc_rs
+  aws_crypto_mpl__aws_kms__branch_key_wrap --> dec_add
+  dec_add --> aws_crypto_mpl__structures__materials_checks
+  aws_crypto_mpl__structures__materials_checks --> dec_out

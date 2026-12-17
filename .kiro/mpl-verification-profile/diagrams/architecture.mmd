@@ -1,0 +1,44 @@
+%% derived: docs/mpl-threat-model.md section 2 and section 5 (text), and the crate layout; not generated from code
+%% Architecture: crates, externals and the profile trust boundaries TB1 to TB9.
+%% Structure only; the generator adds level colours. Node ids follow the rule
+%% '::' -> '__', '-' -> '_'. Edges follow the system overview (section 2) and the
+%% boundary table (section 5). Dependencies between crates: aws-crypto-mpl uses
+%% aws-mpl-primitives; the shim calls the MPL.
+flowchart LR
+  ext__other_callers["Other callers: DB-ESDK, S3EC"]
+  aws_esdk["aws-esdk (esdk/, caller)"]
+  ext__cpp_callers["C++ callers"]
+  aws_esdk_cpp["aws-esdk-cpp (C++ shim)"]
+  ext__user_components["User-supplied KeyStore, Cmc, BranchKeyIdSupplier, Keyring, Cmm"]
+  ext__loopback_clients["Loopback clients (local processes)"]
+  aws_mpl_test_server["aws-mpl-test-server (mpl/test-server/)"]
+  subgraph aws_crypto_mpl["aws-crypto-mpl (mpl/)"]
+    aws_crypto_mpl__cmm["cmm"]
+    aws_crypto_mpl__keyring["keyring"]
+    aws_crypto_mpl__aws_kms["aws_kms"]
+    aws_crypto_mpl__key_store["key_store"]
+    aws_crypto_mpl__cmc["cmc"]
+    aws_crypto_mpl__structures["structures"]
+  end
+  aws_mpl_primitives["aws-mpl-primitives (prim/)"]
+  aws_lc_rs["aws-lc-rs"]
+  ext__aws_kms["AWS KMS"]
+  ext__dynamodb["Amazon DynamoDB"]
+  aws_esdk --> TB1{{"TB1 caller to MPL API"}} --> aws_crypto_mpl__cmm
+  ext__other_callers --> TB1
+  aws_crypto_mpl__cmm --> aws_crypto_mpl__keyring
+  aws_crypto_mpl__cmm --> aws_crypto_mpl__structures
+  aws_crypto_mpl__keyring --> aws_crypto_mpl__aws_kms
+  aws_crypto_mpl__aws_kms --> TB4{{"TB4 keyring to cache"}} --> aws_crypto_mpl__cmc
+  aws_crypto_mpl__aws_kms --> aws_crypto_mpl__key_store
+  aws_crypto_mpl__aws_kms --> TB7{{"TB7 user-supplied components"}} --> ext__user_components
+  aws_crypto_mpl__key_store --> TB2{{"TB2 MPL to KMS"}} --> ext__aws_kms
+  aws_crypto_mpl__key_store --> TB3{{"TB3 MPL to DynamoDB"}} --> ext__dynamodb
+  aws_crypto_mpl__keyring --> aws_mpl_primitives
+  aws_crypto_mpl__aws_kms --> aws_mpl_primitives
+  aws_crypto_mpl__structures --> TB6{{"TB6 process memory to OS"}}
+  aws_mpl_primitives --> TB5{{"TB5 prim to aws-lc-rs FFI"}} --> aws_lc_rs
+  ext__cpp_callers --> TB8{{"TB8 C++ to shim to MPL"}} --> aws_esdk_cpp
+  aws_esdk_cpp -->|"uses"| aws_crypto_mpl
+  ext__loopback_clients --> TB9{{"TB9 loopback client to test server"}} --> aws_mpl_test_server
+  aws_mpl_test_server -->|"uses"| aws_crypto_mpl
