@@ -73,6 +73,8 @@ impl RequiredEncryptionContextCmm {
 
     /// The first required key that `ec` has no value for.
     fn missing_key<'a>(&'a self, ec: &EncryptionContext) -> Option<&'a str> {
+        //= spec/framework/required-encryption-context-cmm.md#overview
+        //# This set of keys MUST
         self.required_encryption_context_keys
             .iter()
             .find(|key| !ec.contains_key(key))
@@ -90,6 +92,10 @@ impl Cmm for crate::shared::Builtin<RequiredEncryptionContextCmm> {
         mut input: GetEncryptionMaterialsInput,
     ) -> Result<GetEncryptionMaterialsOutput, Error> {
         if let Some(key) = self.missing_key(input.encryption_context()) {
+            //= spec/framework/required-encryption-context-cmm.md#get-encryption-materials
+            //# The encryption context on the [encryption materials request](./cmm-interface.md#encryption-materials-request)
+            //# MUST contain a value for every key in the configured [required encryption context keys](#required-encryption-context-keys)
+            //# or this request MUST fail.
             return Err(Error::new(
                 Kind::EncryptionContextMismatch,
                 format!("encryption context has no value for required key '{key}'"),
@@ -97,9 +103,18 @@ impl Cmm for crate::shared::Builtin<RequiredEncryptionContextCmm> {
         }
 
         let mut request_keys = input.required_encryption_context_keys().clone();
+        //= spec/framework/required-encryption-context-cmm.md#get-encryption-materials
+        //# All configured [required encryption context keys](#required-encryption-context-keys)
+        //# MUST exist in the required encryption context keys
+        //# of the [encryption materials request](./cmm-interface.md#encryption-materials-request)
+        //# to the [underlying CMM's](#underlying-cryptographic-materials-manager).
         request_keys.extend(self.required_encryption_context_keys.iter());
         input.required_encryption_context_keys = Some(request_keys.clone());
 
+        //= spec/framework/required-encryption-context-cmm.md#get-encryption-materials
+        //# The Required Encryption Context CMM MUST attempt to obtain [encryption materials](./structures.md#encryption-materials)
+        //# by making a call to the [underlying CMM's](#underlying-cryptographic-materials-manager)
+        //# [Get Encryption Materials](cmm-interface.md#get-encryption-materials).
         let output = Cmm::get_encryption_materials(&*self.underlying_cmm.0, input).await?;
 
         // A custom underlying CMM could drop keys from the request; the
@@ -111,6 +126,10 @@ impl Cmm for crate::shared::Builtin<RequiredEncryptionContextCmm> {
             .iter()
             .find(|key| !materials_keys.contains(key))
         {
+            //= spec/framework/required-encryption-context-cmm.md#get-encryption-materials
+            //# The obtained [encryption materials](./structures.md#encryption-materials) MUST
+            //# have all configured [required encryption context keys](#required-encryption-context-keys)
+            //# in it's [required encryption context keys](./structures.md#required-encryption-context-keys).
             return Err(Error::new(
                 Kind::InvalidMaterials,
                 format!("underlying CMM returned materials that do not require key '{key}'"),
@@ -130,17 +149,31 @@ impl Cmm for crate::shared::Builtin<RequiredEncryptionContextCmm> {
             ));
         };
         if let Some(key) = self.missing_key(reproduced) {
+            //= spec/framework/required-encryption-context-cmm.md#decrypt-materials
+            //# The reproduced encryption context on the [decrypt materials request](./cmm-interface.md#decrypt-materials-request)
+            //# MUST contain a value for every key in the configured [required encryption context keys](#required-encryption-context-keys)
+            //# or this request MUST fail.
             return Err(Error::new(
                 Kind::EncryptionContextMismatch,
                 format!("reproduced encryption context has no value for required key '{key}'"),
             ));
         }
 
+        //= spec/framework/required-encryption-context-cmm.md#decrypt-materials
+        //# The Required Encryption Context
+        //# CMM MUST attempt to obtain [decryption materials](./structures.md#decryption-materials)
+        //# by making a call to the [underlying CMM's](#underlying-cryptographic-materials-manager)
+        //# [decrypt materials](cmm-interface.md#decrypt-materials) interface
+        //# with the unchanged [decrypt materials request](./cmm-interface.md#decrypt-materials-request).
         let output = Cmm::decrypt_materials(&*self.underlying_cmm.0, input).await?;
 
         // A custom underlying CMM could drop the required pairs, so the keyring
         // would never authenticate them.
         if let Some(key) = self.missing_key(output.decryption_materials().encryption_context()) {
+            //= spec/framework/required-encryption-context-cmm.md#decrypt-materials
+            //# The obtained [decryption materials](./structures.md#decryption-materials) MUST
+            //# have all configured [required encryption context keys](#required-encryption-context-keys)
+            //# in it's [encryption context](./structures.md#encryption-context-2).
             return Err(Error::new(
                 Kind::InvalidMaterials,
                 format!(
@@ -245,6 +278,9 @@ impl RequiredEncryptionContextCmmBuilder {
     /// [`Validation`](crate::Error::Validation): the required encryption context keys are unset
     /// or empty, or not exactly one of `underlying_cmm` and `keyring` is set.
     pub fn build(self) -> Result<RequiredEncryptionContextCmm, Error> {
+        //= spec/framework/required-encryption-context-cmm.md#initialization
+        //# On Required Encryption Context CMM initialization,
+        //# the caller MUST provide the following values:
         let required_encryption_context_keys = crate::builder::required(
             self.required_encryption_context_keys,
             "required_encryption_context_keys",
@@ -255,8 +291,14 @@ impl RequiredEncryptionContextCmmBuilder {
                 "required_encryption_context_keys must not be empty",
             ));
         }
+        //= spec/framework/required-encryption-context-cmm.md#initialization
+        //# Additionally, the caller MUST provide one of the following values:
         let underlying_cmm = match (self.underlying_cmm, self.keyring) {
             (Some(cmm), None) => cmm,
+            //= spec/framework/required-encryption-context-cmm.md#initialization
+            //# If the caller provides a keyring,
+            //# then the Required Encryption Context CMM MUST set its underlying CMM
+            //# to a [default CMM](default-cmm.md) initialized with the keyring.
             (None, Some(keyring)) => SharedCmm::new(DefaultCmm::new(keyring)),
             (None, None) => {
                 return Err(Error::validation(
