@@ -501,6 +501,27 @@ async fn every_builder_getter_tracks_its_setter() {
         Some(ec())
     );
     check!(
+        RequiredEncryptionContextCmm::builder(),
+        underlying_cmm,
+        set_underlying_cmm,
+        get_underlying_cmm,
+        DefaultCmm::new(keyring())
+    );
+    check!(
+        RequiredEncryptionContextCmm::builder(),
+        keyring,
+        set_keyring,
+        get_keyring,
+        keyring()
+    );
+    check!(
+        RequiredEncryptionContextCmm::builder(),
+        required_encryption_context_keys,
+        set_required_encryption_context_keys,
+        get_required_encryption_context_keys,
+        "x"
+    );
+    check!(
         GetEncryptionMaterialsInput::builder(),
         set_encryption_context,
         set_encryption_context,
