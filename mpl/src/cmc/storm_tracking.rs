@@ -39,12 +39,14 @@ use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 
-use super::local::{CACHE_PRUNING_TAIL_SIZE, Clock};
+use super::local::CACHE_PRUNING_TAIL_SIZE;
 use super::{
     CacheEntry, Cmc, DeleteCacheEntryInput, DeleteCacheEntryOutput, GetCacheEntryInput,
     GetCacheEntryOutput, LocalCmc, PutCacheEntryInput, PutCacheEntryOutput,
     UpdateUsageMetadataInput, UpdateUsageMetadataOutput,
 };
+use crate::clock::SharedClock;
+use crate::shared::IntoShared;
 
 /// Per-key inflight tracking state, held under a `Mutex`.
 struct StormTrackingState {
@@ -100,7 +102,8 @@ struct StormTrackingCmcInner {
     in_flight_ttl: Duration,
     sleep: Duration,
     state: Mutex<StormTrackingState>,
-    now: Clock,
+    /// The clock of this cache and of the local CMC inside it.
+    clock: SharedClock,
 }
 
 // The defaults match Dafny's `StormTracker.DefaultStorm()`.
@@ -369,7 +372,7 @@ impl StormTrackingCmc {
                 return Ok(Some(hit));
             }
 
-            let now = (self.inner.now)();
+            let now = self.inner.clock.now();
 
             // Per-waiter TTL check (only present for the "key inflight"
             // classification). Fires if this getter has been in the loop
@@ -412,7 +415,7 @@ pub struct StormTrackingCmcBuilder {
     fan_out: Option<usize>,
     in_flight_ttl: Option<Duration>,
     sleep: Option<Duration>,
-    clock: Option<Clock>,
+    clock: Option<SharedClock>,
 }
 
 impl std::fmt::Debug for StormTrackingCmcBuilder {
@@ -583,17 +586,30 @@ impl StormTrackingCmcBuilder {
         &self.sleep
     }
 
-    /// Replace the cache's clock, so tests can advance time without sleeping.
-    /// Defaults to `SystemTime::now`.
-    #[cfg(feature = "test-utils")]
-    #[doc(hidden)]
+    /// Set the clock that decides when an entry expires, when its grace period starts,
+    /// and how long a key stays in flight.
+    /// Defaults to [`SystemClock`](crate::clock::SystemClock).
+    ///
+    /// A waiting caller sleeps on the Tokio timer between checks of the cache,
+    /// and reads this clock after each sleep.
     #[must_use]
-    pub fn clock<F>(mut self, now: F) -> Self
-    where
-        F: Fn() -> SystemTime + Send + Sync + 'static,
-    {
-        self.clock = Some(Arc::new(now));
+    pub fn clock(mut self, clock: impl IntoShared<SharedClock>) -> Self {
+        self.clock = Some(clock.into_shared());
         self
+    }
+
+    /// Set or clear the clock, for forwarding an existing `Option`.
+    /// `None` applies the default documented on [`clock`](Self::clock).
+    #[must_use]
+    pub fn set_clock(mut self, clock: Option<SharedClock>) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    /// The clock, if set.
+    #[must_use]
+    pub fn get_clock(&self) -> &Option<SharedClock> {
+        &self.clock
     }
 
     /// Construct the cache.
@@ -625,12 +641,12 @@ impl StormTrackingCmcBuilder {
             )));
         }
 
-        let now = self.clock.unwrap_or_else(|| Arc::new(SystemTime::now));
+        let clock = self.clock.unwrap_or_default();
         let local = LocalCmc::with_clock(
             self.entry_capacity.unwrap_or(DEFAULT_STORM_ENTRY_CAPACITY),
             self.entry_pruning_tail_size
                 .unwrap_or(CACHE_PRUNING_TAIL_SIZE),
-            Arc::clone(&now),
+            clock.clone(),
         );
 
         Ok(StormTrackingCmc {
@@ -644,7 +660,7 @@ impl StormTrackingCmcBuilder {
                 state: Mutex::new(StormTrackingState {
                     inflight: HashMap::new(),
                 }),
-                now,
+                clock,
             }),
         })
     }
@@ -720,7 +736,7 @@ impl Cmc for crate::shared::Builtin<StormTrackingCmc> {
         // fails, so a failed refresh doesn't lose the leader signal.
         Cmc::put_cache_entry(&self.inner.local, input).await?;
 
-        let now = (self.inner.now)();
+        let now = self.inner.clock.now();
         let mut state = self.state_locked(now, &cache_id)?;
         state.inflight.remove(&cache_id);
         Ok(PutCacheEntryOutput::default())
@@ -732,7 +748,7 @@ impl Cmc for crate::shared::Builtin<StormTrackingCmc> {
     ) -> Result<GetCacheEntryOutput, Error> {
         let cache_id = input.identifier();
         let cached = self.inner.local.get_fresh(cache_id)?;
-        let now = (self.inner.now)();
+        let now = self.inner.clock.now();
 
         // Classify with the lock held; drop the lock before any await.
         let decision = {

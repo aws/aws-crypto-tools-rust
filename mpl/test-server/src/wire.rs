@@ -79,6 +79,12 @@ async fn dispatch(
         ));
     }
 
+    crate::clock::store(
+        headers
+            .get(crate::clock::HEADER)
+            .and_then(|value| value.to_str().ok()),
+    );
+
     let outcome = match operation.as_str() {
         "CreateRawAesKeyring" => dispatch_op::<CreateRawAesKeyringRequest, _>(&body, |req| {
             state.create_raw_aes_keyring(req)
@@ -99,6 +105,26 @@ async fn dispatch(
             dispatch_op::<CreateCryptographicMaterialsCacheRequest, _>(&body, |req| {
                 state.create_cryptographic_materials_cache(req)
             })
+        }
+        "PutCacheEntry" => {
+            dispatch_op_async::<PutCacheEntryRequest, _, _>(&body, |req| state.put_cache_entry(req))
+                .await
+        }
+        "GetCacheEntry" => {
+            dispatch_op_async::<GetCacheEntryRequest, _, _>(&body, |req| state.get_cache_entry(req))
+                .await
+        }
+        "DeleteCacheEntry" => {
+            dispatch_op_async::<DeleteCacheEntryRequest, _, _>(&body, |req| {
+                state.delete_cache_entry(req)
+            })
+            .await
+        }
+        "UpdateUsageMetadata" => {
+            dispatch_op_async::<UpdateUsageMetadataRequest, _, _>(&body, |req| {
+                state.update_usage_metadata(req)
+            })
+            .await
         }
         "CreateAwsKmsHierarchicalKeyring" => {
             dispatch_op_async::<CreateAwsKmsHierarchicalKeyringRequest, _, _>(&body, |req| {

@@ -256,7 +256,8 @@ async fn create_hierarchical_keyring_over_a_shared_cache() {
         &router,
         "CreateCryptographicMaterialsCache",
         &CreateCryptographicMaterialsCacheRequest {
-            entry_capacity: 100,
+            cache: None,
+            entry_capacity: Some(100),
         },
     )
     .await;
@@ -329,7 +330,10 @@ async fn negative_entry_capacity_is_an_mpl_error() {
     expect_error(
         &router,
         "CreateCryptographicMaterialsCache",
-        &CreateCryptographicMaterialsCacheRequest { entry_capacity: -1 },
+        &CreateCryptographicMaterialsCacheRequest {
+            cache: None,
+            entry_capacity: Some(-1),
+        },
         "MPLClientError",
     )
     .await;

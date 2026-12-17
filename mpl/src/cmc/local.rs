@@ -9,10 +9,11 @@
 
 use crate::Error;
 use crate::builder::required;
+use crate::clock::SharedClock;
 use crate::error::Kind;
+use crate::shared::IntoShared;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex};
-use std::time::SystemTime;
 
 use async_trait::async_trait;
 use lru::LruCache;
@@ -60,16 +61,13 @@ struct LocalCmcInner {
     /// serialized at the cache layer. `None` when `entry_capacity == 0`
     /// (no-store cache); `Some(LruCache)` otherwise.
     store: Mutex<Option<Inner>>,
-    /// Clock seam — `SystemTime::now`.
-    now: Clock,
+    /// The clock that decides whether an entry has expired.
+    clock: SharedClock,
 }
 
 /// Default number of least-recently-used entries each get checks for expired entries to evict.
 /// Matches the Dafny MPL, which uses 1 on every construction path.
 pub(crate) const CACHE_PRUNING_TAIL_SIZE: usize = 1;
-
-/// The clock a cache reads the current time from.
-pub(crate) type Clock = Arc<dyn Fn() -> SystemTime + Send + Sync>;
 
 impl LocalCmc {
     /// Start a builder for `LocalCmc`.
@@ -83,7 +81,7 @@ impl LocalCmc {
     pub(crate) fn with_clock(
         entry_capacity: usize,
         entry_pruning_tail_size: usize,
-        now: Clock,
+        clock: SharedClock,
     ) -> Self {
         // A zero capacity gives `None`: a cache that stores nothing.
         // `sparse` allocates as entries arrive, so a large capacity costs nothing up front.
@@ -93,7 +91,7 @@ impl LocalCmc {
                 entry_capacity,
                 entry_pruning_tail_size,
                 store: Mutex::new(inner),
-                now,
+                clock,
             }),
         }
     }
@@ -140,7 +138,7 @@ impl LocalCmc {
 
         self.prune_tail(cache);
 
-        let now = (self.inner.now)();
+        let now = self.inner.clock.now();
         // Peek, so checking an expired entry does not promote it.
         let is_fresh = cache.peek(cache_id).map(|entry| entry.expiry_time() > now);
         match is_fresh {
@@ -168,7 +166,7 @@ impl LocalCmc {
         if take_n == 0 {
             return;
         }
-        let now = (self.inner.now)();
+        let now = self.inner.clock.now();
         let to_remove: Vec<Vec<u8>> = cache
             .iter()
             .rev()
@@ -187,7 +185,7 @@ impl LocalCmc {
 pub struct LocalCmcBuilder {
     entry_capacity: Option<usize>,
     entry_pruning_tail_size: Option<usize>,
-    clock: Option<Clock>,
+    clock: Option<SharedClock>,
 }
 
 impl std::fmt::Debug for LocalCmcBuilder {
@@ -245,17 +243,26 @@ impl LocalCmcBuilder {
         &self.entry_pruning_tail_size
     }
 
-    /// Replace the cache's clock, so tests can advance time without sleeping.
-    /// Defaults to `SystemTime::now`.
-    #[cfg(feature = "test-utils")]
-    #[doc(hidden)]
+    /// Set the clock that decides whether an entry has expired.
+    /// Defaults to [`SystemClock`](crate::clock::SystemClock).
     #[must_use]
-    pub fn clock<F>(mut self, now: F) -> Self
-    where
-        F: Fn() -> SystemTime + Send + Sync + 'static,
-    {
-        self.clock = Some(Arc::new(now));
+    pub fn clock(mut self, clock: impl IntoShared<SharedClock>) -> Self {
+        self.clock = Some(clock.into_shared());
         self
+    }
+
+    /// Set or clear the clock, for forwarding an existing `Option`.
+    /// `None` applies the default documented on [`clock`](Self::clock).
+    #[must_use]
+    pub fn set_clock(mut self, clock: Option<SharedClock>) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    /// The clock, if set.
+    #[must_use]
+    pub fn get_clock(&self) -> &Option<SharedClock> {
+        &self.clock
     }
 
     /// Construct the cache.
@@ -270,7 +277,7 @@ impl LocalCmcBuilder {
             entry_capacity,
             self.entry_pruning_tail_size
                 .unwrap_or(CACHE_PRUNING_TAIL_SIZE),
-            self.clock.unwrap_or_else(|| Arc::new(SystemTime::now)),
+            self.clock.unwrap_or_default(),
         ))
     }
 }

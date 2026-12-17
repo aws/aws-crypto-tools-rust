@@ -3,6 +3,7 @@
 
 mod aws_kms;
 mod builder;
+pub mod clock;
 pub mod cmc;
 pub mod cmm;
 pub mod error;
