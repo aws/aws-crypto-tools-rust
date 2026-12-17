@@ -9,6 +9,16 @@
         "server": "mpl/test-server:mpl-test-server",
         "files": "mpl/src/keyring/raw_aes_keyring.rs"
       }
+    },
+    {
+      "component": "required-encryption-context-cmm",
+      "tests": "RequiredEncryptionContextCmmTest",
+      "rust": {
+        "crate": "mpl",
+        "product": "mpl",
+        "server": "mpl/test-server:mpl-test-server",
+        "files": "mpl/src/cmm/required_encryption_context_cmm.rs"
+      }
     }
   ]
 }
