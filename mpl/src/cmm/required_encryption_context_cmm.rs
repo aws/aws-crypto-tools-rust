@@ -119,14 +119,14 @@ impl RequiredEncryptionContextCmm {
         let materials_keys = output
             .encryption_materials()
             .required_encryption_context_keys();
+        //= spec/framework/required-encryption-context-cmm.md#get-encryption-materials
+        //# The obtained [encryption materials](./structures.md#encryption-materials) MUST
+        //# have all configured [required encryption context keys](#required-encryption-context-keys)
+        //# in it's [required encryption context keys](./structures.md#required-encryption-context-keys).
         if let Some(key) = request_keys
             .iter()
             .find(|key| !materials_keys.contains(key))
         {
-            //= spec/framework/required-encryption-context-cmm.md#get-encryption-materials
-            //# The obtained [encryption materials](./structures.md#encryption-materials) MUST
-            //# have all configured [required encryption context keys](#required-encryption-context-keys)
-            //# in it's [required encryption context keys](./structures.md#required-encryption-context-keys).
             return Err(Error::new(
                 Kind::InvalidMaterials,
                 format!("underlying CMM returned materials that do not require key '{key}'"),
@@ -166,11 +166,11 @@ impl RequiredEncryptionContextCmm {
 
         // A custom underlying CMM could drop the required pairs, so the keyring
         // would never authenticate them.
+        //= spec/framework/required-encryption-context-cmm.md#decrypt-materials
+        //# The obtained [decryption materials](./structures.md#decryption-materials) MUST
+        //# have all configured [required encryption context keys](#required-encryption-context-keys)
+        //# in it's [encryption context](./structures.md#encryption-context-2).
         if let Some(key) = self.missing_key(output.decryption_materials().encryption_context()) {
-            //= spec/framework/required-encryption-context-cmm.md#decrypt-materials
-            //# The obtained [decryption materials](./structures.md#decryption-materials) MUST
-            //# have all configured [required encryption context keys](#required-encryption-context-keys)
-            //# in it's [encryption context](./structures.md#encryption-context-2).
             return Err(Error::new(
                 Kind::InvalidMaterials,
                 format!(
