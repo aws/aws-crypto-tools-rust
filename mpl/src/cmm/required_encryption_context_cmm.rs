@@ -81,13 +81,10 @@ impl RequiredEncryptionContextCmm {
     }
 }
 
-#[async_trait]
-impl Cmm for crate::shared::Builtin<RequiredEncryptionContextCmm> {
-    fn name(&self) -> Cow<'_, str> {
-        self.0.name()
-    }
-
-    async fn get_encryption_materials(
+// The steps live in inherent methods because LLVM coverage counts almost no
+// line inside an #[async_trait] method body.
+impl RequiredEncryptionContextCmm {
+    async fn obtain_encryption_materials(
         &self,
         mut input: GetEncryptionMaterialsInput,
     ) -> Result<GetEncryptionMaterialsOutput, Error> {
@@ -138,7 +135,7 @@ impl Cmm for crate::shared::Builtin<RequiredEncryptionContextCmm> {
         Ok(output)
     }
 
-    async fn decrypt_materials(
+    async fn obtain_decryption_materials(
         &self,
         input: DecryptMaterialsInput,
     ) -> Result<DecryptMaterialsOutput, Error> {
@@ -182,6 +179,27 @@ impl Cmm for crate::shared::Builtin<RequiredEncryptionContextCmm> {
             ));
         }
         Ok(output)
+    }
+}
+
+#[async_trait]
+impl Cmm for crate::shared::Builtin<RequiredEncryptionContextCmm> {
+    fn name(&self) -> Cow<'_, str> {
+        self.0.name()
+    }
+
+    async fn get_encryption_materials(
+        &self,
+        input: GetEncryptionMaterialsInput,
+    ) -> Result<GetEncryptionMaterialsOutput, Error> {
+        self.0.obtain_encryption_materials(input).await
+    }
+
+    async fn decrypt_materials(
+        &self,
+        input: DecryptMaterialsInput,
+    ) -> Result<DecryptMaterialsOutput, Error> {
+        self.0.obtain_decryption_materials(input).await
     }
 }
 
