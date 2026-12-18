@@ -715,11 +715,10 @@ impl Keyring for crate::shared::Builtin<HierarchicalKeyring> {
             .await
             .map_err(|e| name_branch_key_in_cache_wait(e, &branch_key_id))?
             .into_entry();
+        let now = self.inner.clock.now();
 
         let ciphertext = match cached {
-            Some(entry)
-                if cache_entry_within_limits(&entry, self.inner.ttl, self.inner.clock.now()) =>
-            {
+            Some(entry) if cache_entry_within_limits(&entry, self.inner.ttl, now) => {
                 let bkm = as_branch_key_materials(&entry)?;
                 branch_key_wrap::wrap(bkm, materials.encryption_context(), plaintext_dk.as_bytes())?
             }
@@ -960,11 +959,10 @@ impl HierarchicalKeyring {
             .await
             .map_err(|e| name_branch_key_in_cache_wait(e, branch_key_id))?
             .into_entry();
+        let now = self.inner.clock.now();
 
         let bkm = match cached {
-            Some(entry)
-                if cache_entry_within_limits(&entry, self.inner.ttl, self.inner.clock.now()) =>
-            {
+            Some(entry) if cache_entry_within_limits(&entry, self.inner.ttl, now) => {
                 as_branch_key_materials(&entry)?.clone()
             }
             _ => {

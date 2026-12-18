@@ -5,8 +5,7 @@
     "default-cmm",
     "static-keyring",
     "cmc-types",
-    "cmc-operations",
-    "test-clock"
+    "cmc-operations"
   ],
   "unsupportedFeatures": [],
   "errors": {
