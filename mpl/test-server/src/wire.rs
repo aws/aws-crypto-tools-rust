@@ -160,6 +160,9 @@ async fn dispatch(
             })
             .await
         }
+        "GetProcessCpuTime" => dispatch_op::<GetProcessCpuTimeRequest, _>(&body, |_| {
+            crate::handlers::get_process_cpu_time()
+        }),
         other => Err(ServerError::generic(format!("unknown operation: {other}"))),
     };
 

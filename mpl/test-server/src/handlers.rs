@@ -922,3 +922,11 @@ fn reverse_map_algorithm_suite_id(id: MplSuiteId) -> Result<AlgorithmSuiteId, Se
         }
     })
 }
+
+/// The user plus system CPU time that this server process has used.
+pub fn get_process_cpu_time() -> Result<GetProcessCpuTimeResponse, ServerError> {
+    let millis = cpu_time::ProcessTime::now().as_duration().as_millis();
+    let cpu_time_millis = i64::try_from(millis)
+        .map_err(|_| ServerError::generic("process CPU time does not fit in a Long"))?;
+    Ok(GetProcessCpuTimeResponse { cpu_time_millis })
+}

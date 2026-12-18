@@ -26,10 +26,11 @@
 //! Cached entries are handed out as clones,
 //! so no materials data is copied under the lock.
 //!
-//! Runtime requirement: `wait_for_leader` calls `tokio::time::sleep`, which
+//! Runtime requirement: `wait_for_leader` sleeps through the cache's clock.
+//! The default clock sleeps with `tokio::time::sleep`, which
 //! requires an active Tokio runtime. Callers using a different async runtime
 //! (e.g. `async-std`, `smol`) will hit a runtime panic when a get triggers
-//! the blocking path.
+//! the blocking path, unless they give the cache a clock that sleeps on their runtime.
 
 use crate::Error;
 use crate::error::Kind;
@@ -366,7 +367,7 @@ impl StormTrackingCmc {
         deadline: Option<SystemTime>,
     ) -> Result<Option<CacheEntry>, Error> {
         loop {
-            tokio::time::sleep(self.inner.sleep).await;
+            self.inner.clock.sleep(self.inner.sleep).await;
 
             if let Some(hit) = self.inner.local.get_fresh(cache_id)? {
                 return Ok(Some(hit));
@@ -590,8 +591,7 @@ impl StormTrackingCmcBuilder {
     /// and how long a key stays in flight.
     /// Defaults to [`SystemClock`](crate::clock::SystemClock).
     ///
-    /// A waiting caller sleeps on the Tokio timer between checks of the cache,
-    /// and reads this clock after each sleep.
+    /// A waiting caller sleeps through this clock's [`sleep`](crate::clock::Clock::sleep) between checks of the cache.
     #[must_use]
     pub fn clock(mut self, clock: impl IntoShared<SharedClock>) -> Self {
         self.clock = Some(clock.into_shared());
