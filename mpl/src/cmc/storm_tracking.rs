@@ -229,29 +229,22 @@ impl StormTrackingCmc {
     }
 
     /// Acquire the state mutex, prune inflight entries that have exceeded
-    /// `in_flight_ttl` (skipping `skip_key` so the caller's own TTL check
-    /// still fires against a fresh view of that key), and return the guard.
+    /// `in_flight_ttl`, and return the guard.
     ///
     /// All non-observability state-touching paths use this helper so
     /// pruning stays uniform across the classifier, the wait loop, and
     /// `put_cache_entry`.
     /// Returns an `Internal` error if the mutex is poisoned.
-    fn state_locked(
-        &self,
-        now: SystemTime,
-        skip_key: &[u8],
-    ) -> Result<MutexGuard<'_, StormTrackingState>, Error> {
+    fn state_locked(&self, now: SystemTime) -> Result<MutexGuard<'_, StormTrackingState>, Error> {
         let mut guard = self
             .inner
             .state
             .lock()
             .map_err(|_| Error::new(Kind::Internal, "cache lock poisoned"))?;
         let ttl = self.inner.in_flight_ttl;
-        guard.inflight.retain(|k, t| {
-            k.as_slice() == skip_key
-                || now
-                    .duration_since(*t)
-                    .map_or(true, |elapsed| elapsed <= ttl)
+        guard.inflight.retain(|_, t| {
+            now.duration_since(*t)
+                .map_or(true, |elapsed| elapsed <= ttl)
         });
         Ok(guard)
     }
@@ -317,12 +310,6 @@ impl StormTrackingCmc {
                         }
                     }
                     Some(inflight_t) => {
-                        let elapsed = now.duration_since(inflight_t).unwrap_or(Duration::ZERO);
-
-                        if elapsed > self.inner.in_flight_ttl {
-                            return Err(in_flight_ttl_exceeded());
-                        }
-
                         if within_grace_interval(inflight_t, now, self.inner.grace_interval) {
                             // Another thread is fetching; wait until it
                             // completes or its grace interval elapses.
@@ -385,7 +372,7 @@ impl StormTrackingCmc {
             // fan-out has space AND (key not inflight OR grace interval
             // elapsed). Prune runs inside `state_locked` so the fan-out
             // check reflects live state.
-            let mut state = self.state_locked(now, cache_id)?;
+            let mut state = self.state_locked(now)?;
             let slot_open = state.inflight.len() < self.inner.fan_out;
             let leader_permitted = state
                 .inflight
@@ -721,7 +708,7 @@ impl Cmc for crate::shared::Builtin<StormTrackingCmc> {
         Cmc::put_cache_entry(&self.inner.local, input).await?;
 
         let now = (self.inner.now)();
-        let mut state = self.state_locked(now, &cache_id)?;
+        let mut state = self.state_locked(now)?;
         state.inflight.remove(&cache_id);
         Ok(PutCacheEntryOutput::default())
     }
@@ -736,7 +723,7 @@ impl Cmc for crate::shared::Builtin<StormTrackingCmc> {
 
         // Classify with the lock held; drop the lock before any await.
         let decision = {
-            let mut state = self.state_locked(now, cache_id)?;
+            let mut state = self.state_locked(now)?;
             self.classify_and_mark(&mut state, cache_id, &cached, now)?
         };
 
