@@ -757,6 +757,19 @@ async fn test_get_miss_not_inflight_returns_none_and_marks() {
     );
 }
 
+#[tokio::test]
+async fn test_get_prunes_only_marks_older_than_ttl() {
+    let now = anchor_now();
+    let cmc = make_storm_tracking(now);
+    cmc.mark_inflight(b"at-ttl", now - INFLIGHT_TTL);
+    cmc.mark_inflight(b"past-ttl", now - INFLIGHT_TTL - Duration::from_secs(1));
+
+    cmc.get_entry(b"other").await.expect("get succeeds");
+
+    assert_eq!(cmc.peek_inflight(b"at-ttl"), Some(now - INFLIGHT_TTL));
+    assert_eq!(cmc.peek_inflight(b"past-ttl"), None);
+}
+
 // The first get misses and becomes the fetcher, but never puts (for example
 // because its KMS call failed). A get that arrives after the Inflight TTL has
 // not waited at all, so it must become the next fetcher instead of failing.
