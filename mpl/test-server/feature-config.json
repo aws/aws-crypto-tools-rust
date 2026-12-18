@@ -5,7 +5,10 @@
     "default-cmm",
     "static-keyring"
   ],
-  "unsupportedFeatures": [],
+  "unsupportedFeatures": [
+    "cmc-types",
+    "cmc-operations"
+  ],
   "errors": {
     "supported": {
       "kind": { "version": 1 },

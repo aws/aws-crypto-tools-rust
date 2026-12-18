@@ -758,26 +758,50 @@ async fn test_get_miss_not_inflight_returns_none_and_marks() {
 }
 
 #[tokio::test]
-async fn test_get_miss_inflight_exceeds_ttl_fails() {
+async fn test_get_prunes_only_marks_older_than_ttl() {
     let now = anchor_now();
     let cmc = make_storm_tracking(now);
-    // Pre-mark inflight longer ago than in_flight_ttl.
-    let stale_t = now - (INFLIGHT_TTL + Duration::from_secs(1));
-    cmc.mark_inflight(b"k", stale_t);
+    cmc.mark_inflight(b"at-ttl", now - INFLIGHT_TTL);
+    cmc.mark_inflight(b"past-ttl", now - INFLIGHT_TTL - Duration::from_secs(1));
 
-    let result = cmc.get_entry(b"k").await;
-    assert!(
-        result.is_err(),
-        "inflight TTL exceeded MUST return an error"
-    );
-    let err = result.expect_err("error");
-    let Error::Throttling(e) = &err else {
-        panic!("expected Throttling, got {err:?}");
-    };
-    assert_eq!(e.retry_kind(), Some(RetryKind::Throttling));
-    assert_eq!(e.service(), None);
-    assert_eq!(e.resource(), Some(&Resource::Cache(Cache::new())));
-    assert!(err.is_retryable());
+    cmc.get_entry(b"other").await.expect("get succeeds");
+
+    assert_eq!(cmc.peek_inflight(b"at-ttl"), Some(now - INFLIGHT_TTL));
+    assert_eq!(cmc.peek_inflight(b"past-ttl"), None);
+}
+
+// The first get misses and becomes the fetcher, but never puts (for example
+// because its KMS call failed). A get that arrives after the Inflight TTL has
+// not waited at all, so it must become the next fetcher instead of failing.
+#[tokio::test]
+async fn test_get_miss_after_abandoned_fetch_outlives_ttl_becomes_fetcher() {
+    use std::sync::Mutex as StdMutex;
+
+    let start = anchor_now();
+    let clock = Arc::new(StdMutex::new(start));
+    let clock_reader = Arc::clone(&clock);
+    let cmc = storm_config(
+        32,
+        4,
+        GRACE_PERIOD,
+        GRACE_INTERVAL,
+        FAN_OUT,
+        INFLIGHT_TTL,
+        SLEEP,
+    )
+    .clock(move || *clock_reader.lock().expect("clock lock"))
+    .build()
+    .expect("constructs");
+
+    let first = cmc.get_entry(b"k").await.expect("first get succeeds");
+    assert!(first.is_none(), "first get misses and becomes the fetcher");
+
+    let later = start + INFLIGHT_TTL + Duration::from_secs(1);
+    *clock.lock().expect("clock lock") = later;
+
+    let got = cmc.get_entry(b"k").await.expect("later get succeeds");
+    assert!(got.is_none(), "later get misses and becomes the fetcher");
+    assert_eq!(cmc.peek_inflight(b"k"), Some(later));
 }
 
 #[tokio::test]
@@ -853,13 +877,7 @@ async fn test_get_miss_inflight_outside_interval_returns_none_and_updates() {
 // appearing or a leader slot opening, the wait loop must return
 // a retryable `Throttling` error about the cache.
 //
-// Why: the initial classifier's `elapsed > in_flight_ttl` check only
-// fires when `get_cache_entry` is called AFTER the map-level TTL has
-// already been exceeded. A waiter that entered while the key was still
-// within its TTL, then got stuck (fan-out saturated, key still inflight
-// within grace interval), needs its own path to give up. Without a
-// deadline-firing test the per-waiter TTL branch is unreachable at
-// runtime and its error path is silently unverified.
+// Why: the per-waiter deadline is the only path that returns this error.
 #[tokio::test]
 async fn test_block_miss_inflight_deadline_fires_when_exceeded() {
     use std::sync::Mutex as StdMutex;
