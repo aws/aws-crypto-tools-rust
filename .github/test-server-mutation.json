@@ -22,12 +22,12 @@
     },
     {
       "component": "storm-tracking-cmc",
-      "tests": "CmcStatefulTest",
+      "tests": "CmcStatefulTest,StormTrackingCmcWaitTest",
       "rust": {
         "crate": "mpl",
         "product": "mpl",
         "server": "mpl/test-server:mpl-test-server",
-        "files": "mpl/src/cmc/storm_tracking.rs,mpl/src/cmc/default.rs"
+        "files": "mpl/src/cmc/storm_tracking.rs,mpl/src/cmc/default.rs,mpl/src/clock.rs"
       }
     }
   ]
