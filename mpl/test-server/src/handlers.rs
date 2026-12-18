@@ -5,10 +5,10 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use aws_crypto_mpl::aws_config::{self, BehaviorVersion, Region};
-use aws_crypto_mpl::cmc::{DefaultCmc, SharedCmc};
+use aws_crypto_mpl::cmc::{DefaultCmc, LocalCmc, SharedCmc, StormTrackingCmc};
 use aws_crypto_mpl::cmm::{DefaultCmm, SharedCmm};
 use aws_crypto_mpl::key_store::types::{
     Discovery as MplDiscovery, KmsConfiguration as MplKmsConfiguration,
@@ -26,11 +26,12 @@ use aws_crypto_mpl::types::{
     EsdkAlgorithmSuiteId as MplAlgorithmSuiteId, EsdkCommitmentPolicy,
 };
 use aws_crypto_mpl::types::{
-    PlaintextDataKey, RequiredEncryptionContextKeys, SigningKey, SymmetricSigningKey,
-    VerificationKey,
+    CacheEntry, CachedMaterials, PlaintextDataKey, RequiredEncryptionContextKeys, SigningKey,
+    SymmetricSigningKey, UsageMetadata, VerificationKey,
 };
 use aws_crypto_mpl::{aws_sdk_dynamodb, aws_sdk_kms};
 
+use crate::clock::TestServerClock;
 use crate::error::ServerError;
 use crate::model::*;
 
@@ -158,23 +159,105 @@ impl AppState {
         &self,
         req: CreateCryptographicMaterialsCacheRequest,
     ) -> Result<CreateCryptographicMaterialsCacheResponse, ServerError> {
-        let Ok(entry_capacity) = usize::try_from(req.entry_capacity) else {
-            return Err(ServerError::mpl(format!(
-                "entryCapacity must not be negative: {}",
-                req.entry_capacity
-            )));
+        let cache = match (req.cache, req.entry_capacity) {
+            (Some(cache), _) => create_cache(cache)?,
+            (None, Some(entry_capacity)) => {
+                create_cache(CacheType::Default(DefaultCache { entry_capacity }))?
+            }
+            (None, None) => {
+                return Err(ServerError::generic(
+                    "CreateCryptographicMaterialsCache needs cache or entryCapacity",
+                ));
+            }
         };
-        let cache = DefaultCmc::builder()
-            .entry_capacity(entry_capacity)
-            .build()
-            .map_err(ServerError::from_mpl)?;
 
         let id = uuid::Uuid::new_v4().to_string();
         self.caches
             .lock()
             .expect("caches mutex")
-            .insert(id.clone(), SharedCmc::new(cache));
+            .insert(id.clone(), cache);
         Ok(CreateCryptographicMaterialsCacheResponse { cache_id: id })
+    }
+
+    pub async fn put_cache_entry(
+        &self,
+        req: PutCacheEntryRequest,
+    ) -> Result<EmptyResponse, ServerError> {
+        let cache = self.get_cache(&req.cache_id)?;
+        let usage = UsageMetadata::builder()
+            .set_messages_used(
+                req.messages_used
+                    .map(|n| wire_u64("messagesUsed", n))
+                    .transpose()?,
+            )
+            .set_bytes_used(
+                req.bytes_used
+                    .map(|n| wire_u64("bytesUsed", n))
+                    .transpose()?,
+            )
+            .build()
+            .map_err(ServerError::from_mpl)?;
+        let entry = CacheEntry::builder()
+            .materials(CachedMaterials::Encryption(shape_to_encryption_materials(
+                req.materials.encryption,
+            )?))
+            .creation_time(epoch_seconds("creationTime", req.creation_time)?)
+            .expiry_time(epoch_seconds("expiryTime", req.expiry_time)?)
+            .usage_metadata(usage)
+            .build()
+            .map_err(ServerError::from_mpl)?;
+        cache
+            .put_cache_entry()
+            .identifier(req.identifier)
+            .entry(entry)
+            .send()
+            .await
+            .map_err(ServerError::from_mpl)?;
+        Ok(EmptyResponse {})
+    }
+
+    pub async fn get_cache_entry(
+        &self,
+        req: GetCacheEntryRequest,
+    ) -> Result<GetCacheEntryResponse, ServerError> {
+        let cache = self.get_cache(&req.cache_id)?;
+        let output = cache
+            .get_cache_entry()
+            .identifier(req.identifier)
+            .send()
+            .await
+            .map_err(ServerError::from_mpl)?;
+        let entry = output.entry().map(cache_entry_to_shape).transpose()?;
+        Ok(GetCacheEntryResponse { entry })
+    }
+
+    pub async fn delete_cache_entry(
+        &self,
+        req: DeleteCacheEntryRequest,
+    ) -> Result<EmptyResponse, ServerError> {
+        let cache = self.get_cache(&req.cache_id)?;
+        cache
+            .delete_cache_entry()
+            .identifier(req.identifier)
+            .send()
+            .await
+            .map_err(ServerError::from_mpl)?;
+        Ok(EmptyResponse {})
+    }
+
+    pub async fn update_usage_metadata(
+        &self,
+        req: UpdateUsageMetadataRequest,
+    ) -> Result<EmptyResponse, ServerError> {
+        let cache = self.get_cache(&req.cache_id)?;
+        cache
+            .update_usage_metadata()
+            .identifier(req.identifier)
+            .bytes_used(wire_u64("bytesUsed", req.bytes_used)?)
+            .send()
+            .await
+            .map_err(ServerError::from_mpl)?;
+        Ok(EmptyResponse {})
     }
 
     pub async fn create_aws_kms_hierarchical_keyring(
@@ -209,6 +292,7 @@ impl AppState {
             .set_branch_key_id_supplier(supplier)
             .set_cache(cache)
             .set_partition_id(req.partition_id)
+            .clock(TestServerClock)
             .build()
             .await
             .map_err(ServerError::from_mpl)?;
@@ -419,6 +503,121 @@ impl AppState {
             .cloned()
             .ok_or_else(|| ServerError::generic(format!("unknown cacheId: {cache_id}")))
     }
+}
+
+/// The MPL cache for the model's `CacheType`, reading the test's time.
+///
+/// The native Rust MPL has no NoCache: a `LocalCmc` with no room stores nothing, which is the same.
+/// Its `LocalCmc` is safe to share between threads, so SingleThreaded and MultiThreaded are both one.
+fn create_cache(cache: CacheType) -> Result<SharedCmc, ServerError> {
+    let built = match cache {
+        CacheType::Default(c) => SharedCmc::new(
+            DefaultCmc::builder()
+                .entry_capacity(count("entryCapacity", c.entry_capacity)?)
+                .clock(TestServerClock)
+                .build()
+                .map_err(ServerError::from_mpl)?,
+        ),
+        CacheType::No(NoCache {}) => SharedCmc::new(
+            LocalCmc::builder()
+                .entry_capacity(0)
+                .clock(TestServerClock)
+                .build()
+                .map_err(ServerError::from_mpl)?,
+        ),
+        CacheType::SingleThreaded(c) | CacheType::MultiThreaded(c) => SharedCmc::new(
+            LocalCmc::builder()
+                .entry_capacity(count("entryCapacity", c.entry_capacity)?)
+                .set_entry_pruning_tail_size(
+                    c.entry_pruning_tail_size
+                        .map(|n| count("entryPruningTailSize", n))
+                        .transpose()?,
+                )
+                .clock(TestServerClock)
+                .build()
+                .map_err(ServerError::from_mpl)?,
+        ),
+        CacheType::StormTracking(c) => {
+            let unit = |name: &str, n: i32| -> Result<Duration, ServerError> {
+                let n = wire_u64(name, n)?;
+                Ok(match c.time_units.unwrap_or(TimeUnits::Seconds) {
+                    TimeUnits::Seconds => Duration::from_secs(n),
+                    TimeUnits::Milliseconds => Duration::from_millis(n),
+                })
+            };
+            SharedCmc::new(
+                StormTrackingCmc::builder()
+                    .entry_capacity(count("entryCapacity", c.entry_capacity)?)
+                    .set_entry_pruning_tail_size(
+                        c.entry_pruning_tail_size
+                            .map(|n| count("entryPruningTailSize", n))
+                            .transpose()?,
+                    )
+                    .grace_period(unit("gracePeriod", c.grace_period)?)
+                    .grace_interval(unit("graceInterval", c.grace_interval)?)
+                    .fan_out(count("fanOut", c.fan_out)?)
+                    .in_flight_ttl(unit("inFlightTTL", c.in_flight_ttl)?)
+                    .sleep(Duration::from_millis(wire_u64(
+                        "sleepMilli",
+                        c.sleep_milli,
+                    )?))
+                    .clock(TestServerClock)
+                    .build()
+                    .map_err(ServerError::from_mpl)?,
+            )
+        }
+    };
+    Ok(built)
+}
+
+/// A count the MPL takes as a `usize`. The Dafny MPLs reject a negative one
+/// themselves, so it is the MPL's error.
+fn count(name: &str, value: i32) -> Result<usize, ServerError> {
+    usize::try_from(value)
+        .map_err(|_| ServerError::mpl(format!("{name} must not be negative: {value}")))
+}
+
+/// A number the MPL takes as a `u64`. The Dafny MPLs reject a negative one
+/// themselves, so it is the MPL's error.
+fn wire_u64(name: &str, value: i32) -> Result<u64, ServerError> {
+    u64::try_from(value)
+        .map_err(|_| ServerError::mpl(format!("{name} must not be negative: {value}")))
+}
+
+/// Epoch seconds as a `SystemTime`, which cannot be before 1970.
+fn epoch_seconds(name: &str, seconds: i64) -> Result<SystemTime, ServerError> {
+    let seconds = u64::try_from(seconds)
+        .map_err(|_| ServerError::generic(format!("{name} is before 1970: {seconds}")))?;
+    Ok(UNIX_EPOCH + Duration::from_secs(seconds))
+}
+
+fn cache_entry_to_shape(entry: &CacheEntry) -> Result<CacheEntryShape, ServerError> {
+    let CachedMaterials::Encryption(materials) = entry.materials() else {
+        return Err(ServerError::generic(
+            "the cache entry holds materials other than encryption materials",
+        ));
+    };
+    let seconds = |time: SystemTime| -> Result<i64, ServerError> {
+        let since = time
+            .duration_since(UNIX_EPOCH)
+            .map_err(|_| ServerError::generic("a cache entry time is before 1970"))?;
+        i64::try_from(since.as_secs())
+            .map_err(|_| ServerError::generic("a cache entry time does not fit a Long"))
+    };
+    let int = |n: u64| -> Result<i32, ServerError> {
+        i32::try_from(n)
+            .map_err(|_| ServerError::generic(format!("usage {n} does not fit an Integer")))
+    };
+    let usage = entry.usage_metadata();
+    Ok(CacheEntryShape {
+        materials: CacheMaterials {
+            encryption: encryption_materials_to_shape(materials)?,
+        },
+        creation_time: seconds(entry.creation_time())?,
+        expiry_time: seconds(entry.expiry_time())?,
+        messages_used: int(usage.messages_used())?,
+        bytes_used: int(usage.bytes_used())?,
+    })
 }
 
 /// An AWS SDK configuration for `region`, with credentials from the ambient
@@ -722,4 +921,12 @@ fn reverse_map_algorithm_suite_id(id: MplSuiteId) -> Result<AlgorithmSuiteId, Se
             )));
         }
     })
+}
+
+/// The user plus system CPU time that this server process has used.
+pub fn get_process_cpu_time() -> Result<GetProcessCpuTimeResponse, ServerError> {
+    let millis = cpu_time::ProcessTime::now().as_duration().as_millis();
+    let cpu_time_millis = i64::try_from(millis)
+        .map_err(|_| ServerError::generic("process CPU time does not fit in a Long"))?;
+    Ok(GetProcessCpuTimeResponse { cpu_time_millis })
 }

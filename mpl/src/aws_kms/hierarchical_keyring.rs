@@ -8,6 +8,7 @@
 
 use crate::Error;
 use crate::builder::required;
+use crate::clock::SharedClock;
 use crate::error::{Cache, DataKeyInfo, Kind, Resource};
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -294,6 +295,10 @@ struct HierarchicalKeyringInner {
     /// The cache for branch key materials:
     /// the caller's, or a `DefaultCmc` the builder creates when none is set.
     cache: SharedCmc,
+
+    /// The clock that sets the times of the entries this keyring caches,
+    /// and decides when an entry is older than the TTL.
+    clock: SharedClock,
 }
 
 impl HierarchicalKeyring {
@@ -365,6 +370,7 @@ pub struct HierarchicalKeyringBuilder {
     branch_key_id_supplier: Option<SharedBranchKeyIdSupplier>,
     cache: Option<SharedCmc>,
     partition_id: Option<String>,
+    clock: Option<SharedClock>,
 }
 
 impl std::fmt::Debug for HierarchicalKeyringBuilder {
@@ -523,6 +529,32 @@ impl HierarchicalKeyringBuilder {
         &self.partition_id
     }
 
+    /// Set the clock that sets the times of the entries this keyring caches,
+    /// and decides when an entry is older than the TTL.
+    /// Defaults to [`SystemClock`](crate::clock::SystemClock).
+    ///
+    /// The default cache gets this clock too.
+    /// A cache you set keeps its own clock, so give it the same one.
+    #[must_use]
+    pub fn clock(mut self, clock: impl IntoShared<SharedClock>) -> Self {
+        self.clock = Some(clock.into_shared());
+        self
+    }
+
+    /// Set or clear the clock from an `Option`.
+    /// To set a value, use [`Self::clock`].
+    #[must_use]
+    pub fn set_clock(mut self, clock: Option<SharedClock>) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    /// The clock, if set.
+    #[must_use]
+    pub fn get_clock(&self) -> &Option<SharedClock> {
+        &self.clock
+    }
+
     /// Construct a new hierarchical keyring.
     ///
     /// # Errors
@@ -540,7 +572,9 @@ impl HierarchicalKeyringBuilder {
             branch_key_id_supplier,
             cache,
             partition_id,
+            clock,
         } = self;
+        let clock = clock.unwrap_or_default();
 
         let key_store = required(key_store, "key_store")?;
         let ttl = required(ttl, "ttl")?;
@@ -569,6 +603,7 @@ impl HierarchicalKeyringBuilder {
             #[cfg(feature = "rt-tokio")]
             None => DefaultCmc::builder()
                 .entry_capacity(DEFAULT_CACHE_ENTRY_CAPACITY)
+                .clock(clock.clone())
                 .build()
                 .map_err(|e| Error::wrap("could not create the default materials cache", e))?
                 .into_shared(),
@@ -613,6 +648,7 @@ impl HierarchicalKeyringBuilder {
                 partition_id_bytes,
                 logical_key_store_name,
                 cache,
+                clock,
             }),
         })
     }
@@ -679,9 +715,10 @@ impl Keyring for crate::shared::Builtin<HierarchicalKeyring> {
             .await
             .map_err(|e| name_branch_key_in_cache_wait(e, &branch_key_id))?
             .into_entry();
+        let now = self.inner.clock.now();
 
         let ciphertext = match cached {
-            Some(entry) if cache_entry_within_limits(&entry, self.inner.ttl) => {
+            Some(entry) if cache_entry_within_limits(&entry, self.inner.ttl, now) => {
                 let bkm = as_branch_key_materials(&entry)?;
                 branch_key_wrap::wrap(bkm, materials.encryption_context(), plaintext_dk.as_bytes())?
             }
@@ -695,7 +732,7 @@ impl Keyring for crate::shared::Builtin<HierarchicalKeyring> {
                     .await?
                     .branch_key_materials;
 
-                let now = SystemTime::now();
+                let now = self.inner.clock.now();
                 let entry = CacheEntry::builder()
                     .materials(CachedMaterials::BranchKey(bkm.clone()))
                     .creation_time(now)
@@ -922,9 +959,10 @@ impl HierarchicalKeyring {
             .await
             .map_err(|e| name_branch_key_in_cache_wait(e, branch_key_id))?
             .into_entry();
+        let now = self.inner.clock.now();
 
         let bkm = match cached {
-            Some(entry) if cache_entry_within_limits(&entry, self.inner.ttl) => {
+            Some(entry) if cache_entry_within_limits(&entry, self.inner.ttl, now) => {
                 as_branch_key_materials(&entry)?.clone()
             }
             _ => {
@@ -938,7 +976,7 @@ impl HierarchicalKeyring {
                     .await?
                     .branch_key_materials;
 
-                let now = SystemTime::now();
+                let now = self.inner.clock.now();
                 let entry = CacheEntry::builder()
                     .materials(CachedMaterials::BranchKey(bkm.clone()))
                     .creation_time(now)
@@ -986,8 +1024,7 @@ fn generate_random_data_key(suite: AlgorithmSuite) -> Result<PlaintextDataKey, E
 
 /// Whether a cache entry is still within its TTL:
 /// `time.now() - cacheEntryCreationTime <= ttlSeconds`.
-fn cache_entry_within_limits(entry: &CacheEntry, ttl: Duration) -> bool {
-    let now = SystemTime::now();
+fn cache_entry_within_limits(entry: &CacheEntry, ttl: Duration, now: SystemTime) -> bool {
     let elapsed = now
         .duration_since(entry.creation_time())
         .unwrap_or(Duration::ZERO);

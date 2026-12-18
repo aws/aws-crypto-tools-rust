@@ -6,6 +6,7 @@
 //! Speaks the rpcv2Cbor wire contract and delegates each operation to the
 //! Material Providers Library (`aws-crypto-mpl`).
 
+pub mod clock;
 pub mod error;
 pub mod handlers;
 pub mod model;

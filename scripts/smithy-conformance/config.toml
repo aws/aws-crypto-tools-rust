@@ -639,6 +639,13 @@ justification = "Same as the suite card: the ID is what's stored."
 later = "breaking"
 later_why = "Removing algorithm_suite_id() breaks callers of it."
 [[deviation]]
+id = "member_extra:materialProviders#*$clock"
+reason = "Caches and the hierarchical keyring take the clock they read the time from."
+what_differs = "The builders have a clock setter the model lacks."
+justification = "The Dafny MPL reads the real clock in code; Rust lets a caller pass a Clock, such as a test clock."
+later = "breaking"
+later_why = "Removing clock() breaks callers that pass one."
+[[deviation]]
 id = "operation_input_missing:materialProviders#CreateCryptographicMaterialsCacheInput$cache"
 reason = "Each cache type has its own builder, so there is no cache-type union to pass."
 

@@ -13,13 +13,14 @@ path = "src/main.rs"
 [dependencies]
 aws-crypto-mpl = { path = ".." }
 test-server-control = { path = "../../test-server-control", features = ["server"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
 axum = "0.7"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 ciborium = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_bytes = "0.11"
 uuid = { version = "1", features = ["v4"] }
+cpu-time = "1"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

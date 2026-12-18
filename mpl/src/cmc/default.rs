@@ -14,6 +14,8 @@ use super::{
 };
 use crate::Error;
 use crate::builder::required;
+use crate::clock::SharedClock;
+use crate::shared::IntoShared;
 
 /// The default Cryptographic Materials Cache.
 ///
@@ -45,6 +47,7 @@ impl DefaultCmc {
 #[derive(Clone, Debug, Default)]
 pub struct DefaultCmcBuilder {
     entry_capacity: Option<usize>,
+    clock: Option<SharedClock>,
 }
 
 impl DefaultCmcBuilder {
@@ -68,6 +71,28 @@ impl DefaultCmcBuilder {
         &self.entry_capacity
     }
 
+    /// Set the clock that decides when an entry expires and when to refresh it.
+    /// Defaults to [`SystemClock`](crate::clock::SystemClock).
+    #[must_use]
+    pub fn clock(mut self, clock: impl IntoShared<SharedClock>) -> Self {
+        self.clock = Some(clock.into_shared());
+        self
+    }
+
+    /// Set or clear the clock, for forwarding an existing `Option`.
+    /// `None` applies the default documented on [`clock`](Self::clock).
+    #[must_use]
+    pub fn set_clock(mut self, clock: Option<SharedClock>) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    /// The clock, if set.
+    #[must_use]
+    pub fn get_clock(&self) -> &Option<SharedClock> {
+        &self.clock
+    }
+
     /// Construct the cache.
     ///
     /// # Errors
@@ -80,6 +105,7 @@ impl DefaultCmcBuilder {
             inner: crate::shared::Builtin(
                 StormTrackingCmc::builder()
                     .entry_capacity(entry_capacity)
+                    .set_clock(self.clock)
                     .build()?,
             ),
         })

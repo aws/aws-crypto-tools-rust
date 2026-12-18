@@ -9,6 +9,26 @@
         "server": "mpl/test-server:mpl-test-server",
         "files": "mpl/src/keyring/raw_aes_keyring.rs"
       }
+    },
+    {
+      "component": "local-cmc",
+      "tests": "CmcStatefulTest",
+      "rust": {
+        "crate": "mpl",
+        "product": "mpl",
+        "server": "mpl/test-server:mpl-test-server",
+        "files": "mpl/src/cmc/local.rs,mpl/src/cmc/entry.rs"
+      }
+    },
+    {
+      "component": "storm-tracking-cmc",
+      "tests": "CmcStatefulTest,StormTrackingCmcWaitTest",
+      "rust": {
+        "crate": "mpl",
+        "product": "mpl",
+        "server": "mpl/test-server:mpl-test-server",
+        "files": "mpl/src/cmc/storm_tracking.rs,mpl/src/cmc/default.rs,mpl/src/clock.rs"
+      }
     }
   ]
 }
