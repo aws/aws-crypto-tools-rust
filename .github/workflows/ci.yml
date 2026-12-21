@@ -35,7 +35,7 @@ jobs:
     outputs:
       jobs: ${{ steps.set.outputs.jobs }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       # Each filter matches its crate, plus the crates it depends on.
       # ex. an mpl change re-tests mpl, esdk, the C++ shim, and their TestServers.
@@ -537,7 +537,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -564,7 +564,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -644,14 +644,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           path: rust
           fetch-depth: 0
           persist-credentials: false
 
       - name: Check out the commons API types tools
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: aws/aws-crypto-tools-commons
           ref: main
@@ -735,7 +735,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check out the commons findings tool
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: aws/aws-crypto-tools-commons
           ref: main

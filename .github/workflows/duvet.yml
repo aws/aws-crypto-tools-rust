@@ -28,7 +28,7 @@ jobs:
       run:
         working-directory: ${{ matrix.project }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -41,7 +41,7 @@ jobs:
 
       - name: Download the shared TestServer Tests' duvet annotations
         if: matrix.test-server-duvet
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.test-server-duvet }}
           path: ${{ matrix.project }}/build/test-server-duvet
