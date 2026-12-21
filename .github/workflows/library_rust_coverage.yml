@@ -24,7 +24,7 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           submodules: 'true'
           fetch-depth: 0
@@ -91,7 +91,7 @@ jobs:
           exit "$missing"
 
       - name: Check out the commons coverage tools
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: aws/aws-crypto-tools-commons
           ref: main
@@ -122,7 +122,7 @@ jobs:
       - name: Download the TestServer's line coverage
         if: inputs.test-server-report != ''
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.test-server-report }}
           path: ${{ runner.temp }}/test-server-report
