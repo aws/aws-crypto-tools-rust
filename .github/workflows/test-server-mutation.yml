@@ -52,11 +52,9 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.components.outputs.rust) }}
-    # TODO: point this and commons-ref at main once aws/aws-crypto-tools-commons#89 merges.
-    uses: aws/aws-crypto-tools-commons/.github/workflows/mutation-rust-reusable.yml@lucmcdon/test-server-infra
+    uses: aws/aws-crypto-tools-commons/.github/workflows/mutation-rust-reusable.yml@main
     with:
       runner: codebuild-CryptoToolsCI-linux-aws-crypto-tools-rust-${{ github.run_id }}-${{ github.run_attempt }}
-      commons-ref: lucmcdon/test-server-infra
       crate: ${{ matrix.crate }}
       product: ${{ matrix.product }}
       server: ${{ matrix.server }}
