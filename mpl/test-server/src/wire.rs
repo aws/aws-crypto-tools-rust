@@ -89,6 +89,13 @@ async fn dispatch(
         "CreateDefaultCmm" => {
             dispatch_op::<CreateDefaultCmmRequest, _>(&body, |req| state.create_default_cmm(req))
         }
+        "CreateCachingCmm" => {
+            dispatch_op::<CreateCachingCmmRequest, _>(&body, |req| state.create_caching_cmm(req))
+        }
+        "GetCacheEntry" => {
+            dispatch_op_async::<GetCacheEntryRequest, _, _>(&body, |req| state.get_cache_entry(req))
+                .await
+        }
         "CreateKeyStoreClient" => {
             dispatch_op_async::<CreateKeyStoreClientRequest, _, _>(&body, |req| {
                 state.create_key_store_client(req)

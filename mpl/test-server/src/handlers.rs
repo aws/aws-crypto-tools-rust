@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use aws_crypto_mpl::aws_config::{self, BehaviorVersion, Region};
 use aws_crypto_mpl::cmc::{DefaultCmc, SharedCmc};
-use aws_crypto_mpl::cmm::{DefaultCmm, SharedCmm};
+use aws_crypto_mpl::cmm::{CachingCmm, DefaultCmm, SharedCmm};
 use aws_crypto_mpl::key_store::types::{
     Discovery as MplDiscovery, KmsConfiguration as MplKmsConfiguration,
     MrDiscovery as MplMrDiscovery,
@@ -110,6 +110,60 @@ impl AppState {
             .expect("cmms mutex")
             .insert(id.clone(), SharedCmm::new(cmm));
         Ok(CreateDefaultCmmResponse { cmm_id: id })
+    }
+
+    pub fn create_caching_cmm(
+        &self,
+        req: CreateCachingCmmRequest,
+    ) -> Result<CreateCachingCmmResponse, ServerError> {
+        let underlying_cmm = req
+            .underlying_cmm_id
+            .as_deref()
+            .map(|id| self.get_cmm(id))
+            .transpose()?;
+        let keyring = req
+            .keyring_id
+            .as_deref()
+            .map(|id| self.get_keyring(id))
+            .transpose()?;
+        let cache = req
+            .cache_id
+            .as_deref()
+            .map(|id| self.get_cache(id))
+            .transpose()?;
+        let cmm = CachingCmm::builder()
+            .set_underlying_cmm(underlying_cmm)
+            .set_keyring(keyring)
+            .set_cache(cache)
+            .set_cache_limit_ttl(req.cache_limit_ttl_seconds.map(Duration::from_secs))
+            .set_partition_id(req.partition_id)
+            .set_limit_bytes(req.limit_bytes)
+            .set_limit_messages(req.limit_messages)
+            .build()
+            .map_err(ServerError::from_mpl)?;
+
+        let id = uuid::Uuid::new_v4().to_string();
+        self.cmms
+            .lock()
+            .expect("cmms mutex")
+            .insert(id.clone(), SharedCmm::new(cmm));
+        Ok(CreateCachingCmmResponse { cmm_id: id })
+    }
+
+    pub async fn get_cache_entry(
+        &self,
+        req: GetCacheEntryRequest,
+    ) -> Result<GetCacheEntryResponse, ServerError> {
+        let output = self
+            .get_cache(&req.cache_id)?
+            .get_cache_entry()
+            .identifier(req.identifier)
+            .send()
+            .await
+            .map_err(ServerError::from_mpl)?;
+        Ok(GetCacheEntryResponse {
+            found: output.into_entry().is_some(),
+        })
     }
 
     pub async fn create_key_store_client(
@@ -300,6 +354,10 @@ impl AppState {
             .commitment_policy(map_commitment_policy(req.commitment_policy))
             .set_algorithm_suite_id(req.algorithm_suite_id.map(map_algorithm_suite_id))
             .set_max_plaintext_length(req.max_plaintext_length)
+            .set_required_encryption_context_keys(
+                req.required_encryption_context_keys
+                    .map(RequiredEncryptionContextKeys::from_iter),
+            )
             .send()
             .await
             .map_err(ServerError::from_mpl)?;

@@ -89,6 +89,67 @@ pub struct CreateDefaultCmmResponse {
     pub cmm_id: String,
 }
 
+// ─── CreateCachingCmm ───────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateCachingCmmRequest {
+    #[serde(
+        rename = "underlyingCmmId",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub underlying_cmm_id: Option<String>,
+    #[serde(rename = "keyringId", default, skip_serializing_if = "Option::is_none")]
+    pub keyring_id: Option<String>,
+    #[serde(rename = "cacheId", default, skip_serializing_if = "Option::is_none")]
+    pub cache_id: Option<String>,
+    #[serde(
+        rename = "cacheLimitTtlSeconds",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub cache_limit_ttl_seconds: Option<u64>,
+    #[serde(
+        rename = "partitionId",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub partition_id: Option<String>,
+    #[serde(
+        rename = "limitBytes",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub limit_bytes: Option<u64>,
+    #[serde(
+        rename = "limitMessages",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub limit_messages: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateCachingCmmResponse {
+    #[serde(rename = "cmmId")]
+    pub cmm_id: String,
+}
+
+// ─── GetCacheEntry ──────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GetCacheEntryRequest {
+    #[serde(rename = "cacheId")]
+    pub cache_id: String,
+    #[serde(with = "serde_bytes")]
+    pub identifier: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GetCacheEntryResponse {
+    pub found: bool,
+}
+
 // ─── CreateStaticKeyring ────────────────────────────────────────────────────
 
 /// A keyring whose OnEncrypt and OnDecrypt return fixed materials.
@@ -274,6 +335,12 @@ pub struct GetEncryptionMaterialsRequest {
         skip_serializing_if = "Option::is_none"
     )]
     pub max_plaintext_length: Option<u64>,
+    #[serde(
+        rename = "requiredEncryptionContextKeys",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub required_encryption_context_keys: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

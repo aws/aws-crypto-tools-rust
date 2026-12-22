@@ -138,6 +138,7 @@ fn get_encryption_materials(cmm_id: String) -> GetEncryptionMaterialsRequest {
         commitment_policy: POLICY,
         algorithm_suite_id: Some(SUITE),
         max_plaintext_length: None,
+        required_encryption_context_keys: None,
     }
 }
 
