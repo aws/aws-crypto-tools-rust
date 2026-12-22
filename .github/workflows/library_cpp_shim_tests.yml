@@ -84,6 +84,11 @@ jobs:
         if: runner.os != 'Linux'
         run: make test-ci-rust
 
+      - uses: ./.github/actions/coverage-async-trait
+        if: runner.os == 'Linux'
+        with:
+          workspace: esdk/shims/aws-esdk-cpp
+
       # On Linux the same tests run instrumented,
       # so the test server dashboard can merge this report with the test server's coverage of the shim.
       - name: Test (Rust unit + integration tests) + line coverage report

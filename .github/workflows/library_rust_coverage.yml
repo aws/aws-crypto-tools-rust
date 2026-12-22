@@ -46,6 +46,10 @@ jobs:
         with:
           workspaces: ${{ inputs.project }}
 
+      - uses: ./.github/actions/coverage-async-trait
+        with:
+          workspace: ${{ inputs.project }}
+
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
 
@@ -97,11 +101,6 @@ jobs:
           ref: main
           path: commons
           sparse-checkout: test-server-common/tools
-
-      # Inside an `#[async_trait]` method body rustc records only branch counts.
-      # This gives each line there with a branch a line count from its branch counts.
-      - name: Count the lines that have only branch counts
-        run: python3 commons/test-server-common/tools/coverage_report.py --fill-branch-lines '${{ inputs.project }}/lcov.info'
 
       # The test server dashboard merges this report, line by line,
       # with the coverage that the cross-language test server gives the same commit.

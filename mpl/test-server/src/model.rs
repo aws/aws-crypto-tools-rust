@@ -115,6 +115,26 @@ pub struct CreateStaticKeyringResponse {
     pub keyring_id: String,
 }
 
+// ─── CreateMultiKeyring ─────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateMultiKeyringRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generator: Option<String>,
+    #[serde(
+        rename = "childKeyrings",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub child_keyrings: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateMultiKeyringResponse {
+    #[serde(rename = "keyringId")]
+    pub keyring_id: String,
+}
+
 // ─── CreateAwsKmsKeyring ────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

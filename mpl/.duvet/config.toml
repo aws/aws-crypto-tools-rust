@@ -12,6 +12,9 @@ type = "test"
 [[specification]]
 source = "spec/framework/aws-kms/aws-kms-keyring.md"
 
+[[specification]]
+source = "spec/framework/multi-keyring.md"
+
 [report.html]
 enabled = true
 

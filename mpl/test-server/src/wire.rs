@@ -92,6 +92,9 @@ async fn dispatch(
             })
             .await
         }
+        "CreateMultiKeyring" => dispatch_op::<CreateMultiKeyringRequest, _>(&body, |req| {
+            state.create_multi_keyring(req)
+        }),
         "CreateDefaultCmm" => {
             dispatch_op::<CreateDefaultCmmRequest, _>(&body, |req| state.create_default_cmm(req))
         }
