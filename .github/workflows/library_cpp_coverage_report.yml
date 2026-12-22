@@ -35,6 +35,10 @@ jobs:
           components: llvm-tools-preview
           workspaces: esdk/shims/aws-esdk-cpp
 
+      - uses: ./.github/actions/coverage-async-trait
+        with:
+          workspace: esdk/shims/aws-esdk-cpp
+
       # The C++ side must be compiled by the clang whose LLVM major matches
       # rustc's, so the profile runtime writes the profraw version that
       # rustc's llvm-profdata expects.

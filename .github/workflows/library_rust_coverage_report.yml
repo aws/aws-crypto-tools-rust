@@ -68,6 +68,10 @@ jobs:
           components: llvm-tools-preview
           workspaces: ${{ matrix.project }}
 
+      - uses: ./.github/actions/coverage-async-trait
+        with:
+          workspace: ${{ matrix.project }}
+
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
 

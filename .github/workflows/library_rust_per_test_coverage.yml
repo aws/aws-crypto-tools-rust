@@ -80,8 +80,7 @@ jobs:
         if: env.PER_TEST_RUN == 'true'
         run: sudo apt-get update && sudo apt-get install -y cmake
 
-      # cargo llvm-cov --branch needs a nightly compiler. Inside an `#[async_trait]` method body,
-      # rustc records only branch counts, and per_test_coverage.py counts a line with a taken branch as hit.
+      # cargo llvm-cov --branch needs a nightly compiler.
       - name: Install the nightly Rust toolchain for branch coverage
         if: env.PER_TEST_RUN == 'true'
         uses: dtolnay/rust-toolchain@master
@@ -97,6 +96,11 @@ jobs:
         if: env.PER_TEST_RUN == 'true'
         with:
           workspaces: ${{ inputs.project }}
+
+      - uses: ./.github/actions/coverage-async-trait
+        if: env.PER_TEST_RUN == 'true'
+        with:
+          workspace: ${{ inputs.project }}
 
       - name: Install cargo-llvm-cov
         if: env.PER_TEST_RUN == 'true'

@@ -1,0 +1,26 @@
+name: Use async-trait 0.1.88 for coverage
+description: >
+  Resolve a workspace's async-trait to 0.1.88 so line coverage counts the body of
+  each `#[async_trait]` method. Since 0.1.89 the macro gives the body's async block
+  the span of the `async` keyword (dtolnay/async-trait#293), and rustc's coverage
+  drops every line of the body that lies outside that span.
+  Only coverage builds use this; customers still resolve the latest async-trait.
+
+inputs:
+  workspace:
+    description: "Cargo workspace directory."
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve async-trait to 0.1.88
+      shell: bash
+      working-directory: ${{ inputs.workspace }}
+      run: |
+        set -euo pipefail
+        # Writes Cargo.lock if the workspace commits none, without updating a committed one.
+        cargo metadata --format-version 1 > /dev/null
+        if grep -qx 'name = "async-trait"' Cargo.lock; then
+          cargo update -p async-trait --precise 0.1.88
+        fi
