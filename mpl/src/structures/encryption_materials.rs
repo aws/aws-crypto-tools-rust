@@ -362,6 +362,11 @@ impl EncryptionMaterialsBuilder {
             self.required_encryption_context_keys.unwrap_or_default();
 
         if let Some(key) = &self.plaintext_data_key {
+            //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
+            //= reason=the AWS KMS keyring only gets materials that this builder made
+            //# If the input [encryption materials](../structures.md#encryption-materials) contain a plaintext data key
+            //# whose length is not the [key derivation input length](../algorithm-suites.md#key-derivation-input-length)
+            //# of their [algorithm suite](../algorithm-suites.md), OnEncrypt MUST fail.
             check_data_key_length(&algorithm_suite_id.specification(), key)?;
         }
 
@@ -391,6 +396,11 @@ impl EncryptionMaterialsBuilder {
         }
 
         // If no asymmetric signing, signing key must not be present
+        //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
+        //= reason=the AWS KMS keyring only gets materials that this builder made
+        //# If the input [encryption materials](../structures.md#encryption-materials) contain a [signing key](../structures.md#signing-key)
+        //# and their [algorithm suite](../algorithm-suites.md) does not contain an asymmetric signing algorithm,
+        //# OnEncrypt MUST fail.
         if !algorithm_suite_id.has_asymmetric_signing() && self.signing_key.is_some() {
             return Err(Error::new(
                 Kind::InvalidMaterials,
