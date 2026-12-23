@@ -190,6 +190,14 @@ justification = "Creating an MPL client that holds nothing would only add a step
 later = "not breaking"
 later_why = "The model's operation could be added next to it."
 [[rename]]
+shape = "aws.cryptography.materialProviders#CreateAwsKmsDiscoveryKeyring"
+rust = "AwsKmsDiscoveryKeyring::builder"
+reason = "build keyrings with X::builder(), no MPL client."
+what_differs = "The Rust name differs from the model name."
+justification = "See the reason above."
+later = "not breaking"
+later_why = "The model's operation could be added next to it."
+[[rename]]
 shape = "aws.cryptography.materialProviders#CreateAwsKmsHierarchicalKeyring"
 rust = "HierarchicalKeyring::builder"
 reason = "build keyrings with X::builder(), no MPL client."
@@ -258,13 +266,6 @@ later_why = "The model's operation could be added next to the method."
 
 [[out_of_scope]]
 shape = "aws.cryptography.materialProviders#CreateAwsKmsMultiKeyring"
-reason = "AWS KMS keyrings are not ported yet."
-what_differs = "The model has this; the Rust crate doesn't yet."
-justification = "Not ported yet; adding it later is not breaking."
-later = "not breaking"
-later_why = "Adding it later only adds API."
-[[out_of_scope]]
-shape = "aws.cryptography.materialProviders#CreateAwsKmsDiscoveryKeyring"
 reason = "AWS KMS keyrings are not ported yet."
 what_differs = "The model has this; the Rust crate doesn't yet."
 justification = "Not ported yet; adding it later is not breaking."
@@ -841,6 +842,13 @@ id = "*_type:materialProviders#CreateAwsKmsKeyringInput$kmsClient*"
 reason = "aws_sdk_kms::Client already keeps its state behind an Arc and is cheap to clone, so callers pass the client they already have."
 what_differs = "The model wraps the AWS KMS client in a shared handle."
 justification = "A second handle around a client that is already shared adds nothing."
+later = "breaking"
+later_why = "Taking a shared handle instead of the AWS client changes the setter."
+[[deviation]]
+id = "*_type:materialProviders#CreateAwsKmsDiscoveryKeyringInput$kmsClient*"
+reason = "AWS SDK clients are already cheap to clone and share; no extra handle."
+what_differs = "The model wraps the AWS KMS client in a shared handle."
+justification = "AWS SDK clients are already cheap to clone and share."
 later = "breaking"
 later_why = "Taking a shared handle instead of the AWS client changes the setter."
 [[deviation]]

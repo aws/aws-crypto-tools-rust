@@ -2,3 +2,4 @@
 .server.pid
 .server.log
 /.commons-clone
+.mpl-*-build-stamp
