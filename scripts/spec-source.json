@@ -1,6 +1,6 @@
 {
   "spec": {
-    "url": "https://github.com/awslabs/aws-encryption-sdk-specification.git",
-    "ref": "master"
+    "url": "https://github.com/lucasmcdonald3/aws-encryption-sdk-specification.git",
+    "ref": "lucmcdon/aws-kms-keyring-reply-rules"
   }
 }

@@ -227,12 +227,18 @@ impl AwsKmsKeyring {
         let ciphertext = response
             .ciphertext_blob
             .map(Blob::into_inner)
+            //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
+            //# If the Generate Data Key response’s `CiphertextBlob` is not 1 to 6144 bytes long, OnEncrypt MUST fail.
             .filter(|c| valid_ciphertext(c))
+            //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
+            //# If the Generate Data Key response has no `CiphertextBlob`, OnEncrypt MUST fail.
             .ok_or_else(|| {
                 self.service_err(
                     "Invalid response from AWS KMS GeneratedDataKey: Invalid ciphertext",
                 )
             })?;
+        //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
+        //# If the Generate Data Key response has a `CiphertextForRecipient`, OnEncrypt MUST fail.
         if response.ciphertext_for_recipient.is_some() {
             return Err(self.service_err(
                 "Invalid response from AWS KMS GeneratedDataKey: Invalid CiphertextForRecipient",
@@ -286,6 +292,8 @@ impl AwsKmsKeyring {
         let ciphertext = response
             .ciphertext_blob
             .map(Blob::into_inner)
+            //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
+            //# If the Encrypt response has no `CiphertextBlob`, OnEncrypt MUST fail.
             .ok_or_else(|| {
                 self.service_err("Invalid response from AWS KMS Encrypt: Invalid Ciphertext Blob")
             })?;
@@ -458,6 +466,9 @@ async fn kms_decrypt(
     ciphertext: &[u8],
     len: usize,
 ) -> Result<Vec<u8>, Error> {
+    //= spec/framework/aws-kms/aws-kms-keyring.md#ondecrypt
+    //# If an encrypted data key’s [ciphertext](../structures.md#ciphertext) is not 1 to 6144 bytes long,
+    //# the attempt to decrypt it MUST fail without calling AWS KMS Decrypt.
     if !valid_ciphertext(ciphertext) {
         return Err(Error::new(Kind::Cryptographic, "Ciphertext length invalid"));
     }
@@ -523,12 +534,17 @@ async fn decrypt_edk(
 /// Returns an empty list for `None`.
 fn valid_grant_tokens(grant_tokens: Option<Vec<String>>) -> Result<Vec<String>, Error> {
     let grant_tokens = grant_tokens.unwrap_or_default();
+    //= spec/framework/aws-kms/aws-kms-keyring.md#initialization
+    //# If the caller provides more than 10 grant tokens, initialization MUST fail.
     if grant_tokens.len() > MAX_GRANT_TOKENS {
         return Err(Error::new(
             Kind::Validation,
             "Grant token list can have no more than 10 tokens",
         ));
     }
+    //= spec/framework/aws-kms/aws-kms-keyring.md#initialization
+    //# If the caller provides a grant token shorter than 1 character or longer than 8192 characters,
+    //# initialization MUST fail.
     if grant_tokens
         .iter()
         .any(|t| t.is_empty() || t.len() > MAX_GRANT_TOKEN_LENGTH)
@@ -556,6 +572,11 @@ fn kms_edk(
     key_id: String,
     ciphertext: Vec<u8>,
 ) -> Result<EncryptedDataKey, Error> {
+    //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
+    //# If the Generate Data Key response’s `KeyId` is longer than 65535 bytes as UTF-8, OnEncrypt MUST fail.
+    //
+    //= spec/framework/aws-kms/aws-kms-keyring.md#onencrypt
+    //# If the Encrypt response’s `KeyId` is longer than 65535 bytes as UTF-8, OnEncrypt MUST fail.
     if key_id.len() >= UINT16_LIMIT {
         return Err(service_err(
             keyring_key_id,
